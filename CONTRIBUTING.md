@@ -39,5 +39,12 @@ You retain copyright in your contribution. This agreement grants the Maintainer 
 - Follow the existing code style — TypeScript strict mode, no `any` unless unavoidable.
 - Keep commits focused. One logical change per commit.
 - Update tests and documentation alongside code changes.
+- Pair every fix with an invariant test that fails without it, and watch it fail
+  before writing the fix. See [STRATEGY.md](STRATEGY.md) for why.
+- Never make a failing check pass by removing the check — no aliasing around a
+  broken build, no mocking away a function that throws, no adding paths to an
+  exclude list.
+- `npm run verify:packages` is the only check that exercises what users install.
+  Anything that must survive into a published tarball belongs there.
 
 For questions, open a GitHub issue.

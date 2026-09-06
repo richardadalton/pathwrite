@@ -1,0 +1,250 @@
+# Hardening strategy
+
+How to make Pathwrite reliable enough to depend on, and how to stop the fix-one
+break-one cycle that produced most of the September 2026 review's findings.
+
+This is a maintainer document. It is deliberately specific about what is *not*
+covered, because that is the part that costs money.
+
+---
+
+## Where we are
+
+As of 0.15.0, all eight packages install from npm and load in a consumer
+project, verified against the registry rather than against a build log. The
+engine's failure paths, serialization and the persistence data-loss paths carry
+sixteen invariant and property tests. There are 1048 tests in total.
+
+Two classes of defect are now closed:
+
+- **Packaging.** `npm run verify:packages` builds every package, packs it,
+  installs the tarballs outside the workspace and imports them, checking the
+  export map, `LICENSE`, and required directives. All three packaging defects
+  that shipped during 2026 would have failed it.
+- **The specific failure paths found in September.** Each fix is paired with an
+  invariant that fails without it.
+
+Nothing else has changed. The list below is what remains.
+
+---
+
+## What this strategy is reacting to
+
+Three things happened repeatedly and should shape everything that follows.
+
+**Green checks certified broken artifacts.** `@daltonr/pathwrite-solid` threw on
+import in every published version from 0.6.0 to 0.14.0. `@daltonr/pathwrite-store`
+could not be loaded by Node, webpack or Next.js from 0.9.0. Both shipped for
+months behind a fully green suite, because every check ran against `src`: vitest
+aliases all eight package names to source, `tsconfig.tests.json` excludes
+`**/dist`, and the demos resolve through the workspace.
+
+**Fixes created new defects at roughly a 50% rate.** About half the findings in
+the September review's follow-up were introduced by the review's own fixes. The
+mechanism is consistent: each fix was validated against the finding it
+addressed, not against the guarantees it touched. In one case the fix's own test
+asserted the new defect as correct behaviour — a test for a failing `load`
+asserted the record was deleted, which is right for a corrupt record and
+destroys a user's work when the store was merely unreachable.
+
+**A failing check was removed rather than the defect fixed.** The Solid demos
+were aliased to source on the day the adapter landed, in a commit whose message
+correctly diagnosed that `tsc` cannot compile Solid. The diagnosis was right and
+the artifact stayed broken for five months. The eight aliases were the only ones
+in the entire demo suite.
+
+---
+
+## Principles
+
+These are not aspirational. Each one was earned by a specific failure.
+
+1. **Verify the artifact, not the source.** Anything that ships must be
+   exercised the way a consumer gets it. Source-level tests stay — they are fast
+   and correct for unit work — but they cannot be the only layer.
+2. **Test the invariant, not the scenario.** For every fix, write down what must
+   always be true and assert *that*. "A pending retry is never discarded without
+   an event" outlives the bug that prompted it; "clicking Back on step one after
+   error X" does not.
+3. **A new check must be proven to fail.** Break the code deliberately and
+   confirm the check notices. Four checks written during this work looked correct
+   and verified nothing: a test importing a stale `dist`, two whose helper
+   swallowed a `TypeError` so they never reached the state under test, a property
+   that never once generated a sub-path in a hundred runs, and the artifact gate
+   itself packing unbuilt output. Every one was caught this way and only this way.
+4. **Never make a failing check pass by removing the check.** No aliasing around
+   a broken build, no mocking away a function that throws, no adding paths to an
+   exclude list. If a workaround is genuinely unavoidable, it is not done: say so,
+   record the defect, and do not let a commit message call it a fix.
+5. **Assert preconditions.** A test that cannot reach the state it is about must
+   fail, not pass. Skipping on a missing precondition produces a green tick for
+   nothing.
+6. **Silence noise by capturing and asserting it, never by muting.** Expected
+   warnings should be allow-listed so unexpected ones still fail.
+
+---
+
+## Workstreams, in priority order
+
+Ranked by risk multiplied by exposure. Each has a definition of done, because
+"improve testing" is not actionable.
+
+### 1. Adapter parity properties
+
+**Why.** Six adapters, roughly 250 tests, all example-based, zero property
+tests. This is the largest surface with no generated coverage, and it is where
+users actually touch the library. The Solid remount bug and the React staleness
+window both lived here.
+
+**What.** One shared property, written once and imported by all six: *for any
+sequence of engine events, the snapshot the adapter exposes equals
+`engine.snapshot()` at that moment.* Add a second for the shells: *rendering any
+reachable snapshot never throws.*
+
+**Done when** all six adapters run both properties over generated event
+sequences, and each has been proven to fail by deliberately introducing a stale
+read.
+
+### 2. Real React Native coverage
+
+**Why.** Every React Native shell test runs against a hand-written stub in
+`test/__mocks__/react-native.ts`. No real React Native code is exercised
+anywhere. An entire published adapter is covered only by simulation, and the
+accessibility work added in 0.15.0 is asserted through an approximate ARIA
+mapping rather than the platform APIs.
+
+**What.** Add `@testing-library/react-native` alongside the stub. Keep the stub
+for fast unit work; add one real-runtime suite covering the shell's navigation,
+disabled states and accessibility props.
+
+**Done when** the shell's core behaviour is asserted against real RN primitives
+at least once, and the stub's divergence from them is documented.
+
+### 3. Store properties over the real space
+
+**Why.** The persistence invariants added in 0.15.0 are scenario-driven: the
+same three-step path and one store every time. The real space is strategy ×
+debounce × event sequence × store latency, and the two worst store bugs — a
+dropped in-flight save, and a delete racing the next session's save — were both
+ordering bugs inside it.
+
+**What.** Generate over that space and assert: at most one save in flight;
+whatever the engine settled on is what is stored at rest; writes never land out
+of order; nothing is written after completion.
+
+**Done when** those four hold across generated strategy and latency
+combinations, and the file is renamed to reflect that it is generated.
+
+### 4. Concurrency invariants
+
+**Why.** The engine has generation counters and a busy guard, both added to fix
+real races, both covered by three example tests.
+
+**What.** For any interleaving of `next`, `previous`, `goTo`, `start` and
+`restart` issued without awaiting: the engine always settles to `idle`,
+`completed` or `error`, never a transient status, and the last committed
+navigation is never silently lost.
+
+**Done when** that property runs over generated interleavings.
+
+### 5. Angular modernisation
+
+**Why.** The only adapter untouched by this work, and the one with the weakest
+safety net. Its shell is built on `*ngIf` / `*ngFor` / `ngTemplateOutlet`,
+deprecated since Angular v20, while the peer range is open-ended (`>=17.0.0`),
+so a future major will break it silently for anyone who upgrades.
+`strictTemplates` is `false` over a 240-line inline template.
+
+**What.** Migrate to the built-in control flow, bound the peer range, and enable
+`strictTemplates`. Expect the last of those to surface real findings.
+
+**Done when** the template compiles under `strictTemplates` and the peer range
+has an upper bound that CI tests against.
+
+### 6. A documentation compile gate
+
+**Why.** Ten documented data types could not compile as written, and the Svelte
+guide taught an API removed in 0.14.0. Both were found by reading, which does
+not scale and will drift again.
+
+**What.** Extract fenced TypeScript blocks from `docs/` and compile them against
+the real package types. Fragments need a convention — a marker for
+"intentionally incomplete" — so the gate is meaningful rather than mostly
+suppressed.
+
+**Done when** CI fails on a documentation example that cannot compile.
+
+### 7. Step-id namespacing (GitHub issue #1)
+
+**Why.** Every adapter resolves step templates by bare step id, so a parent path
+and a sub-path cannot share one. This is an API design gap rather than a bug,
+and it is the only known correctness issue with no workaround.
+
+**What.** Decide the model — qualify by path id, or namespace the record — then
+apply it across all six adapters at once. It is breaking, so it belongs in one
+release with a migration note.
+
+**Done when** a parent and sub-path sharing a step id render their own
+templates, asserted in every adapter.
+
+### 8. Lint tightening
+
+**Why.** `no-explicit-any` is set to `warn` with a comment saying it is
+temporary "until the engine is generic". The engine became generic in 0.14.0.
+There are zero violations in `src` and 86 in tests, so the warnings scroll past
+and a genuine regression in `src` would scroll past with them.
+
+**What.** Set the rule to `error` for `packages/*/src`, keep `warn` for tests,
+and delete the two stale comments in `eslint.config.mjs` and `CLAUDE.md`.
+
+**Done when** an `any` added to any package's `src` fails the build.
+
+---
+
+## How to work
+
+**Every fix ships with an invariant that fails without it.** Before writing the
+fix, write the assertion and watch it go red. This is the single practice that
+would have prevented most of the September regressions.
+
+**Prefer closing a surface to running a review.** Reviews find defects in
+proportion to where they are pointed, and their output is unbounded. Coverage of
+an unprotected surface keeps paying out; a review pays once. The workstreams
+above are ordered so that each one closes a class rather than a list.
+
+**Treat configuration changes as code changes.** Aliases, mocks, exclude lists
+and build scripts caused more damage this year than any line of engine logic.
+Eight vite configs and one test mock hid two shipped defects between them. They
+deserve the same scrutiny as `src`.
+
+**Keep the artifact gate honest.** It is the only check that sees what users
+install. When a new packaging requirement appears — a directive, an export
+condition, a file that must ship — add it there and prove it fails first.
+
+---
+
+## Explicit non-goals
+
+- **A fourth broad review.** It would produce another long list, most of it in
+  the adapters, and reading is not what closes those gaps.
+- **Chasing the remaining test stderr.** What is left is a V8-level
+  `PromiseRejectCallback` RangeError from vitest's rejection reporting. It does
+  not reproduce outside the runner and the engine handles the underlying case
+  correctly.
+- **1.0 on a date.** The honest gate for 1.0 is workstreams 1 through 4 landed
+  and one release cycle passing without a regression introduced by its own
+  fixes. That is a condition, not a schedule.
+
+---
+
+## Leading indicators
+
+Watch these rather than the test count:
+
+- **Regressions introduced per release.** The September cycle ran near 50%. Anything
+  above zero means fixes are still being validated against findings rather than
+  guarantees.
+- **Defects found by the artifact gate versus by users.** Every one it catches is
+  one that used to reach npm.
+- **Surfaces with zero generated coverage.** Six adapters today. This should
+  reach zero.
