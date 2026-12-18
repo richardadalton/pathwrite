@@ -115,6 +115,7 @@ try {
 
     // Every path an export condition names must actually be in the tarball.
     const manifest = JSON.parse(run("tar", ["xzOf", p.tarball, "package/package.json"], work));
+    p.peers = manifest.peerDependencies ?? {};
     const targets = new Set();
     const walk = (node) => {
       if (typeof node === "string") targets.add(node);
@@ -130,7 +131,18 @@ try {
   // 3. Install every tarball together, so internal dependency ranges resolve
   //    against each other exactly as they will for a consumer.
   run("npm", ["install", "--no-audit", "--no-fund", ...tarballs.map((t) => `./${t}`)], work);
-  run("npm", ["install", "--no-audit", "--no-fund", "--no-save", "solid-js", "react", "vue"], work);
+  // The frameworks the importable probes need, each at the range the packed
+  // manifests declare for it — what a consumer's install resolves to. A bare
+  // `npm install solid-js` would test the framework's latest release instead,
+  // which is outside the contract once a range is capped. Several packages
+  // may declare the same peer (react); space-joined ranges intersect.
+  const frameworks = ["solid-js", "react", "vue"].map((name) => {
+    const ranges = PACKAGES.map((p) => p.peers[name]).filter(Boolean);
+    if (!ranges.length) throw new Error(`no package declares a peer range for ${name}`);
+    return `${name}@${[...new Set(ranges)].join(" ")}`;
+  });
+  console.log(`installing ${frameworks.join(", ")}`);
+  run("npm", ["install", "--no-audit", "--no-fund", "--no-save", ...frameworks], work);
 
   // 4. Import each package as a consumer. Resolution failures are packaging
   //    bugs; a framework refusing to boot under bare Node is not.
