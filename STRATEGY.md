@@ -126,28 +126,38 @@ Every shell's busy check becomes `snapshot.pending !== null`, and the store's
 settled filter becomes `pending === null`. It is breaking across the core API,
 every shell and the store, which is why it comes before 1.0.
 
-**Decide first: what a failed navigation leaves behind.** Today an `onEnter`
-failure leaves the user on the *new* step, with the old step's `onLeave` patch
-already applied, and `retry()` re-runs only `onEnter`. A transactional model
-offers two answers:
+**Decided: a failed navigation reverts, and this is not configurable.** Today an
+`onEnter` failure leaves the user on the *new* step, with the old step's
+`onLeave` patch already applied, and `retry()` re-runs only `onEnter`. Under
+this workstream nothing commits on failure: the user stays on the step they were
+on, with the error, and `retry()` re-issues the failed action (`pending.action`)
+from the start, guard and `onLeave` included. The per-phase retry closures go.
 
-- **Revert.** Nothing commits: the user stays on the old step with the error,
-  and `retry()` re-runs the whole navigation, guard and `onLeave` included.
-  Cleanest, but `onLeave` can then run more than once, so hooks must be
-  idempotent, and the docs must say so.
-- **Commit up to the failure.** Keeps today's retry behaviour, but needs a
-  defined "partially entered" state, which reintroduces part of what this
-  workstream removes.
+Rejected, *commit up to the failure*: it leaves the user on a step whose
+`onEnter` never finished, rendering without the data it loads, which is the
+torn state this workstream removes.
+
+Rejected, *a setting choosing between the two*: it doubles every invariant,
+property, shell path and store path; an engine-level setting would make a
+packaged workflow behave differently in each app that runs it; and an option can
+be added after 1.0 without breaking anyone, but not removed. Add one only if a
+real case needs it.
+
+The cost is that hooks may re-run on retry. A pure `onLeave` is unaffected,
+because its patch is applied only on commit. A side-effecting one (a POST that
+succeeds before the next step's `onEnter` fails) runs again, so hooks must be
+idempotent, and the docs must say so.
 
 **Order of work.** Write the invariants before touching the engine: *a pulled
 snapshot always equals the last pushed one*, and *a failed navigation changes
-committed state only as the chosen failure semantics allow*. The first already
+committed state at all*. The first already
 fails against today's engine (the `b/entering` read above), so it is proven red
 from the start. Then make the change.
 
 **Done when** transient phases exist only in `pending`; both invariants run over
 generated navigations with async guards and hooks; the shells, store and docs
-use `pending`; and the failure semantics are documented.
+use `pending`; and the docs state that a failed navigation reverts and that
+hooks may re-run on retry.
 
 This comes first because it changes what workstreams 2 and 5 assert: parity
 compares committed snapshots, and "settles to a non-transient status" becomes
