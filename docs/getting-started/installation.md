@@ -43,7 +43,7 @@ Each adapter has peer dependencies that must already be present in your project.
 | `@daltonr/pathwrite-vue` | `vue >= 3.3.0` |
 | `@daltonr/pathwrite-angular` | `@angular/core >= 17.0.0`, `@angular/common >= 17.0.0`, `rxjs ^7.0.0` |
 | `@daltonr/pathwrite-svelte` | `svelte >= 5.0.0` |
-| `@daltonr/pathwrite-solid` | `solid-js >= 1.8.0` |
+| `@daltonr/pathwrite-solid` | `solid-js >= 1.8.0 < 2` |
 | `@daltonr/pathwrite-react-native` | `react >= 18.0.0`, `react-native >= 0.72.0` |
 
 `@angular/forms` is an optional peer dependency of the Angular adapter (required only if you use `syncFormGroup`).

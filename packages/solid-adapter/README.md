@@ -8,7 +8,7 @@ SolidJS adapter for Pathwrite — exposes path engine state as a reactive `creat
 npm install @daltonr/pathwrite-core @daltonr/pathwrite-solid
 ```
 
-Peer dependencies: `solid-js >= 1.8.0`
+Peer dependencies: `solid-js >= 1.8.0 < 2`
 
 ### `tsconfig.json` — required `jsxImportSource`
 

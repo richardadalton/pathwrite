@@ -8,7 +8,7 @@ Pathwrite's SolidJS adapter exposes path engine state as a `createSignal` access
 npm install @daltonr/pathwrite-core @daltonr/pathwrite-solid
 ```
 
-Peer dependencies: `solid-js >= 1.8.0`
+Peer dependencies: `solid-js >= 1.8.0 < 2`
 
 ### Required `tsconfig.json` setting
 
