@@ -89,7 +89,71 @@ These are not aspirational. Each one was earned by a specific failure.
 Ranked by risk multiplied by exposure. Each has a definition of done, because
 "improve testing" is not actionable.
 
-### 1. Adapter parity properties
+### 1. Committed snapshot and pending navigation
+
+**Why.** The engine has two meanings of "current", and they disagree during a
+navigation. Into a step with an async `onEnter`, the events say
+`a/validating → a/leaving → b/idle`: the old step stays visible until the new
+one is entered. But `engine.snapshot()` pulled mid-flight returns
+`b/entering` with the data `onEnter` has not yet patched. Anything that pulls
+during a navigation — an adapter re-seeding from a late or swapped engine,
+`restoreKey` saving, any event emitted mid-flight — sees a step that was never
+committed.
+
+The missing concept already leaks everywhere: the store filters out transient
+statuses before saving, restore accepts only settled states, suspend works only
+on a settled engine, the shells test `status !== "idle"` about 35 times to mean
+"busy", and workstream 5 exists to prove the engine never sticks in a transient
+status. Solid 2 adds a concrete reason: it commits signal writes at a flush and
+coalesces them, so an adapter mirroring a status-per-phase engine cannot promise
+the snapshot it shows equals the engine's at every moment.
+
+**What.** Separate what is committed from what is in flight, as Solid 2 does
+with a value and `isPending`:
+
+- The snapshot always describes the last committed state. `status` holds only
+  settled states: `"idle" | "completed" | "error"`.
+- A new `snapshot.pending` describes the navigation in flight:
+  `{ action, phase } | null`, with `phase` one of `validating`, `leaving`,
+  `entering`, `completing`.
+- A navigation commits atomically: the step index, the `onLeave` patch, skipped
+  steps and the `onEnter` patch become visible in a single emit. Pulled and
+  pushed snapshots cannot disagree.
+- `await engine.settled()` resolves once `pending` is `null`, for tests,
+  server rendering and the store.
+
+Every shell's busy check becomes `snapshot.pending !== null`, and the store's
+settled filter becomes `pending === null`. It is breaking across the core API,
+every shell and the store, which is why it comes before 1.0.
+
+**Decide first: what a failed navigation leaves behind.** Today an `onEnter`
+failure leaves the user on the *new* step, with the old step's `onLeave` patch
+already applied, and `retry()` re-runs only `onEnter`. A transactional model
+offers two answers:
+
+- **Revert.** Nothing commits: the user stays on the old step with the error,
+  and `retry()` re-runs the whole navigation, guard and `onLeave` included.
+  Cleanest, but `onLeave` can then run more than once, so hooks must be
+  idempotent, and the docs must say so.
+- **Commit up to the failure.** Keeps today's retry behaviour, but needs a
+  defined "partially entered" state, which reintroduces part of what this
+  workstream removes.
+
+**Order of work.** Write the invariants before touching the engine: *a pulled
+snapshot always equals the last pushed one*, and *a failed navigation changes
+committed state only as the chosen failure semantics allow*. The first already
+fails against today's engine (the `b/entering` read above), so it is proven red
+from the start. Then make the change.
+
+**Done when** transient phases exist only in `pending`; both invariants run over
+generated navigations with async guards and hooks; the shells, store and docs
+use `pending`; and the failure semantics are documented.
+
+This comes first because it changes what workstreams 2 and 5 assert: parity
+compares committed snapshots, and "settles to a non-transient status" becomes
+"settles with `pending === null`".
+
+### 2. Adapter parity properties
 
 **Why.** Six adapters, roughly 250 tests, all example-based, zero property
 tests. This is the largest surface with no generated coverage, and it is where
@@ -105,7 +169,7 @@ reachable snapshot never throws.*
 sequences, and each has been proven to fail by deliberately introducing a stale
 read.
 
-### 2. Real React Native coverage
+### 3. Real React Native coverage
 
 **Why.** Every React Native shell test runs against a hand-written stub in
 `test/__mocks__/react-native.ts`. No real React Native code is exercised
@@ -120,7 +184,7 @@ disabled states and accessibility props.
 **Done when** the shell's core behaviour is asserted against real RN primitives
 at least once, and the stub's divergence from them is documented.
 
-### 3. Store properties over the real space
+### 4. Store properties over the real space
 
 **Why.** The persistence invariants added in 0.15.0 are scenario-driven: the
 same three-step path and one store every time. The real space is strategy ×
@@ -135,19 +199,21 @@ of order; nothing is written after completion.
 **Done when** those four hold across generated strategy and latency
 combinations, and the file is renamed to reflect that it is generated.
 
-### 4. Concurrency invariants
+### 5. Concurrency invariants
 
 **Why.** The engine has generation counters and a busy guard, both added to fix
 real races, both covered by three example tests.
 
 **What.** For any interleaving of `next`, `previous`, `goTo`, `start` and
-`restart` issued without awaiting: the engine always settles to `idle`,
-`completed` or `error`, never a transient status, and the last committed
-navigation is never silently lost.
+`restart` issued without awaiting: the engine always settles with `pending`
+null and `status` `idle`, `completed` or `error`, and the last committed
+navigation is never silently lost. (Workstream 1 makes the status half of this
+structural; the settling and the lost-navigation halves still need the
+property.)
 
 **Done when** that property runs over generated interleavings.
 
-### 5. Angular modernisation
+### 6. Angular modernisation
 
 **Why.** The only adapter untouched by this work, and the one with the weakest
 safety net. Its shell is built on `*ngIf` / `*ngFor` / `ngTemplateOutlet`,
@@ -161,7 +227,7 @@ so a future major will break it silently for anyone who upgrades.
 **Done when** the template compiles under `strictTemplates` and the peer range
 has an upper bound that CI tests against.
 
-### 6. A documentation compile gate
+### 7. A documentation compile gate
 
 **Why.** Ten documented data types could not compile as written, and the Svelte
 guide taught an API removed in 0.14.0. Both were found by reading, which does
@@ -174,7 +240,7 @@ suppressed.
 
 **Done when** CI fails on a documentation example that cannot compile.
 
-### 7. Step-id namespacing (GitHub issue #1) — done
+### 8. Step-id namespacing (GitHub issue #1) — done
 
 Every shell keys step templates `pathId:stepId` (for a `StepChoice`, the
 selected inner step's id), with no fallbacks; the Svelte camelCase fallback
@@ -182,20 +248,10 @@ and `stepIdToCamelCase` are gone. Each adapter asserts that a parent and a
 sub-path sharing a step id render their own templates, proven to fail against
 a bare-id lookup.
 
-### 8. Lint tightening — done
+### 9. Lint tightening — done
 
 `no-explicit-any` is `error` in every package's `src` and `warn` in tests;
 proven by linting a planted `any` in each of the eight `src` folders.
-
-**Why.** `no-explicit-any` is set to `warn` with a comment saying it is
-temporary "until the engine is generic". The engine became generic in 0.14.0.
-There are zero violations in `src` and 86 in tests, so the warnings scroll past
-and a genuine regression in `src` would scroll past with them.
-
-**What.** Set the rule to `error` for `packages/*/src`, keep `warn` for tests,
-and delete the two stale comments in `eslint.config.mjs` and `CLAUDE.md`.
-
-**Done when** an `any` added to any package's `src` fails the build.
 
 ---
 
@@ -229,7 +285,7 @@ condition, a file that must ship — add it there and prove it fails first.
   `PromiseRejectCallback` RangeError from vitest's rejection reporting. It does
   not reproduce outside the runner and the engine handles the underlying case
   correctly.
-- **1.0 on a date.** The honest gate for 1.0 is workstreams 1 through 4 landed
+- **1.0 on a date.** The honest gate for 1.0 is workstreams 1 through 5 landed
   and one release cycle passing without a regression introduced by its own
   fixes. That is a condition, not a schedule.
 
