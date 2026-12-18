@@ -95,7 +95,7 @@ Step components rendered inside `<PathShell>` snippets call `usePathContext()` t
 
 ## `<PathShell>` — default UI component
 
-`<PathShell>` renders a progress indicator, step content area, validation messages, and navigation buttons. You supply per-step content as **Svelte 5 snippets** whose names match each step's ID.
+`<PathShell>` renders a progress indicator, step content area, validation messages, and navigation buttons. You supply per-step content as components in the `steps` record.
 
 ### Props
 
@@ -132,19 +132,26 @@ The package README ([packages/svelte-adapter/README.md](../../../packages/svelte
 
 ### Step components
 
-Step content is passed as the `steps` prop: a record keyed by step ID whose
-values are components. The keys are plain object keys, so hyphenated step IDs
-work directly.
+Step content is passed as the `steps` prop: a record of components keyed
+`"pathId:stepId"`, where `pathId` is the `id` of the path the step belongs to.
+Sub-path steps go in the same record under the sub-path's id, so a parent and a
+sub-path can share a step id. For a StepChoice, `stepId` is the selected inner
+step's id (`snapshot.formId`).
 
 ```svelte
 <script lang="ts">
   import { PathShell } from "@daltonr/pathwrite-svelte";
   import DetailsStep from "./DetailsStep.svelte";
   import ReviewStep from "./ReviewStep.svelte";
+
+  const myPath = { id: "signup", steps: [{ id: "details" }, { id: "review" }] };
 </script>
 
-<PathShell path={myPath} steps={{ details: DetailsStep, review: ReviewStep }} />
+<PathShell path={myPath} steps={{ "signup:details": DetailsStep, "signup:review": ReviewStep }} />
 ```
+
+If no component is registered for the active step, `<PathShell>` renders
+`No content for step "signup:details"` and warns in development.
 
 Step content used to be passed as loose snippets named after each step ID.
 That changed in 0.14.0, to match the React and Solid shells and so that a
@@ -155,7 +162,7 @@ mistyped prop is a type error rather than a silently missing step.
 You can also replace the header, footer and completion panel with custom snippets. A custom `header` is shown even for single-step paths and hidden under `hideProgress` or `layout="tabs"`; `completion(snap)` replaces the default "All done." panel when `snap.status === "completed"` (`completionBehaviour: "stayOnFinal"`, the default):
 
 ```svelte
-<PathShell path={myPath} steps={{ details: DetailsStep }}>
+<PathShell path={myPath} steps={{ "signup:details": DetailsStep }}>
   {#snippet header(snap)}
     <p>Step {snap.stepIndex + 1} of {snap.stepCount} — {snap.stepTitle}</p>
   {/snippet}
@@ -180,30 +187,8 @@ You can also replace the header, footer and completion panel with custom snippet
 | Export | Description |
 |--------|-------------|
 | `bindData(getSnapshot, setData, key)` | Two-way binding helper for inputs. Returns an object with a reactive `value` getter (reads `getSnapshot()?.data[key]`) and a `set(value)` method that calls `setData(key, value)`: `const name = bindData(() => path.snapshot, path.setData, "name")`, then `<input value={name.value} oninput={(e) => name.set(e.currentTarget.value)} />`. |
-| `stepIdToCamelCase(id)` | Converts a hyphenated step ID to camelCase (`"cover-note"` → `"coverNote"`). This is the conversion `<PathShell>` also accepts as a key in the `steps` record. |
 | `setPathContext(ctx)` | Sets the `PathContext` that `usePathContext()` reads, under the adapter's private `Symbol` key. Used internally by `<PathShell>`; call it only if you are building your own shell component. |
 | `getPathContextOrNull()` | Reads the nearest ancestor `PathContext`, or `undefined` when there is none. Used internally by `<PathShell>` to reach the outer shell for `restoreKey`; it must be called before `setPathContext()` so it reads the parent rather than self. |
-
----
-
-## Hyphenated step IDs
-
-Since step components are passed in the `steps` record rather than as snippets,
-a hyphenated step ID is just an object key and needs no special handling:
-
-```svelte
-<!-- Path has a step with id="cover-note" -->
-<PathShell path={myPath} steps={{ "cover-note": CoverNoteStep }} />
-```
-
-`<PathShell>` also accepts the camelCase form, so `{ coverNote: CoverNoteStep }`
-resolves a step with id `"cover-note"`. That fallback exists because snippet
-names cannot contain hyphens, which mattered when step content was passed as
-snippets; with the record it is a convenience rather than a requirement. Use
-`stepIdToCamelCase(id)` if you need the same conversion yourself.
-
-If `<PathShell>` finds nothing under either the exact ID or the camelCase form,
-it renders `No content for step "cover-note"` and warns in development.
 
 ---
 
@@ -228,7 +213,7 @@ All visual values are CSS custom properties:
 
 ## Complete example
 
-A two-step job-application form. The first step collects personal details with `fieldErrors` validation. The second step (a hyphenated ID `"cover-note"`) uses `usePathContext()` and is provided as the camelCase snippet `coverNote`.
+A two-step job-application form. The first step collects personal details with `fieldErrors` validation. The second step (`"cover-note"`) uses `usePathContext()`.
 
 ```ts
 // application-path.ts
@@ -256,7 +241,7 @@ export const applicationPath: PathDefinition<ApplicationData> = {
       }),
     },
     {
-      id: "cover-note",   // hyphenated ID — snippet name must be "coverNote"
+      id: "cover-note",
       title: "Cover Note",
       fieldErrors: ({ data }) => ({
         coverNote: (data.coverNote ?? "").trim().length < 20
@@ -342,16 +327,11 @@ export const applicationPath: PathDefinition<ApplicationData> = {
   }
 </script>
 
-<!--
-  Step IDs are plain keys in the `steps` record, so the hyphenated
-  "cover-note" needs no special handling. PathShell also accepts the
-  camelCase form, and warns in development if it finds neither.
--->
 <PathShell
   path={applicationPath}
   initialData={{ firstName: "", email: "", coverNote: "" }}
   oncomplete={handleComplete}
-  steps={{ details: DetailsStep, "cover-note": CoverNoteStep }}
+  steps={{ "job-application:details": DetailsStep, "job-application:cover-note": CoverNoteStep }}
 />
 ```
 
@@ -360,7 +340,7 @@ export const applicationPath: PathDefinition<ApplicationData> = {
 - `fieldErrors` on each step with auto-derived `canMoveNext`.
 - `snapshot.hasAttemptedNext` gates inline error display.
 - `usePathContext()` inside step components — provided automatically by `<PathShell>`.
-- The camelCase fallback: step ID `"cover-note"` resolved via snippet name `coverNote`.
+- Step components keyed `"pathId:stepId"`: `"job-application:cover-note"`.
 
 ---
 
@@ -376,7 +356,7 @@ export const applicationPath: PathDefinition<ApplicationData> = {
 {#if isActive}
   <PathShell
     path={myPath}
-    steps={{ details: DetailsStep }}
+    steps={{ "signup:details": DetailsStep }}
     oncomplete={() => (isActive = false)}
   />
 {:else}
@@ -394,7 +374,7 @@ export const applicationPath: PathDefinition<ApplicationData> = {
 <PathShell
   bind:this={shellRef}
   path={myPath}
-  steps={{ details: DetailsStep }}
+  steps={{ "signup:details": DetailsStep }}
   oncomplete={onDone}
 />
 

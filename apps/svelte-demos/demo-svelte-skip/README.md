@@ -4,8 +4,6 @@
 
 Same subscription flow as the Vue skip demo, implemented in Svelte 5.
 
-Note: Step IDs use camelCase because Svelte component props cannot contain hyphens.
-
 ## What it demonstrates
 
 - **`shouldSkip`** — steps are skipped entirely based on path data

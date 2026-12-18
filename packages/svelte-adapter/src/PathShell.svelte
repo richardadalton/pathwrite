@@ -6,7 +6,6 @@
     getPathContextOrNull,
     formatFieldKey,
     errorPhaseMessage,
-    stepIdToCamelCase,
   } from "./index.svelte.js";
   import type {
     PathDefinition,
@@ -72,11 +71,11 @@
      */
     services?: unknown;
     /**
-     * Step components keyed by step id. The shell renders the entry for the
-     * active step (`snapshot.formId` first, for the inner step of a StepChoice,
-     * then `snapshot.stepId`) with no props — step components read the path
-     * through `usePathContext()`. Hyphenated ids may be given as-is
-     * (`"cover-letter"`) or in camelCase (`coverLetter`).
+     * Step components keyed `"pathId:stepId"`, for every step the shell can
+     * show, including sub-path steps. For a StepChoice, `stepId` is the
+     * selected inner step's id (`formId`). The shell renders the active step's
+     * component with no props — step components read the path through
+     * `usePathContext()`.
      */
     steps?: Record<string, Component>;
     // Callback props replace event dispatching in Svelte 5
@@ -249,16 +248,12 @@
     if (validateWhen) pathReturn.validate();
   });
 
-  function warnMissingStep(stepId: string): void {
-    const camel = stepIdToCamelCase(stepId);
-    const hint =
-      camel !== stepId
-        ? ` No step component found for "${stepId}" or its camelCase form "${camel}". Pass it in the \`steps\` record under either key.`
-        : ` No step component found for "${stepId}". Pass it in the \`steps\` record.`;
-    console.warn(`[PathShell]${hint}`);
+  function warnMissingStep(key: string): void {
+    console.warn(`[PathShell] No step component found for "${key}". Pass it in the \`steps\` record.`);
   }
 
   let snap = $derived(pathReturn.snapshot);
+  let stepKey = $derived(snap ? `${snap.pathId}:${snap.formId ?? snap.stepId}` : "");
   let actions: PathShellActions = $derived({
     next,
     previous,
@@ -381,24 +376,15 @@
       {/if}
     {/if}
 
-    <!-- Body: the active step's component from the `steps` record.
-         Prefer formId (inner step id of a StepChoice) so consumers can
-         register components by inner step ids directly.
-         Hyphenated step IDs (e.g. "cover-letter") also resolve under their
-         camelCase form ("coverLetter"). -->
+    <!-- Body: the active step's component from the `steps` record, keyed
+         `pathId:stepId` (for a StepChoice, the selected inner step's id). -->
     <div class="pw-shell__body">
-      {#if snap.formId && steps[snap.formId]}
-        {@const StepComponent = steps[snap.formId]}
-        <StepComponent />
-      {:else if steps[snap.stepId]}
-        {@const StepComponent = steps[snap.stepId]}
-        <StepComponent />
-      {:else if steps[stepIdToCamelCase(snap.formId ?? snap.stepId)]}
-        {@const StepComponent = steps[stepIdToCamelCase(snap.formId ?? snap.stepId)]}
+      {#if steps[stepKey]}
+        {@const StepComponent = steps[stepKey]}
         <StepComponent />
       {:else}
-        {warnMissingStep(snap.stepId)}
-        <p>No content for step "{snap.stepId}"</p>
+        {warnMissingStep(stepKey)}
+        <p>No content for step "{stepKey}"</p>
       {/if}
     </div>
 

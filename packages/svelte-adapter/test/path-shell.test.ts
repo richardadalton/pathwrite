@@ -47,7 +47,12 @@ describe("PathShell (Svelte) — validateWhen true at mount", () => {
         { id: "step-b", title: "Step B" },
       ],
     };
-    render({ path, validateWhen: true, validationDisplay: "summary", steps: { stepA: StepA, stepB: StepB } });
+    render({
+      path,
+      validateWhen: true,
+      validationDisplay: "summary",
+      steps: { "p:step-a": StepA, "p:step-b": StepB },
+    });
     await tick();
     await tick();
     expect(container.querySelector(".step-a")).not.toBeNull();
@@ -64,7 +69,7 @@ describe("PathShell (Svelte) — validateWhen true at mount", () => {
 describe("PathShell (Svelte) — restart from the completion panel", () => {
   it("Start over restarts from step 1 with the original initial data", async () => {
     const path: PathDefinition = { id: "p", steps: [{ id: "step-a" }, { id: "step-b" }] };
-    render({ path, initialData: { name: "Ada" }, steps: { stepA: StepA, stepB: StepB } });
+    render({ path, initialData: { name: "Ada" }, steps: { "p:step-a": StepA, "p:step-b": StepB } });
     await tick();
     (container.querySelector(".pw-shell__btn--next") as HTMLButtonElement).click();
     await tick();
@@ -102,7 +107,7 @@ describe("PathShell (Svelte) — restoreKey remount fidelity", () => {
       path: outer,
       nextLabel: "OuterNext",
       backLabel: "OuterBack",
-      steps: { host: InnerHost, after: AfterStep },
+      steps: { "outer:host": InnerHost, "outer:after": AfterStep },
     });
     await tick();
     expect(calls.enterA).toBe(1);
@@ -150,5 +155,29 @@ describe("PathShell (Svelte) — late engine prop", () => {
     await tick();
     expect(started.snapshot()?.stepId).toBe("step-b");
     expect(container.querySelector(".step-b")).not.toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Step keys are `pathId:stepId` — a parent and a sub-path can share a step id
+// ---------------------------------------------------------------------------
+
+describe("PathShell (Svelte) — step keys", () => {
+  it("a parent and a sub-path that share a step id each render their own component", async () => {
+    const engine = new PathEngine();
+    await engine.start({ id: "parent", steps: [{ id: "details" }, { id: "review" }] });
+    render({ engine, autoStart: false, steps: { "parent:details": StepA, "sub:details": StepB } });
+    await tick();
+    expect(container.querySelector(".step-a")).not.toBeNull();
+
+    await engine.startSubPath({ id: "sub", steps: [{ id: "details" }] });
+    await tick();
+    expect(container.querySelector(".step-b")).not.toBeNull();
+    expect(container.querySelector(".step-a")).toBeNull();
+
+    await engine.previous();
+    await tick();
+    expect(container.querySelector(".step-a")).not.toBeNull();
+    expect(container.querySelector(".step-b")).toBeNull();
   });
 });

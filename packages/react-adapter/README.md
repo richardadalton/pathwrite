@@ -53,8 +53,8 @@ export function SignupFlow() {
       initialData={{ name: "", email: "" }}
       onComplete={(data) => console.log("Done!", data)}
       steps={{
-        details: <DetailsStep />,
-        review:  <ReviewStep />,
+        "signup:details": <DetailsStep />,
+        "signup:review":  <ReviewStep />,
       }}
     />
   );
@@ -97,7 +97,7 @@ All returned callbacks are referentially stable — safe to pass as props or inc
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `path` | `PathDefinition` | required | The path to run. |
-| `steps` | `Record<string, ReactNode>` | required | Map of step ID to content. Keys must exactly match step IDs. |
+| `steps` | `Record<string, ReactNode>` | required | Map of `"pathId:stepId"` to content, where `pathId` is the `id` of the path the step belongs to. Sub-path steps go in the same map under their sub-path's id. For a `StepChoice`, `stepId` is the selected inner step's id (`snapshot.formId`), not the choice's own id. |
 | `initialData` | `PathData` | `{}` | Initial data passed to `engine.start()`. Overridden by the stored snapshot when `restoreKey` is set. |
 | `engine` | `PathEngine` | — | An externally-managed engine (e.g. from `restoreOrStart()`). When provided, `PathShell` skips its own `start()`. May be provided after mount (e.g. once an async `restoreOrStart()` resolves): the shell adopts it, re-subscribing and re-seeding from the new engine. Set `autoStart` to `false` if the shell should not start its own path in the meantime. |
 | `restoreKey` | `string` | — | When set, the shell automatically saves its full state (data + active step) into the nearest outer `PathShell`'s data under this key on every change, and restores from it on remount. No-op on a top-level shell. The stored value also carries the inner engine's serialized state, so a remount restores in place: no `onEnter` / `onLeave` re-run, attempted / visited state kept. |

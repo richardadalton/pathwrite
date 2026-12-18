@@ -38,7 +38,6 @@ export const PLAN_LABELS: Record<string, string> = {
   paid: "Pro — $29/mo",
 };
 
-// Step IDs use camelCase — Svelte component props cannot contain hyphens.
 export const subscriptionPath: PathDefinition<SubscriptionData> = {
   id: "subscription",
   steps: [

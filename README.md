@@ -38,15 +38,15 @@ function App() {
       initialData={{ name: "", email: "" }}
       onComplete={() => navigate("/welcome")}
       steps={{
-        details: <DetailsForm />,
-        review:  <ReviewPanel />,
+        "signup:details": <DetailsForm />,
+        "signup:review":  <ReviewPanel />,
       }}
     />
   );
 }
 ```
 
-`PathShell` renders a progress indicator, step content, and navigation buttons. Swap it for your own UI whenever you need full control — `usePath()` gives you the raw snapshot and action functions.
+`PathShell` renders a progress indicator, step content, and navigation buttons. Step content is keyed `"pathId:stepId"`. Swap it for your own UI whenever you need full control — `usePath()` gives you the raw snapshot and action functions.
 
 ## Install
 

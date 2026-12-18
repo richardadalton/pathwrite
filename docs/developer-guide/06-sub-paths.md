@@ -280,18 +280,28 @@ The `PathShell` component in all adapters handles the dual-bar display automatic
 
 ---
 
-## Step ID collisions
+## Step templates for sub-paths
 
-There is no automatic namespacing of step IDs across parent and sub-paths. If a parent step and a sub-path step share the same ID, the shell matches both templates and may render them simultaneously.
+Sub-path step templates go in the same `PathShell` `steps` map as the parent's. Every key is `"pathId:stepId"`, where `pathId` is the id of the path the step belongs to, so a parent and a sub-path can share a step id:
 
-Prevent this by qualifying IDs with the path name:
-
-```ts
-// Parent path uses "course-review", sub-path uses "subject-review"
-// — never just "review" in both.
+```tsx
+// React
+<PathShell
+  path={coursePath}
+  steps={{
+    "course:course-name":          <CourseNameStep />,
+    "course:subjects":             <SubjectsStep />,
+    "course:review":               <CourseReviewStep />,
+    "add-subject:subject-name":    <SubjectNameStep />,
+    "add-subject:subject-teacher": <SubjectTeacherStep />,
+    "add-subject:subject-review":  <SubjectReviewStep />,
+  }}
+/>
 ```
 
-If you are building headless and dispatching on step ID manually, check both `snapshot.pathId` and `snapshot.stepId` to distinguish them:
+If the sub-path's last step were also called `review`, its key would be `"add-subject:review"` — no clash with `"course:review"`. The keys are the same wherever a path runs, as the root or as a sub-path.
+
+If you are building headless and dispatching on step ID manually, check both `snapshot.pathId` and `snapshot.stepId`:
 
 ```ts
 if (snapshot.pathId === "course" && snapshot.stepId === "review") {
@@ -299,7 +309,7 @@ if (snapshot.pathId === "course" && snapshot.stepId === "review") {
 }
 ```
 
-> **Angular:** All step templates for both the parent path and any sub-paths must be declared inside the same `<pw-shell>`, since the shell owns a single `PathFacade`. Name them distinctly to avoid double-rendering.
+> **Angular:** Declare the sub-path's templates inside the same `<pw-shell>` as the parent's, e.g. `<ng-template pwStep="add-subject:subject-review">`.
 
 ---
 

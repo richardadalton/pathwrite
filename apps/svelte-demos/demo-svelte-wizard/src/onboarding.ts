@@ -40,10 +40,6 @@ function isValidEmail(email: string) {
   return email.includes("@") && email.includes(".");
 }
 
-/**
- * Step IDs use camelCase because Svelte component props must be valid
- * JS identifiers — hyphens are not allowed in prop names.
- */
 export const onboardingPath: PathDefinition<OnboardingData> = {
   id: "onboarding",
   steps: [

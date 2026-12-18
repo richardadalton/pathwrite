@@ -43,17 +43,17 @@ src/
 
 ```tsx
 <PathShell
-  path={onboardingPath}
+  path={onboardingPath} // id: "onboarding"
   initialData={INITIAL_DATA}
   completeLabel="Complete Onboarding"
   cancelLabel="Cancel"
   onComplete={handleComplete}
   onCancel={handleCancel}
   steps={{
-    "personal-info": <PersonalInfoStep />,
-    "about-you":     <AboutYouStep />,
-    "preferences":   <PreferencesStep />,
-    "review":        <ReviewStep />,
+    "onboarding:personal-info": <PersonalInfoStep />,
+    "onboarding:about-you":     <AboutYouStep />,
+    "onboarding:preferences":   <PreferencesStep />,
+    "onboarding:review":        <ReviewStep />,
   }}
 />
 ```

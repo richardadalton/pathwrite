@@ -249,12 +249,14 @@ export interface PathShellActions {
 /**
  * `<PathShell>` — default UI shell that renders a progress indicator,
  * step content, and navigation buttons. Step content is provided via
- * **named slots** matching each step's `id`.
+ * **named slots** called `pathId:stepId` — for a StepChoice, the selected
+ * inner step's id (`formId`).
  *
  * ```vue
+ * <!-- myPath.id === "signup" -->
  * <PathShell :path="myPath" :initial-data="{ name: '' }" @complete="handleDone">
- *   <template #details><DetailsForm /></template>
- *   <template #review><ReviewPanel /></template>
+ *   <template #signup:details><DetailsForm /></template>
+ *   <template #signup:review><ReviewPanel /></template>
  * </PathShell>
  * ```
  */
@@ -475,9 +477,8 @@ export const PathShell = defineComponent({
         ]);
       }
 
-      // Resolve step content — prefer formId (inner step id of a StepChoice) so
-      // consumers can register slots by inner step ids directly.
-      const stepSlot = (snap.formId ? slots[snap.formId] : undefined) ?? slots[snap.stepId];
+      // Step slots are named `pathId:stepId`; for a StepChoice, the inner step's id.
+      const stepSlot = slots[`${snap.pathId}:${snap.formId ?? snap.stepId}`];
       const stepContent = stepSlot ? stepSlot({ snapshot: snap }) : null;
 
       const showRoot = !effectiveHideProgress && !!snap.rootProgress && props.progressLayout !== "activeOnly";

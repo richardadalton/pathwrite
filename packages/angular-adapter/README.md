@@ -30,15 +30,16 @@ import { ReviewStepComponent } from "./review-step.component";
   providers: [PathFacade],
   imports: [PathShellComponent, PathStepDirective, DetailsStepComponent, ReviewStepComponent],
   template: `
+    <!-- applicationPath.id === "job-application" -->
     <pw-shell
       [path]="path"
       [initialData]="{ name: '', email: '' }"
       (complete)="onDone($event)"
     >
-      <ng-template pwStep="details">
+      <ng-template pwStep="job-application:details">
         <app-details-step />
       </ng-template>
-      <ng-template pwStep="review">
+      <ng-template pwStep="job-application:review">
         <app-review-step />
       </ng-template>
     </pw-shell>
@@ -120,7 +121,7 @@ export class MyWizardComponent { }
 
 ## `<pw-shell>` inputs/outputs
 
-Step content is provided via `<ng-template pwStep="stepId">` directives inside `<pw-shell>`. The `pwStep` string must exactly match the step's `id`.
+Step content is provided via `<ng-template pwStep="pathId:stepId">` directives inside `<pw-shell>`. The key is the `id` of the path the step belongs to, a colon, and the step's `id` — for a StepChoice, the selected inner step's `id` (`snapshot.formId`), not the choice's own. Templates for sub-path steps go inside the same `<pw-shell>`, keyed by the sub-path's `id`, so a parent and a sub-path can each have a `details` step with its own content.
 
 ### Inputs
 
@@ -158,6 +159,7 @@ Step content is provided via `<ng-template pwStep="stepId">` directives inside `
 Use `pwShellHeader` and `pwShellFooter` templates (`PathShellHeaderDirective`, `PathShellFooterDirective`) to replace the built-in sections. The header template receives the `PathSnapshot` as implicit context and is shown even for single-step paths (hidden under `hideProgress` or `layout="tabs"`). The footer template receives the snapshot plus `actions` (`PathShellActions`: `next`, `previous`, `cancel`, `goToStep`, `goToStepChecked`, `setData`, `restart`, `retry`, `suspend`, all returning `Promise<void>`):
 
 ```html
+<!-- path.id === "job-application" -->
 <pw-shell [path]="path">
   <ng-template pwShellHeader let-s>
     <p>Step {{ s.stepIndex + 1 }} of {{ s.stepCount }} — {{ s.stepTitle }}</p>
@@ -166,7 +168,7 @@ Use `pwShellHeader` and `pwShellFooter` templates (`PathShellHeaderDirective`, `
     <button (click)="actions.previous()" [disabled]="s.isFirstStep || s.status !== 'idle'">Back</button>
     <button (click)="actions.next()" [disabled]="s.status !== 'idle'">{{ s.isLastStep ? 'Submit' : 'Continue' }}</button>
   </ng-template>
-  <ng-template pwStep="details"><app-details-step /></ng-template>
+  <ng-template pwStep="job-application:details"><app-details-step /></ng-template>
 </pw-shell>
 ```
 
@@ -182,6 +184,7 @@ import { PathShellCompletionDirective } from "@daltonr/pathwrite-angular/shell";
 @Component({
   imports: [PathShellComponent, PathStepDirective, PathShellCompletionDirective],
   template: `
+    <!-- myPath.id === "signup" -->
     <pw-shell #shell [path]="path" [initialData]="{ name: '' }">
       <ng-template pwShellCompletion let-s>
         <div class="done-panel">
@@ -189,7 +192,7 @@ import { PathShellCompletionDirective } from "@daltonr/pathwrite-angular/shell";
           <button (click)="shell.restart()">Start over</button>
         </div>
       </ng-template>
-      <ng-template pwStep="details"><app-details-form /></ng-template>
+      <ng-template pwStep="signup:details"><app-details-form /></ng-template>
     </pw-shell>
   `
 })
@@ -224,8 +227,9 @@ Use the `[services]` input on `<pw-shell>` to provide shared dependencies (API c
 // In the wizard host component:
 @Component({
   template: `
+    <!-- path.id === "hiring" -->
     <pw-shell [path]="path" [services]="svc">
-      <ng-template pwStep="details"><app-details /></ng-template>
+      <ng-template pwStep="hiring:details"><app-details /></ng-template>
     </pw-shell>
   `
 })
@@ -250,13 +254,14 @@ When `<pw-shell>` is nested inside a step of an outer shell, bind `[validateWhen
   standalone: true,
   imports: [PathShellComponent, PathStepDirective],
   template: `
+    <!-- contactTabsPath.id === "contact-tabs" -->
     <pw-shell
       [path]="contactTabsPath"
       [layout]="'tabs'"
       [validateWhen]="outerSnap()?.hasAttemptedNext ?? false"
     >
-      <ng-template pwStep="name"><app-name-tab /></ng-template>
-      <ng-template pwStep="address"><app-address-tab /></ng-template>
+      <ng-template pwStep="contact-tabs:name"><app-name-tab /></ng-template>
+      <ng-template pwStep="contact-tabs:address"><app-address-tab /></ng-template>
     </pw-shell>
   `
 })

@@ -94,11 +94,11 @@ function startOver() {
       @complete="handleComplete"
       @cancel="handleCancel"
     >
-      <template #select-plan><SelectPlanStep /></template>
-      <template #shipping-address><ShippingAddressStep /></template>
-      <template #payment><PaymentStep /></template>
-      <template #billing-address><BillingAddressStep /></template>
-      <template #review><ReviewStep /></template>
+      <template #subscription:select-plan><SelectPlanStep /></template>
+      <template #subscription:shipping-address><ShippingAddressStep /></template>
+      <template #subscription:payment><PaymentStep /></template>
+      <template #subscription:billing-address><BillingAddressStep /></template>
+      <template #subscription:review><ReviewStep /></template>
     </PathShell>
   </main>
 </template>

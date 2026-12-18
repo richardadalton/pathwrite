@@ -75,7 +75,7 @@
       oncomplete={handleComplete}
       oncancel={handleCancel}
       steps={{
-        contact: ContactStep,
+        "contact-form:contact": ContactStep,
       }}
     />
   {/if}

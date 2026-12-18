@@ -50,9 +50,9 @@ function mountShell(props: Record<string, unknown> = {}) {
       <PathShell
         path={threeStepPath()}
         steps={{
-          "step-a": () => <div>Content A</div>,
-          "step-b": () => <div>Content B</div>,
-          "step-c": () => <div>Content C</div>,
+          "test:step-a": () => <div>Content A</div>,
+          "test:step-b": () => <div>Content B</div>,
+          "test:step-c": () => <div>Content C</div>,
         }}
         {...(props as any)}
       />
@@ -112,7 +112,7 @@ describe("PathShell (Solid) — rendering", () => {
 
   it("hides progress automatically for a single-step path", async () => {
     dispose = render(
-      () => <PathShell path={singleStepPath} steps={{ only: () => <div>Only step</div> }} />,
+      () => <PathShell path={singleStepPath} steps={{ "single:only": () => <div>Only step</div> }} />,
       container
     );
     await tick();
@@ -133,7 +133,7 @@ describe("PathShell (Solid) — rendering", () => {
 
   it("shows Complete label on the last step", async () => {
     dispose = render(
-      () => <PathShell path={singleStepPath} steps={{ only: () => <div>Only step</div> }} />,
+      () => <PathShell path={singleStepPath} steps={{ "single:only": () => <div>Only step</div> }} />,
       container
     );
     await tick();
@@ -200,7 +200,7 @@ describe("PathShell (Solid) — navigation", () => {
       () => (
         <PathShell
           path={singleStepPath}
-          steps={{ only: () => <div>Only step</div> }}
+          steps={{ "single:only": () => <div>Only step</div> }}
           onComplete={onComplete}
         />
       ),
@@ -241,7 +241,12 @@ describe("PathShell (Solid) — validation", () => {
 
   it("does not show validation summary before Next is clicked", async () => {
     dispose = render(
-      () => <PathShell path={guardedPath} steps={{ form: () => <div />, review: () => <div /> }} />,
+      () => (
+        <PathShell
+          path={guardedPath}
+          steps={{ "guarded:form": () => <div />, "guarded:review": () => <div /> }}
+        />
+      ),
       container
     );
     await tick();
@@ -254,7 +259,7 @@ describe("PathShell (Solid) — validation", () => {
         <PathShell
           path={guardedPath}
           initialData={{ name: "" }}
-          steps={{ form: () => <div />, review: () => <div /> }}
+          steps={{ "guarded:form": () => <div />, "guarded:review": () => <div /> }}
         />
       ),
       container
@@ -273,7 +278,7 @@ describe("PathShell (Solid) — validation", () => {
           path={guardedPath}
           initialData={{ name: "" }}
           validationDisplay="inline"
-          steps={{ form: () => <div />, review: () => <div /> }}
+          steps={{ "guarded:form": () => <div />, "guarded:review": () => <div /> }}
         />
       ),
       container
@@ -295,7 +300,7 @@ describe("PathShell (Solid) — validation", () => {
           path={guardedPath}
           initialData={{ name: "" }}
           validateWhen={vw()}
-          steps={{ form: () => <div />, review: () => <div /> }}
+          steps={{ "guarded:form": () => <div />, "guarded:review": () => <div /> }}
         />
       ),
       container
@@ -314,7 +319,10 @@ describe("PathShell (Solid) — validation", () => {
 
 describe("PathShell (Solid) — footer layout", () => {
   it("uses form layout for single-step path (Cancel left, no Back)", async () => {
-    dispose = render(() => <PathShell path={singleStepPath} steps={{ only: () => <div /> }} />, container);
+    dispose = render(
+      () => <PathShell path={singleStepPath} steps={{ "single:only": () => <div /> }} />,
+      container
+    );
     await tick();
     const footer = container.querySelector(".pw-shell__footer")!;
     expect(footer.querySelector(".pw-shell__footer-left .pw-shell__btn--cancel")).not.toBeNull();
@@ -330,7 +338,7 @@ describe("PathShell (Solid) — footer layout", () => {
 
   it("explicit layout=wizard overrides auto", async () => {
     dispose = render(
-      () => <PathShell path={singleStepPath} layout="wizard" steps={{ only: () => <div /> }} />,
+      () => <PathShell path={singleStepPath} layout="wizard" steps={{ "single:only": () => <div /> }} />,
       container
     );
     await tick();
@@ -364,7 +372,11 @@ describe("PathShell (Solid) — usePathContext", () => {
       () => (
         <PathShell
           path={threeStepPath()}
-          steps={{ "step-a": () => <StepA />, "step-b": () => <div />, "step-c": () => <div /> }}
+          steps={{
+            "test:step-a": () => <StepA />,
+            "test:step-b": () => <div />,
+            "test:step-c": () => <div />,
+          }}
         />
       ),
       container
@@ -430,7 +442,9 @@ describe("PathShell (Solid) — step component identity across engine events", (
     const NameStep = makeNameStep(mounted);
 
     dispose = render(
-      () => <PathShell path={namePath} steps={{ name: () => <NameStep />, done: () => <div /> }} />,
+      () => (
+        <PathShell path={namePath} steps={{ "name:name": () => <NameStep />, "name:done": () => <div /> }} />
+      ),
       container
     );
     await tick();
@@ -474,13 +488,13 @@ describe("PathShell (Solid) — step component identity across engine events", (
         <PathShell
           path={namePath}
           steps={{
-            name: () => (
+            "name:name": () => (
               <>
                 <Probe />
                 <NameStep />
               </>
             ),
-            done: () => <div />,
+            "name:done": () => <div />,
           }}
         />
       ),
@@ -512,8 +526,8 @@ describe("PathShell (Solid) — step component identity across engine events", (
         <PathShell
           path={namePath}
           steps={{
-            name: () => <NameStep />,
-            done: () => {
+            "name:name": () => <NameStep />,
+            "name:done": () => {
               doneMounted();
               return <div>Done</div>;
             },
@@ -562,7 +576,7 @@ describe("PathShell (Solid) — the snapshot passed to a step render function is
               { id: "pay" },
             ],
           }}
-          steps={{ plan: (snap) => <PlanStep snapshot={snap} />, pay: () => <div /> }}
+          steps={{ "sub:plan": (snap) => <PlanStep snapshot={snap} />, "sub:pay": () => <div /> }}
         />
       ),
       container
@@ -582,38 +596,50 @@ describe("PathShell (Solid) — the snapshot passed to a step render function is
     expect(mounted).toHaveBeenCalledTimes(1);
   });
 
-  it("a sub-path step with the same id as the parent's step is a different component", async () => {
+  it("a sub-path step with the same id as the parent's step renders its own template", async () => {
     const parentMounted = vi.fn();
     const subMounted = vi.fn();
     let ctx!: ReturnType<typeof usePathContext>;
 
-    function Details() {
+    function ParentDetails() {
       ctx = usePathContext();
-      if (ctx.snapshot()?.nestingLevel === 0) parentMounted();
-      else subMounted();
-      return <div>details@{ctx.snapshot()?.pathId}</div>;
+      parentMounted();
+      return <div>Parent details</div>;
+    }
+
+    function ChildDetails() {
+      ctx = usePathContext();
+      subMounted();
+      return <div>Child details</div>;
     }
 
     dispose = render(
       () => (
         <PathShell
           path={{ id: "parent", steps: [{ id: "details" }, { id: "end" }] }}
-          steps={{ details: () => <Details />, end: () => <div /> }}
+          steps={{
+            "parent:details": () => <ParentDetails />,
+            "parent:end": () => <div />,
+            "child:details": () => <ChildDetails />,
+          }}
         />
       ),
       container
     );
     await tick();
+    expect(container.textContent).toContain("Parent details");
     expect(parentMounted).toHaveBeenCalledTimes(1);
 
     await ctx.startSubPath({ id: "child", steps: [{ id: "details" }] });
     await tick();
-    expect(container.textContent).toContain("details@child");
+    expect(container.textContent).toContain("Child details");
+    expect(container.textContent).not.toContain("Parent details");
     expect(subMounted).toHaveBeenCalledTimes(1);
 
     await ctx.next(); // completes the sub-path, resumes the parent
     await tick();
-    expect(container.textContent).toContain("details@parent");
+    expect(container.textContent).toContain("Parent details");
+    expect(container.textContent).not.toContain("Child details");
     expect(parentMounted).toHaveBeenCalledTimes(2);
   });
 });
@@ -637,7 +663,7 @@ describe("PathShell (Solid) — validateWhen true at mount", () => {
           path={path}
           validateWhen={true}
           validationDisplay="summary"
-          steps={{ "step-a": () => <div>A</div>, "step-b": () => <div>B</div> }}
+          steps={{ "p:step-a": () => <div>A</div>, "p:step-b": () => <div>B</div> }}
         />
       ),
       container
@@ -649,7 +675,7 @@ describe("PathShell (Solid) — validateWhen true at mount", () => {
 });
 
 // ---------------------------------------------------------------------------
-// StepChoice content lookup — formId then stepId (review finding A5)
+// StepChoice content lookup — keyed by the selected inner step id (formId)
 // ---------------------------------------------------------------------------
 
 describe("PathShell (Solid) — StepChoice content lookup", () => {
@@ -665,36 +691,39 @@ describe("PathShell (Solid) — StepChoice content lookup", () => {
     ],
   };
 
-  it("falls back to the choice id when nothing is registered under the inner step id", async () => {
-    dispose = render(
-      () => (
-        <PathShell
-          path={choicePath}
-          steps={{ type: () => <div class="by-choice">Choice content</div>, done: () => <div /> }}
-        />
-      ),
-      container
-    );
-    await tick();
-    expect(container.querySelector(".by-choice")).not.toBeNull();
-  });
-
-  it("prefers the inner step id when both are registered", async () => {
+  it("renders the template registered under the selected inner step id", async () => {
     dispose = render(
       () => (
         <PathShell
           path={choicePath}
           steps={{
-            type: () => <div class="by-choice">Choice content</div>,
-            "type-b": () => <div class="by-inner">Inner B</div>,
-            done: () => <div />,
+            "choice:type-a": () => <div class="by-inner-a">Inner A</div>,
+            "choice:type-b": () => <div class="by-inner-b">Inner B</div>,
+            "choice:done": () => <div />,
           }}
         />
       ),
       container
     );
     await tick();
-    expect(container.querySelector(".by-inner")).not.toBeNull();
+    expect(container.querySelector(".by-inner-b")).not.toBeNull();
+    expect(container.querySelector(".by-inner-a")).toBeNull();
+  });
+
+  it("does not render a template registered under the choice's own id", async () => {
+    dispose = render(
+      () => (
+        <PathShell
+          path={choicePath}
+          steps={{
+            "choice:type": () => <div class="by-choice">Choice content</div>,
+            "choice:done": () => <div />,
+          }}
+        />
+      ),
+      container
+    );
+    await tick();
     expect(container.querySelector(".by-choice")).toBeNull();
   });
 });
@@ -708,7 +737,13 @@ describe("PathShell (Solid) — custom header visibility", () => {
 
   it("renders a custom header for a single-step path (the default header is what hides for one step)", async () => {
     dispose = render(
-      () => <PathShell path={singleStepPath} renderHeader={header} steps={{ only: () => <div>Only</div> }} />,
+      () => (
+        <PathShell
+          path={singleStepPath}
+          renderHeader={header}
+          steps={{ "single:only": () => <div>Only</div> }}
+        />
+      ),
       container
     );
     await tick();
@@ -722,7 +757,7 @@ describe("PathShell (Solid) — custom header visibility", () => {
           path={threeStepPath()}
           hideProgress
           renderHeader={header}
-          steps={{ "step-a": () => <div />, "step-b": () => <div />, "step-c": () => <div /> }}
+          steps={{ "test:step-a": () => <div />, "test:step-b": () => <div />, "test:step-c": () => <div /> }}
         />
       ),
       container
@@ -738,7 +773,7 @@ describe("PathShell (Solid) — custom header visibility", () => {
           path={threeStepPath()}
           layout="tabs"
           renderHeader={header}
-          steps={{ "step-a": () => <div />, "step-b": () => <div />, "step-c": () => <div /> }}
+          steps={{ "test:step-a": () => <div />, "test:step-b": () => <div />, "test:step-c": () => <div /> }}
         />
       ),
       container
@@ -776,7 +811,7 @@ describe("PathShell (Solid) — restoreKey remount fidelity", () => {
           nextLabel="OuterNext"
           backLabel="OuterBack"
           steps={{
-            host: () => (
+            "outer:host": () => (
               <PathShell
                 path={inner}
                 restoreKey="inner"
@@ -784,12 +819,12 @@ describe("PathShell (Solid) — restoreKey remount fidelity", () => {
                 nextLabel="InnerNext"
                 completeLabel="InnerComplete"
                 steps={{
-                  "inner-a": () => <div>Inner Content A</div>,
-                  "inner-b": () => <div>Inner Content B</div>,
+                  "inner:inner-a": () => <div>Inner Content A</div>,
+                  "inner:inner-b": () => <div>Inner Content B</div>,
                 }}
               />
             ),
-            after: () => <div>After</div>,
+            "outer:after": () => <div>After</div>,
           }}
         />
       ),
@@ -842,9 +877,9 @@ describe("PathShell (Solid) — late engine prop", () => {
           autoStart={false}
           engine={engine()}
           steps={{
-            "step-a": () => <div>Content A</div>,
-            "step-b": () => <div>Content B</div>,
-            "step-c": () => <div>Content C</div>,
+            "test:step-a": () => <div>Content A</div>,
+            "test:step-b": () => <div>Content B</div>,
+            "test:step-c": () => <div>Content C</div>,
           }}
         />
       ),

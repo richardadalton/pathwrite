@@ -185,7 +185,7 @@ interface StepChoice<TData = PathData> {
 }
 ```
 
-`snapshot.stepId` is the choice's own `id`; `snapshot.formId` is the `id` of the selected inner step, so the UI can render the right component. `select` throws if it returns an id that is not in `steps`. The selection is re-evaluated each time the slot is entered (and on `fromState()` restore), not serialized.
+`snapshot.stepId` is the choice's own `id`; `snapshot.formId` is the `id` of the selected inner step, so the UI can render the right component; `PathShell` keys the template by it (`"pathId:formId"`), never by the choice's `id`. `select` throws if it returns an id that is not in `steps`. The selection is re-evaluated each time the slot is entered (and on `fromState()` restore), not serialized.
 
 ---
 

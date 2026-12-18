@@ -467,7 +467,7 @@ export interface PathShellProps {
    * `start()` call and drive the UI from the provided engine instead.
    */
   engine?: PathEngine;
-  /** Map of step ID → content. The shell renders `steps[snapshot.stepId]` for the current step. */
+  /** Map of `"pathId:stepId"` → content for each step the shell can show, including sub-path steps. For a StepChoice, `stepId` is the selected inner step's id (`formId`). */
   steps: Record<string, ReactNode>;
   /** Initial data passed to `engine.start()`. Used on first visit. Overridden by a stored snapshot when `restoreKey` is set. */
   initialData?: PathData;
@@ -603,12 +603,12 @@ export interface PathShellActions {
  *
  * ```tsx
  * <PathShell
- *   path={myPath}
+ *   path={myPath} // myPath.id === "signup"
  *   initialData={{ name: "" }}
  *   onComplete={handleDone}
  *   steps={{
- *     details: <DetailsForm />,
- *     review: <ReviewPanel />,
+ *     "signup:details": <DetailsForm />,
+ *     "signup:review": <ReviewPanel />,
  *   }}
  * />
  * ```
@@ -736,12 +736,10 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     }
   }, []);
 
-  // Look up step content from the steps map.
-  // When the current slot is a StepChoice, prefer the inner step id (formId)
-  // so consumers can register components by their inner step ids directly,
-  // without needing a wrapper dispatcher component.
+  // Step content is keyed `pathId:stepId`. For a StepChoice the step shown is
+  // the selected inner step, so its id (formId) is the one in the key.
   const stepContent = snapshot
-    ? ((snapshot.formId ? steps[snapshot.formId] : undefined) ?? steps[snapshot.stepId] ?? null)
+    ? (steps[`${snapshot.pathId}:${snapshot.formId ?? snapshot.stepId}`] ?? null)
     : null;
 
   const contextValue: PathContextValue = { path: pathReturn, services: services ?? null };

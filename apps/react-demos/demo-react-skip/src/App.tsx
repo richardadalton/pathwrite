@@ -102,11 +102,11 @@ export default function App() {
           onComplete={handleComplete}
           onCancel={handleCancel}
           steps={{
-            "select-plan": <SelectPlanStep />,
-            "shipping-address": <ShippingAddressStep />,
-            payment: <PaymentStep />,
-            "billing-address": <BillingAddressStep />,
-            review: <ReviewStep />,
+            "subscription:select-plan": <SelectPlanStep />,
+            "subscription:shipping-address": <ShippingAddressStep />,
+            "subscription:payment": <PaymentStep />,
+            "subscription:billing-address": <BillingAddressStep />,
+            "subscription:review": <ReviewStep />,
           }}
         />
       )}

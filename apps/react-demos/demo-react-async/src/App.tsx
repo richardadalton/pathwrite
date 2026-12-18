@@ -60,11 +60,11 @@ export default function App() {
         validationDisplay="inline"
         onComplete={(data) => setCompletedData(data as ApplicationData)}
         steps={{
-          role: <RoleStep />,
-          experience: <ExperienceStep />,
-          eligibility: <EligibilityStep />,
-          "cover-letter": <CoverLetterStep />,
-          review: <ReviewStep />,
+          "job-application:role": <RoleStep />,
+          "job-application:experience": <ExperienceStep />,
+          "job-application:eligibility": <EligibilityStep />,
+          "job-application:cover-letter": <CoverLetterStep />,
+          "job-application:review": <ReviewStep />,
         }}
       />
     </main>

@@ -114,7 +114,7 @@ const overallStatus = (data: DocumentData) => {
       A single PathShell handles BOTH the main workflow steps AND the
       approval subwizard steps. When startSubPath() is called by
       ApprovalReviewStep, the engine switches active path. PathShell
-      re-renders automatically using the new stepId to pick the right slot.
+      re-renders automatically, picking the slot named `pathId:stepId`.
     -->
     <PathShell
       v-else
@@ -127,14 +127,14 @@ const overallStatus = (data: DocumentData) => {
       @cancel="handleCancel"
     >
       <!-- Main wizard steps -->
-      <template #create-document><CreateDocumentStep /></template>
-      <template #select-approvers><SelectApproversStep /></template>
-      <template #approval-review><ApprovalReviewStep /></template>
-      <template #summary><SummaryStep /></template>
+      <template #approval-workflow:create-document><CreateDocumentStep /></template>
+      <template #approval-workflow:select-approvers><SelectApproversStep /></template>
+      <template #approval-workflow:approval-review><ApprovalReviewStep /></template>
+      <template #approval-workflow:summary><SummaryStep /></template>
 
       <!-- Approval subwizard steps — rendered when a subwizard is active -->
-      <template #view-document><ViewDocumentStep /></template>
-      <template #decision><DecisionStep /></template>
+      <template #approval:view-document><ViewDocumentStep /></template>
+      <template #approval:decision><DecisionStep /></template>
     </PathShell>
   </main>
 </template>

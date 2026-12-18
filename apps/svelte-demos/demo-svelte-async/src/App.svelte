@@ -53,11 +53,11 @@
         completedData = data as ApplicationData;
       }}
       steps={{
-        role: RoleStep,
-        experience: ExperienceStep,
-        eligibility: EligibilityStep,
-        coverLetter: CoverLetterStep,
-        review: ReviewStep,
+        "job-application:role": RoleStep,
+        "job-application:experience": ExperienceStep,
+        "job-application:eligibility": EligibilityStep,
+        "job-application:cover-letter": CoverLetterStep,
+        "job-application:review": ReviewStep,
       }}
     />
   {/if}

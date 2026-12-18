@@ -382,11 +382,11 @@ function formatDate(d: string): string {
         @complete="handleComplete"
         @cancel="handleCancel"
       >
-        <template #team-setup><TeamSetupStep /></template>
-        <template #member-profiles><MemberProfilesStep /></template>
-        <template #summary><SummaryStep /></template>
-        <template #background><BackgroundStep /></template>
-        <template #goals><GoalsStep /></template>
+        <template #team-onboarding:team-setup><TeamSetupStep /></template>
+        <template #team-onboarding:member-profiles><MemberProfilesStep /></template>
+        <template #team-onboarding:summary><SummaryStep /></template>
+        <template #member-profile:background><BackgroundStep /></template>
+        <template #member-profile:goals><GoalsStep /></template>
       </PathShell>
     </section>
 

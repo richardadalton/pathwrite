@@ -85,7 +85,7 @@ export default function App() {
           onComplete={handleComplete}
           onCancel={handleCancel}
           steps={{
-            contact: <ContactStep />,
+            "contact-form:contact": <ContactStep />,
           }}
         />
       )}

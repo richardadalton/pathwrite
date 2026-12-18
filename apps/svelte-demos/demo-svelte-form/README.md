@@ -11,8 +11,8 @@ Same contact form as `demo-angular-form`, `demo-react-form`, and `demo-vue-form`
 | Feature | How it's used here |
 |---|---|
 | `<PathShell>` component | Renders the form body, validation messages and footer automatically |
-| Snippet props | `contact={ContactStep}` — prop name matches the step ID (Svelte 5 snippet pattern) |
-| `getPathContext()` | Called inside `ContactStep.svelte` to get `snapshot` and `setData` — no props needed |
+| `steps` record | `steps={{ "contact-form:contact": ContactStep }}` — keyed `pathId:stepId` |
+| `usePathContext()` | Called inside `ContactStep.svelte` to get `snapshot` and `setData` — no props needed |
 | `canMoveNext` guard | Blocks submission until all fields are valid |
 | `validationMessages` | Surfaces per-rule errors in the shell's built-in orange message area |
 | `oncomplete` callback | Fires when the user clicks "Send Message" (Svelte 5 uses callbacks, not events) |
@@ -30,7 +30,7 @@ Same contact form as `demo-angular-form`, `demo-react-form`, and `demo-vue-form`
 src/
 ├── main.ts           – mounts Svelte app
 ├── App.svelte        – page state (submitted / cancelled), renders PathShell
-├── ContactStep.svelte – step content; calls getPathContext() for data access
+├── ContactStep.svelte – step content; calls usePathContext() for data access
 ├── path.ts           – PathDefinition, ContactData type, validation helpers
 └── style.css         – page + form + pw-shell override styles
 ```
@@ -57,7 +57,7 @@ export const contactFormPath: PathDefinition<ContactData> = {
 
 ## Key patterns
 
-### PathShell with snippet props
+### PathShell with step components
 
 ```svelte
 <PathShell
@@ -66,11 +66,11 @@ export const contactFormPath: PathDefinition<ContactData> = {
   cancelLabel="Discard"
   oncomplete={handleComplete}
   oncancel={handleCancel}
-  contact={ContactStep}
+  steps={{ "contact-form:contact": ContactStep }}
 />
 ```
 
-The `contact` prop passes the step component as a **snippet** (Svelte 5 pattern). The prop name must match the step ID.
+`steps` keys are `"pathId:stepId"` — here the `contact` step of the `contact-form` path.
 
 ### Accessing engine state inside a step component
 
@@ -114,12 +114,10 @@ Then open **http://localhost:5173** in your browser.
 | | Angular | React | Vue | Svelte |
 |---|---|---|---|---|
 | Shell component | `<pw-shell>` | `<PathShell>` | `<PathShell>` | `<PathShell>` |
-| Step content | `<ng-template pwStep="contact">` | `steps={{ contact: <ContactStep /> }}` | `<template #contact>` | `contact={ContactStep}` |
-| Data access in step | `#shell` ref → `shell.facade.setData()` | `usePathContext()` hook | `usePathContext()` composable | `getPathContext()` |
+| Step content | `<ng-template pwStep="contact-form:contact">` | `steps={{ "contact-form:contact": <ContactStep /> }}` | `<template #contact-form:contact>` | `steps={{ "contact-form:contact": ContactStep }}` |
+| Data access in step | `#shell` ref → `shell.facade.setData()` | `usePathContext()` hook | `usePathContext()` composable | `usePathContext()` |
 | Reset | Toggle `@if` | Toggle `useState` | Toggle `v-if` | Toggle `$state` |
 | Event handling | `(complete)` / `(cancel)` | `onComplete` / `onCancel` | `@complete` / `@cancel` | `oncomplete` / `oncancel` |
-
-Svelte's **snippet prop pattern** (`contact={ContactStep}`) is clean and concise — simpler than Vue's template syntax, more intuitive than React's object, and far better than Angular's directive.
 
 **Svelte 5 runes** (`$state`, `$derived`) make reactivity explicit and predictable, matching the clarity of React hooks.
 

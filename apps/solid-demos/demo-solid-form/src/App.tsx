@@ -83,7 +83,7 @@ export default function App() {
           validationDisplay="inline"
           onComplete={handleComplete}
           onCancel={handleCancel}
-          steps={{ contact: () => <ContactStep /> }}
+          steps={{ "contact-form:contact": () => <ContactStep /> }}
         />
       </Show>
     </main>

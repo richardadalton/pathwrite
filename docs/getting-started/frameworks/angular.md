@@ -170,9 +170,10 @@ Use the `[services]` input on `<pw-shell>` to inject shared dependencies (API cl
 // In the wizard host component:
 @Component({
   template: `
+    <!-- hiringPath.id === "hiring" -->
     <pw-shell [path]="hiringPath" [services]="svc">
-      <ng-template pwStep="details"><app-details /></ng-template>
-      <ng-template pwStep="review"><app-review /></ng-template>
+      <ng-template pwStep="hiring:details"><app-details /></ng-template>
+      <ng-template pwStep="hiring:review"><app-review /></ng-template>
     </pw-shell>
   `
 })
@@ -201,13 +202,14 @@ When an inner `<pw-shell>` is nested inside a step of an outer `<pw-shell>`, you
   standalone: true,
   imports: [PathShellComponent, PathStepDirective],
   template: `
+    <!-- contactTabsPath.id === "contact-tabs" -->
     <pw-shell
       [path]="contactTabsPath"
       [layout]="'tabs'"
       [validateWhen]="outerSnap()?.hasAttemptedNext ?? false"
     >
-      <ng-template pwStep="name"><app-name-tab /></ng-template>
-      <ng-template pwStep="address"><app-address-tab /></ng-template>
+      <ng-template pwStep="contact-tabs:name"><app-name-tab /></ng-template>
+      <ng-template pwStep="contact-tabs:address"><app-address-tab /></ng-template>
     </pw-shell>
   `
 })
@@ -289,7 +291,7 @@ export class DetailsStepComponent implements OnInit {
 
 ## `<pw-shell>` — default UI component
 
-The Angular shell component renders a progress indicator, step content area, validation messages, and navigation buttons. Step content is provided via `<ng-template pwStep="<stepId>">` directives.
+The Angular shell component renders a progress indicator, step content area, validation messages, and navigation buttons. Step content is provided via `<ng-template pwStep="<pathId>:<stepId>">` directives.
 
 ### Basic usage
 
@@ -305,16 +307,17 @@ import { applicationPath } from "./application-path";
   standalone: true,
   imports: [PathShellComponent, PathStepDirective],
   template: `
+    <!-- applicationPath.id === "job-application" -->
     <pw-shell
       [path]="path"
       [initialData]="{ firstName: '', email: '', coverNote: '' }"
       (complete)="onDone($event)"
     >
-      <ng-template pwStep="details">
+      <ng-template pwStep="job-application:details">
         <app-details-step />
       </ng-template>
 
-      <ng-template pwStep="cover-note">
+      <ng-template pwStep="job-application:cover-note">
         <app-cover-note-step />
       </ng-template>
     </pw-shell>
@@ -328,7 +331,7 @@ export class JobApplicationComponent {
 }
 ```
 
-Each `<ng-template pwStep="<stepId>">` is instantiated and rendered when the active step matches `stepId`. The `pwStep` string must exactly match the step's `id`.
+Each `<ng-template pwStep="<pathId>:<stepId>">` is rendered when it matches the active step: `pathId` is the `id` of the path the step belongs to, `stepId` the step's `id` — for a StepChoice, the selected inner step's `id` (`snapshot.formId`), not the choice's own. Templates for sub-path steps go inside the same `<pw-shell>`, keyed by the sub-path's `id`, so a parent and a sub-path can each have a `details` step with its own content.
 
 ### Inputs
 
@@ -378,6 +381,7 @@ import {
 @Component({
   imports: [PathShellComponent, PathStepDirective, PathShellHeaderDirective, PathShellFooterDirective],
   template: `
+    <!-- myPath.id === "job-application" -->
     <pw-shell [path]="myPath">
       <ng-template pwShellHeader let-s>
         <p>Step {{ s.stepIndex + 1 }} of {{ s.stepCount }} — {{ s.stepTitle }}</p>
@@ -392,8 +396,8 @@ import {
         </button>
       </ng-template>
 
-      <ng-template pwStep="details"><app-details-step /></ng-template>
-      <ng-template pwStep="cover-note"><app-cover-note-step /></ng-template>
+      <ng-template pwStep="job-application:details"><app-details-step /></ng-template>
+      <ng-template pwStep="job-application:cover-note"><app-cover-note-step /></ng-template>
     </pw-shell>
   `
 })
@@ -412,12 +416,13 @@ import { PathShellComponent, PathStepDirective, PathShellCompletionDirective } f
 @Component({
   imports: [PathShellComponent, PathStepDirective, PathShellCompletionDirective],
   template: `
+    <!-- myPath.id === "job-application" -->
     <pw-shell #shell [path]="myPath">
       <ng-template pwShellCompletion let-s>
         <h2>Thanks, {{ s.data.firstName }}!</h2>
         <button (click)="shell.restart()">Start over</button>
       </ng-template>
-      <ng-template pwStep="details"><app-details-step /></ng-template>
+      <ng-template pwStep="job-application:details"><app-details-step /></ng-template>
     </pw-shell>
   `
 })
@@ -583,16 +588,17 @@ import { CoverNoteStepComponent } from "./cover-note-step.component";
   standalone: true,
   imports: [PathShellComponent, PathStepDirective, DetailsStepComponent, CoverNoteStepComponent],
   template: `
+    <!-- applicationPath.id === "job-application" -->
     <pw-shell
       [path]="path"
       [initialData]="{ firstName: '', email: '', coverNote: '' }"
       [validationDisplay]="'inline'"
       (complete)="onDone($event)"
     >
-      <ng-template pwStep="details">
+      <ng-template pwStep="job-application:details">
         <app-details-step />
       </ng-template>
-      <ng-template pwStep="cover-note">
+      <ng-template pwStep="job-application:cover-note">
         <app-cover-note-step />
       </ng-template>
     </pw-shell>
@@ -622,9 +628,10 @@ export class JobApplicationComponent {
 ```typescript
 @Component({
   template: `
+    <!-- myPath.id === "job-application" -->
     @if (isActive) {
       <pw-shell [path]="myPath" (complete)="isActive = false" (cancel)="isActive = false">
-        <ng-template pwStep="details"><app-details-step /></ng-template>
+        <ng-template pwStep="job-application:details"><app-details-step /></ng-template>
       </pw-shell>
     } @else {
       <button (click)="isActive = true">Try Again</button>
@@ -642,8 +649,9 @@ export class MyComponent {
 @Component({
   imports: [PathShellComponent, PathStepDirective],
   template: `
+    <!-- myPath.id === "job-application" -->
     <pw-shell #shell [path]="myPath" (complete)="onDone($event)">
-      <ng-template pwStep="details"><app-details-step /></ng-template>
+      <ng-template pwStep="job-application:details"><app-details-step /></ng-template>
     </pw-shell>
     <button (click)="shell.restart()">Start Over</button>
   `

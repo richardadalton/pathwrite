@@ -76,8 +76,8 @@ function tryAgain() {
       @complete="handleComplete"
       @cancel="handleCancel"
     >
-      <!-- Named slot matching the step ID "contact" -->
-      <template #contact>
+      <!-- Named slot `pathId:stepId` — path "contact-form", step "contact" -->
+      <template #contact-form:contact>
         <ContactStep />
       </template>
     </PathShell>

@@ -26,10 +26,10 @@ const { snapshot: outerSnapshot } = usePathContext<OnboardingData>();
       :validate-when="outerSnapshot.hasAttemptedNext"
       validation-display="inline"
     >
-      <template #personal><PersonalTab /></template>
-      <template #department><DepartmentTab /></template>
-      <template #equipment><EquipmentTab /></template>
-      <template #roles><RolesTab /></template>
+      <template #employee-details:personal><PersonalTab /></template>
+      <template #employee-details:department><DepartmentTab /></template>
+      <template #employee-details:equipment><EquipmentTab /></template>
+      <template #employee-details:roles><RolesTab /></template>
     </PathShell>
   </div>
 </template>

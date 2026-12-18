@@ -92,11 +92,11 @@
       oncomplete={handleComplete}
       oncancel={handleCancel}
       steps={{
-        selectPlan: SelectPlanStep,
-        shippingAddress: ShippingAddressStep,
-        payment: PaymentStep,
-        billingAddress: BillingAddressStep,
-        review: ReviewStep,
+        "subscription:selectPlan": SelectPlanStep,
+        "subscription:shippingAddress": ShippingAddressStep,
+        "subscription:payment": PaymentStep,
+        "subscription:billingAddress": BillingAddressStep,
+        "subscription:review": ReviewStep,
       }}
     />
   {/if}

@@ -11,7 +11,7 @@ Same contact form as `demo-angular-form`, `demo-react-form`, and `demo-svelte-fo
 | Feature | How it's used here |
 |---|---|
 | `<PathShell>` component | Renders the form body, validation messages and footer automatically |
-| Named slots | `<template #contact>` — slot name matches the step ID (Vue's idiomatic slot pattern) |
+| Named slots | `<template #contact-form:contact>` — slot named `pathId:stepId` (Vue's idiomatic slot pattern) |
 | `usePathContext()` | Called inside `ContactStep.vue` to get `snapshot` and `setData` — no prop drilling |
 | `canMoveNext` guard | Blocks submission until all fields are valid |
 | `validationMessages` | Surfaces per-rule errors in the shell's built-in orange message area |
@@ -66,14 +66,14 @@ export const contactFormPath: PathDefinition<ContactData> = {
   @complete="handleComplete"
   @cancel="handleCancel"
 >
-  <!-- Named slot — slot name must match the step ID -->
-  <template #contact>
+  <!-- Named slot `pathId:stepId` — contactFormPath.id is "contact-form" -->
+  <template #contact-form:contact>
     <ContactStep />
   </template>
 </PathShell>
 ```
 
-The step component is passed as a named slot directly in the parent template. The slot name must match the step ID. This is the most visually self-documenting pattern across all four adapters.
+The step component is passed as a named slot directly in the parent template. The slot name is the path's `id` and the step's `id`, joined by `:`. This is the most visually self-documenting pattern across all four adapters.
 
 ### Accessing engine state inside a step component
 
@@ -129,8 +129,8 @@ Then open **http://localhost:5173** in your browser.
 | | Angular | React | Vue | Svelte |
 |---|---|---|---|---|
 | Shell component | `<pw-shell>` | `<PathShell>` | `<PathShell>` | `<PathShell>` |
-| Step content | `<ng-template pwStep="contact">` | `steps={{ contact: <ContactStep /> }}` | `<template #contact>` | `contact={ContactStep}` |
-| Data access in step | `#shell` ref → `shell.facade.setData()` | `usePathContext()` hook | `usePathContext()` composable | `getPathContext()` |
+| Step content | `<ng-template pwStep="contact-form:contact">` | `steps={{ "contact-form:contact": <ContactStep /> }}` | `<template #contact-form:contact>` | `steps={{ "contact-form:contact": ContactStep }}` |
+| Data access in step | `#shell` ref → `shell.facade.setData()` | `usePathContext()` hook | `usePathContext()` composable | `usePathContext()` |
 | Reset | Toggle `@if` | Toggle `useState` | Toggle `v-if` | Toggle `$state` |
 | Event handling | `(completed)` / `(cancelled)` | `onComplete` / `onCancel` | `@complete` / `@cancel` | `oncomplete` / `oncancel` |
 

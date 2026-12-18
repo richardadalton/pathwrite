@@ -11,7 +11,7 @@ Same contact form as `demo-angular-form`, `demo-vue-form`, and `demo-svelte-form
 | Feature | How it's used here |
 |---|---|
 | `<PathShell>` component | Renders the form body, validation messages and footer automatically |
-| `steps` prop | `{ contact: <ContactStep /> }` — key matches the step ID (React JSX map pattern) |
+| `steps` prop | `{ "contact-form:contact": <ContactStep /> }` — key is `"pathId:stepId"` (React JSX map pattern) |
 | `usePathContext()` | Called inside `ContactStep.tsx` to get `snapshot` and `setData` — no prop drilling needed |
 | `canMoveNext` guard | Blocks submission until all fields are valid |
 | `validationMessages` | Surfaces per-rule errors in the shell's built-in orange message area |
@@ -65,11 +65,11 @@ export const contactFormPath: PathDefinition<ContactData> = {
   cancelLabel="Discard"
   onComplete={handleComplete}
   onCancel={handleCancel}
-  steps={{ contact: <ContactStep /> }}
+  steps={{ "contact-form:contact": <ContactStep /> }}
 />
 ```
 
-The `steps` prop is a `Record<string, ReactNode>` — each key must match a step ID. JSX is evaluated eagerly when `<PathShell>` renders, so step components should handle `snapshot === null` gracefully on first render.
+The `steps` prop is a `Record<string, ReactNode>` — each key is `"pathId:stepId"` (`contactFormPath.id` is `"contact-form"`). JSX is evaluated eagerly when `<PathShell>` renders, so step components should handle `snapshot === null` gracefully on first render.
 
 ### Accessing engine state inside a step component
 
@@ -123,8 +123,8 @@ Then open **http://localhost:5173** in your browser.
 | | Angular | React | Vue | Svelte |
 |---|---|---|---|---|
 | Shell component | `<pw-shell>` | `<PathShell>` | `<PathShell>` | `<PathShell>` |
-| Step content | `<ng-template pwStep="contact">` | `steps={{ contact: <ContactStep /> }}` | `<template #contact>` | `contact={ContactStep}` |
-| Data access in step | `#shell` ref → `shell.facade.setData()` | `usePathContext()` hook | `usePathContext()` composable | `getPathContext()` |
+| Step content | `<ng-template pwStep="contact-form:contact">` | `steps={{ "contact-form:contact": <ContactStep /> }}` | `<template #contact-form:contact>` | `steps={{ "contact-form:contact": ContactStep }}` |
+| Data access in step | `#shell` ref → `shell.facade.setData()` | `usePathContext()` hook | `usePathContext()` composable | `usePathContext()` |
 | Reset | Toggle `@if` | Toggle `useState` | Toggle `v-if` | Toggle `$state` |
 | Event handling | `(complete)` / `(cancel)` | `onComplete` / `onCancel` | `@complete` / `@cancel` | `oncomplete` / `oncancel` |
 

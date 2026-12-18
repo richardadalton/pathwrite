@@ -124,10 +124,10 @@ export default function App() {
           }}
           onCancel={() => setCancelled(true)}
           steps={{
-            country: <CountryStep />,
-            "address-us": <USAddressForm />,
-            "address-ie": <IrishAddressForm />,
-            confirm: <ConfirmStep />,
+            "address-form:country": <CountryStep />,
+            "address-form:address-us": <USAddressForm />,
+            "address-form:address-ie": <IrishAddressForm />,
+            "address-form:confirm": <ConfirmStep />,
           }}
         />
       )}

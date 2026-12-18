@@ -53,7 +53,7 @@ export function SignupFlow() {
       path={signupPath}
       initialData={{ name: "" }}
       onComplete={(data) => console.log("Done!", data)}
-      steps={{ details: <DetailsStep />, review: <ReviewStep /> }}
+      steps={{ "signup:details": <DetailsStep />, "signup:review": <ReviewStep /> }}
     />
   );
 }
@@ -144,7 +144,7 @@ All returned callbacks are referentially stable.
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `path` | `PathDefinition` | required | The path to drive. |
-| `steps` | `Record<string, ReactNode>` | required | Map of step ID to content. Keys must exactly match step IDs. |
+| `steps` | `Record<string, ReactNode>` | required | Map of `"pathId:stepId"` to content, where `pathId` is the `id` of the path the step belongs to. Sub-path steps go in the same map under the sub-path's id. For a `StepChoice`, `stepId` is the selected inner step's id (`snapshot.formId`), not the choice's own id. |
 | `initialData` | `PathData` | `{}` | Initial data passed to `engine.start()`. Overridden by the stored snapshot when `restoreKey` is set. |
 | `engine` | `PathEngine` | — | Externally-managed engine (e.g. from `restoreOrStart()`). When provided, `PathShell` skips its own `start()`. May be provided after mount (e.g. once an async `restoreOrStart()` resolves): the shell adopts it, re-subscribing and re-seeding from the new engine. Set `autoStart` to `false` if the shell should not start its own path in the meantime. |
 | `autoStart` | `boolean` | `true` | Start the path automatically on mount. |
@@ -193,10 +193,10 @@ export function OnboardingScreen() {
       <Button title="Start over" onPress={() => shellRef.current?.restart()} />
       <PathShell
         ref={shellRef}
-        path={myPath}
+        path={myPath} // myPath.id === "onboarding"
         initialData={{ name: "" }}
         onComplete={(data) => console.log(data)}
-        steps={{ name: <NameStep /> }}
+        steps={{ "onboarding:name": <NameStep /> }}
       />
     </>
   );

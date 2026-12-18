@@ -11,5 +11,5 @@
   validationDisplay="summary"
   nextLabel="InnerNext"
   completeLabel="InnerComplete"
-  steps={{ innerA: StepA, innerB: StepB }}
+  steps={{ "inner:inner-a": StepA, "inner:inner-b": StepB }}
 />

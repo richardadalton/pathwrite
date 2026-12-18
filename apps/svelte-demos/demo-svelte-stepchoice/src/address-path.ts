@@ -124,9 +124,6 @@ function isValidZip(zip: string) {
   return /^\d{5}(-\d{4})?$/.test(zip.trim());
 }
 
-/**
- * Step IDs use camelCase — Svelte component props cannot contain hyphens.
- */
 export const addressPath: PathDefinition<AddressData> = {
   id: "address-form",
   steps: [

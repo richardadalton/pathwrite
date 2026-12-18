@@ -145,9 +145,9 @@ export default function App() {
           onComplete={(data) => handleComplete(data as OnboardingData)}
           onCancel={handleCancel}
           steps={{
-            "enter-name": <EnterNameStep />,
-            "employee-details": <EmployeeDetailsStep />,
-            confirm: <ConfirmStep />,
+            "employee-onboarding:enter-name": <EnterNameStep />,
+            "employee-onboarding:employee-details": <EmployeeDetailsStep />,
+            "employee-onboarding:confirm": <ConfirmStep />,
           }}
         />
       )}

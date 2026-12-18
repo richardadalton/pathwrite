@@ -254,7 +254,18 @@ const addressChoice: StepChoice<CheckoutData> = {
 };
 ```
 
-The progress bar shows one step. The engine calls `select` on entry to determine which inner step is active, runs that step's hooks and guards as normal, and exposes the inner step's `id` on `snapshot.formId`. Your UI renders the appropriate form component by switching on `snapshot.formId`:
+The progress bar shows one step. The engine calls `select` on entry to determine which inner step is active, runs that step's hooks and guards as normal, and exposes the inner step's `id` on `snapshot.formId`.
+
+`PathShell` keys a choice's template by the selected inner step's id, not the choice's — a template under `"checkout:address"` is never used:
+
+```tsx
+steps={{
+  "checkout:address-us": <USAddressForm />,
+  "checkout:address-eu": <EUAddressForm />,
+}}
+```
+
+To share one template across variants, register it under each inner id and branch on `snapshot.formId` inside it:
 
 ```tsx
 function AddressStep() {

@@ -52,8 +52,8 @@ function handleComplete(data: PathData) {
     :initial-data="{ name: '', email: '' }"
     @complete="handleComplete"
   >
-    <template #details><DetailsStep /></template>
-    <template #review><ReviewStep /></template>
+    <template #signup:details><DetailsStep /></template>
+    <template #signup:review><ReviewStep /></template>
   </PathShell>
 </template>
 ```
@@ -104,7 +104,7 @@ Step components call `usePathContext()` inside named slots to access engine stat
 
 ## PathShell props
 
-`<PathShell>` renders a progress indicator, step content area, validation messages, and navigation buttons. Step content is provided as **named slots** matching each step's ID. Hyphenated step IDs work correctly as slot names (e.g. `#cover-note` for step id `"cover-note"`).
+`<PathShell>` renders a progress indicator, step content area, validation messages, and navigation buttons. Step content is provided as **named slots** called `pathId:stepId` — the `id` of the path the step belongs to and the step's `id` (e.g. `#signup:details`). Sub-path steps are slots on the same shell, named with the sub-path's `id`, so a parent and a sub-path can each have their own `details` step. For a StepChoice, the name uses the selected inner step's id (`snapshot.formId`), not the choice's id. Hyphenated ids work as slot names (e.g. `#job-application:cover-note`).
 
 | Prop | Type | Default | Description |
 |---|---|---|---|
@@ -141,7 +141,7 @@ The component instance exposes `restart()` for template refs (`shellRef.value.re
 
 | Slot | Scope | Description |
 |---|---|---|
-| `#[stepId]` | `{ snapshot }` | Named slot rendered when the active step matches `stepId`. Name must match the step ID exactly. |
+| `#pathId:stepId` | `{ snapshot }` | Rendered when the active step is `stepId` in the path whose `id` is `pathId`. For a StepChoice, `stepId` is the selected inner step's id. |
 | `#header` | `{ snapshot }` | Replaces the default progress header. A custom header is shown even for single-step paths, and hidden under `hideProgress` or `layout="tabs"`. |
 | `#footer` | `{ snapshot, actions }` | Replaces the default navigation footer. `actions` contains `next`, `previous`, `cancel`, `goToStep`, `goToStepChecked`, `setData`, `restart`, `retry`, `suspend`. |
 | `#completion` | `{ snapshot }` | Rendered when `snapshot.status === "completed"` (`completionBehaviour: "stayOnFinal"`). Receives the completed snapshot. If omitted, a default "All done." panel is shown. |

@@ -101,14 +101,14 @@ function DetailsStep() {
 
 ## `<PathShell>` — default UI component
 
-`<PathShell>` renders a progress indicator, step content area, validation messages, and navigation buttons. You supply per-step content as a **`steps` map** whose keys match each step's `id`.
+`<PathShell>` renders a progress indicator, step content area, validation messages, and navigation buttons. You supply per-step content as a **`steps` map** keyed `"pathId:stepId"`: the `id` of the path the step belongs to, then the step's `id`. Sub-path steps go in the same map under their sub-path's id, so a parent and a sub-path can each have a `details` step with its own template. For a `StepChoice`, use the selected inner step's id (`snapshot.formId`), not the choice's own id.
 
 ### Props
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `path` | `PathDefinition` | required | The path to run. |
-| `steps` | `Record<string, (snapshot: PathSnapshot) => JSX.Element>` | — | Step render functions keyed by step ID (or `formId` for `StepChoice` steps; the shell falls back to the choice ID when an inner step ID has no entry). Each function is called once when its step becomes current and the component it returns is kept across engine events until the step changes, so inputs keep focus and local state. The `snapshot` argument is live — its properties read the current snapshot reactively. |
+| `steps` | `Record<string, (snapshot: PathSnapshot) => JSX.Element>` | — | Step render functions keyed `"pathId:stepId"` (for a `StepChoice`, the selected inner step's id). Each function is called once when its step becomes current and the component it returns is kept across engine events until the step changes, so inputs keep focus and local state. The `snapshot` argument is live — its properties read the current snapshot reactively. |
 | `engine` | `PathEngine` | — | An externally-managed engine (e.g. from `restoreOrStart()` for persistence). Mutually exclusive with managing the engine internally. May be provided after mount (e.g. once an async `restoreOrStart()` resolves): the shell adopts it, re-subscribing and re-seeding from the new engine. Set `autoStart` to `false` if the shell should not start its own path in the meantime. |
 | `initialData` | `PathData` | `{}` | Initial data passed to `engine.start()`. Overridden by the stored snapshot when `restoreKey` is set. |
 | `restoreKey` | `string` | — | Save this shell's full state (data + active step) into the nearest outer `PathShell`'s data under this key on every change, and restore from it on remount. No-op on a top-level shell. |
@@ -144,9 +144,10 @@ The package README ([packages/solid-adapter/README.md](../../../packages/solid-a
 ### Custom header and footer
 
 ```tsx
+// myPath.id === "signup"
 <PathShell
   path={myPath}
-  steps={{ details: (snap) => <DetailsStep />, review: (snap) => <ReviewStep /> }}
+  steps={{ "signup:details": (snap) => <DetailsStep />, "signup:review": (snap) => <ReviewStep /> }}
   renderHeader={(snap) => (
     <p>Step {snap.stepIndex + 1} of {snap.stepCount} — {snap.stepTitle}</p>
   )}
@@ -286,8 +287,8 @@ export function JobApplicationFlow() {
       initialData={{ firstName: "", email: "", coverNote: "" }}
       onComplete={(data) => console.log("Application submitted:", data)}
       steps={{
-        "details":    () => <DetailsStep />,
-        "cover-note": () => <CoverNoteStep />,
+        "job-application:details":    () => <DetailsStep />,
+        "job-application:cover-note": () => <CoverNoteStep />,
       }}
     />
   );
@@ -299,7 +300,7 @@ export function JobApplicationFlow() {
 - `fieldErrors` on each step with auto-derived `canMoveNext`.
 - `snapshot().hasAttemptedNext` gates inline error display so users are not warned before they've tried to proceed.
 - `usePathContext()` inside step components — context is provided by `<PathShell>` automatically.
-- The `steps` map keyed by step ID, including hyphenated IDs like `"cover-note"`.
+- The `steps` map keyed `"pathId:stepId"`, e.g. `"job-application:cover-note"`.
 
 ---
 
@@ -327,6 +328,7 @@ All visual values are CSS custom properties:
 **Option 1 — Toggle mount** (simplest):
 
 ```tsx
+// myPath.id === "signup"
 function App() {
   const [isActive, setIsActive] = createSignal(true);
 
@@ -338,7 +340,7 @@ function App() {
       <PathShell
         path={myPath}
         onComplete={() => setIsActive(false)}
-        steps={{ details: () => <DetailsStep /> }}
+        steps={{ "signup:details": () => <DetailsStep /> }}
       />
     </Show>
   );

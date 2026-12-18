@@ -162,9 +162,9 @@ const tab = (content: ReactNode) => (
   path={profileForm}
   layout="tabs"
   steps={{
-    personal: tab(<PersonalTab />),
-    work:     tab(<WorkTab />),
-    contact:  tab(<ContactTab />),
+    "profile-form:personal": tab(<PersonalTab />),
+    "profile-form:work":     tab(<WorkTab />),
+    "profile-form:contact":  tab(<ContactTab />),
   }}
 />
 ```
@@ -213,17 +213,17 @@ export function DetailsStep() {
 
   return (
     <PathShell
-      path={employeeDetailsPath}
+      path={employeeDetailsPath} // id: "employee-details"
       initialData={DETAILS_INITIAL}
       restoreKey="details"
       layout="tabs"
       validateWhen={snapshot.hasAttemptedNext}
       validationDisplay="inline"
       steps={{
-        personal:   <PersonalTab />,
-        department: <DepartmentTab />,
-        equipment:  <EquipmentTab />,
-        roles:      <RolesTab />,
+        "employee-details:personal":   <PersonalTab />,
+        "employee-details:department": <DepartmentTab />,
+        "employee-details:equipment":  <EquipmentTab />,
+        "employee-details:roles":      <RolesTab />,
       }}
     />
   );

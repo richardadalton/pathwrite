@@ -174,18 +174,13 @@ suppressed.
 
 **Done when** CI fails on a documentation example that cannot compile.
 
-### 7. Step-id namespacing (GitHub issue #1)
+### 7. Step-id namespacing (GitHub issue #1) — done
 
-**Why.** Every adapter resolves step templates by bare step id, so a parent path
-and a sub-path cannot share one. This is an API design gap rather than a bug,
-and it is the only known correctness issue with no workaround.
-
-**What.** Decide the model — qualify by path id, or namespace the record — then
-apply it across all six adapters at once. It is breaking, so it belongs in one
-release with a migration note.
-
-**Done when** a parent and sub-path sharing a step id render their own
-templates, asserted in every adapter.
+Every shell keys step templates `pathId:stepId` (for a `StepChoice`, the
+selected inner step's id), with no fallbacks; the Svelte camelCase fallback
+and `stepIdToCamelCase` are gone. Each adapter asserts that a parent and a
+sub-path sharing a step id render their own templates, proven to fail against
+a bare-id lookup.
 
 ### 8. Lint tightening — done
 

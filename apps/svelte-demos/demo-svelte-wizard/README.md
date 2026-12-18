@@ -19,14 +19,8 @@ guards, per-field validation, and a final review step before completion.
 - **Core** (`onboarding.ts`) — pure TypeScript, zero Svelte imports. Path definition,
   guards, validation, and shared types all live here. Identical logic to the Angular,
   React, and Vue wizard demos.
-- **Adapter** — `<PathShell>` receives step components as props. Each step uses
-  `getPathContext()` for runes-based reactive engine access.
-
-## Step ID note
-
-Step IDs use **camelCase** (`personalInfo`, `aboutYou`) instead of kebab-case because
-Svelte component props must be valid JavaScript identifiers. Hyphens are not permitted
-in prop names, so `personal-info={PersonalInfoStep}` is a syntax error in Svelte.
+- **Adapter** — `<PathShell>` receives step components in its `steps` record. Each step uses
+  `usePathContext()` for runes-based reactive engine access.
 
 ## Project structure
 
@@ -44,7 +38,7 @@ src/
 
 ## Key patterns
 
-### PathShell with component props
+### PathShell with step components
 
 ```svelte
 <PathShell
@@ -54,10 +48,12 @@ src/
   cancelLabel="Cancel"
   oncomplete={handleComplete}
   oncancel={handleCancel}
-  personalInfo={PersonalInfoStep}
-  aboutYou={AboutYouStep}
-  preferences={PreferencesStep}
-  review={ReviewStep}
+  steps={{
+    "onboarding:personal-info": PersonalInfoStep,
+    "onboarding:about-you": AboutYouStep,
+    "onboarding:preferences": PreferencesStep,
+    "onboarding:review": ReviewStep,
+  }}
 />
 ```
 
@@ -77,7 +73,7 @@ src/
        oninput={(e) => ctx.setData("firstName", e.currentTarget.value.trim())} />
 ```
 
-`getPathContext()` returns a reactive runes-based object. `$derived` re-evaluates
+`usePathContext()` returns a reactive runes-based object. `$derived` re-evaluates
 automatically whenever the snapshot changes — no manual subscriptions needed.
 
 ## Running locally

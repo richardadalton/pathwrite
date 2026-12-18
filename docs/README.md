@@ -15,7 +15,7 @@
 | [React](getting-started/frameworks/react.md) | `usePath`, `usePathContext`, `PathShell` |
 | [Vue](getting-started/frameworks/vue.md) | `usePath` composable, named slots |
 | [Angular](getting-started/frameworks/angular.md) | `PathFacade`, `usePathContext`, `<pw-shell>` |
-| [Svelte](getting-started/frameworks/svelte.md) | `usePath` runes, snippets, camelCase fallback |
+| [Svelte](getting-started/frameworks/svelte.md) | `usePath` runes, snippets |
 | [React Native](getting-started/frameworks/react-native.md) | Metro config, `AsyncStorageStore` |
 | [SolidJS](getting-started/frameworks/solidjs.md) | `usePath` signal accessor, `steps` map |
 

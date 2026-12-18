@@ -63,7 +63,7 @@ export function FormDemo({ onBack }: Props) {
             onComplete={handleComplete}
             onCancel={handleCancel}
             steps={{
-              contact: <ContactStep />,
+              "contact-form:contact": <ContactStep />,
             }}
           />
         )}

@@ -61,21 +61,21 @@ function resetCourse() {
     >
       <template #header="{ snapshot }"><CourseMilestoneHeader :snapshot="snapshot" /></template>
 
-      <template #full-name><NameStep /></template>
+      <template #pathwrite-academy:full-name><NameStep /></template>
 
-      <template #core-concepts-topic><TopicLessonStep /></template>
-      <template #core-concepts-quiz><TopicQuizStep /></template>
+      <template #pathwrite-academy:core-concepts-topic><TopicLessonStep /></template>
+      <template #pathwrite-academy:core-concepts-quiz><TopicQuizStep /></template>
 
-      <template #subpaths-topic><TopicLessonStep /></template>
-      <template #subpaths-quiz><TopicQuizStep /></template>
+      <template #pathwrite-academy:subpaths-topic><TopicLessonStep /></template>
+      <template #pathwrite-academy:subpaths-quiz><TopicQuizStep /></template>
 
-      <template #persistence-topic><TopicLessonStep /></template>
-      <template #persistence-quiz><TopicQuizStep /></template>
+      <template #pathwrite-academy:persistence-topic><TopicLessonStep /></template>
+      <template #pathwrite-academy:persistence-quiz><TopicQuizStep /></template>
 
-      <template #certificate><CertificateStep /></template>
+      <template #pathwrite-academy:certificate><CertificateStep /></template>
 
-      <template #drill-overview><DrilldownOverviewStep /></template>
-      <template #drill-example><DrilldownExampleStep /></template>
+      <template #course-drilldown:drill-overview><DrilldownOverviewStep /></template>
+      <template #course-drilldown:drill-example><DrilldownExampleStep /></template>
     </PathShell>
   </main>
 </template>

@@ -171,7 +171,7 @@ export function ReviewStep() {
 
 ## Step 4 — Assemble with PathShell
 
-`PathShell` handles the progress indicator, navigation buttons, and error summary. You pass it the path definition, initial data, a completion handler, and the map of step ID to step component.
+`PathShell` handles the progress indicator, navigation buttons, and error summary. You pass it the path definition, initial data, a completion handler, and the map of step key to step component.
 
 ```tsx
 // src/RegistrationPath.tsx
@@ -197,16 +197,16 @@ export function RegistrationPath() {
       initialData={{ firstName: "", lastName: "", email: "" }}
       onComplete={handleComplete}
       steps={{
-        name:    <NameStep />,
-        contact: <ContactStep />,
-        review:  <ReviewStep />,
+        "registration:name":    <NameStep />,
+        "registration:contact": <ContactStep />,
+        "registration:review":  <ReviewStep />,
       }}
     />
   );
 }
 ```
 
-The keys of the `steps` map must match the `id` values in your `PathDefinition`. The shell renders `steps[snapshot.stepId]` for the current step and hides all others.
+Each key in the `steps` map is `"pathId:stepId"` — the path's `id` (`"registration"`), a colon, then the step's `id`. The shell renders the entry for the current step and hides all others.
 
 ## Step 5 — Render it
 

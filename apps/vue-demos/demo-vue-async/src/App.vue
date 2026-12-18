@@ -61,11 +61,11 @@ function startOver() {
       validation-display="inline"
       @complete="handleComplete"
     >
-      <template #role><RoleStep /></template>
-      <template #experience><ExperienceStep /></template>
-      <template #eligibility><EligibilityStep /></template>
-      <template #cover-letter><CoverLetterStep /></template>
-      <template #review><ReviewStep /></template>
+      <template #job-application:role><RoleStep /></template>
+      <template #job-application:experience><ExperienceStep /></template>
+      <template #job-application:eligibility><EligibilityStep /></template>
+      <template #job-application:cover-letter><CoverLetterStep /></template>
+      <template #job-application:review><ReviewStep /></template>
     </PathShell>
   </main>
 </template>

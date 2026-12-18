@@ -130,10 +130,10 @@ The default `PathShell` renders `blockingError` automatically between the step c
 
 ```tsx
 <PathShell
-  path={myPath}
+  path={myPath} // id: "signup"
   initialData={data}
   validationDisplay="inline"
-  steps={{ details: <DetailsStep /> }}
+  steps={{ "signup:details": <DetailsStep /> }}
 />
 ```
 

@@ -55,19 +55,19 @@ import { RolesTabComponent } from "../tabs/roles-tab.component";
           [validateWhen]="outerSnapshot()?.hasAttemptedNext"
           validationDisplay="inline"
         >
-          <ng-template pwStep="personal">
+          <ng-template pwStep="employee-details:personal">
             <app-personal-tab />
           </ng-template>
 
-          <ng-template pwStep="department">
+          <ng-template pwStep="employee-details:department">
             <app-department-tab />
           </ng-template>
 
-          <ng-template pwStep="equipment">
+          <ng-template pwStep="employee-details:equipment">
             <app-equipment-tab />
           </ng-template>
 
-          <ng-template pwStep="roles">
+          <ng-template pwStep="employee-details:roles">
             <app-roles-tab />
           </ng-template>
         </pw-shell>

@@ -95,23 +95,23 @@
           (complete)="handleComplete($event)"
           (cancel)="handleCancel()"
         >
-          <ng-template pwStep="team-setup">
+          <ng-template pwStep="team-onboarding:team-setup">
             <app-team-setup-step />
           </ng-template>
 
-          <ng-template pwStep="member-profiles">
+          <ng-template pwStep="team-onboarding:member-profiles">
             <app-member-profiles-step />
           </ng-template>
 
-          <ng-template pwStep="summary">
+          <ng-template pwStep="team-onboarding:summary">
             <app-summary-step />
           </ng-template>
 
-          <ng-template pwStep="background">
+          <ng-template pwStep="member-profile:background">
             <app-background-step />
           </ng-template>
 
-          <ng-template pwStep="goals">
+          <ng-template pwStep="member-profile:goals">
             <app-goals-step />
           </ng-template>
         </pw-shell>

@@ -52,10 +52,10 @@ The `loadingLabel` prop on `PathShell` controls what the Next button shows while
   onComplete={handleComplete}
   loadingLabel="Checking eligibility…"
   steps={{
-    "personal-details":  <PersonalDetailsStep />,
-    "eligibility-check": <EligibilityStep />,
-    "offer-details":     <OfferStep />,
-    "confirmation":      <ConfirmationStep />,
+    "application:personal-details":  <PersonalDetailsStep />,
+    "application:eligibility-check": <EligibilityStep />,
+    "application:offer-details":     <OfferStep />,
+    "application:confirmation":      <ConfirmationStep />,
   }}
 />
 ```

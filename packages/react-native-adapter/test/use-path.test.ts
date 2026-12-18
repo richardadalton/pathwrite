@@ -450,8 +450,8 @@ describe("PathShell — late engine prop", () => {
     await engine.start(twoStepPath(), { name: "restored" });
 
     const steps = {
-      step1: createElement("span", null, "Content 1"),
-      step2: createElement("span", null, "Content 2"),
+      "main:step1": createElement("span", null, "Content 1"),
+      "main:step2": createElement("span", null, "Content 2"),
     };
     const { rerender } = render(
       createElement(PathShell, { path: twoStepPath(), autoStart: false, steps } as any)

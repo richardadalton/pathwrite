@@ -4,8 +4,6 @@
 
 Same approval workflow as the Vue subwizard demo, implemented in Svelte 5.
 
-Note: Step IDs use camelCase because Svelte component props cannot contain hyphens.
-
 ## Workflow
 
 1. **Create Document** — Enter title and description

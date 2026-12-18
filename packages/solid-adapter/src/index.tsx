@@ -256,9 +256,15 @@ export interface PathShellProps {
   restoreKey?: string;
   autoStart?: boolean;
   /**
-   * Step render functions keyed by step ID (or `formId` for StepChoice steps).
+   * Step render functions keyed `"pathId:stepId"`, for every step the shell
+   * can show, including sub-path steps. For a StepChoice, `stepId` is the
+   * selected inner step's id (`formId`).
    * ```tsx
-   * <PathShell steps={{ details: (snap) => <DetailsStep snapshot={snap} />, review: (snap) => <ReviewStep snapshot={snap} /> }} />
+   * // myPath.id === "signup"
+   * <PathShell path={myPath} steps={{
+   *   "signup:details": (snap) => <DetailsStep snapshot={snap} />,
+   *   "signup:review": (snap) => <ReviewStep snapshot={snap} />,
+   * }} />
    * ```
    * Each function is called once when its step becomes current, and the
    * component it returns lives until the path moves to a different step —
@@ -442,18 +448,17 @@ export const PathShell: Component<PathShellProps> = (props) => {
   // DOM node and focus on each keystroke. Key the rendered content on the
   // step's identity and create it untracked; live state reaches the step
   // through the reactive snapshot proxy below or `usePathContext()`.
-  // Which key of `props.steps` renders the current step: the StepChoice's
-  // inner step id (`formId`) when content is registered under it, otherwise
-  // the slot's own id — the same fallback the React / Vue / Svelte shells use.
-  const stepLookupKey = createMemo<string | null>(() => {
+  // The key of `props.steps` that renders the current step: `pathId:stepId`,
+  // where a StepChoice contributes its selected inner step's id (`formId`).
+  const stepKey = createMemo<string | null>(() => {
     const s = snapshot();
-    if (!s) return null;
-    if (s.formId && props.steps?.[s.formId]) return s.formId;
-    return s.stepId;
+    return s ? `${s.pathId}:${s.formId ?? s.stepId}` : null;
   });
+  // The nesting level is part of the identity: a sub-path launching another
+  // instance of its own path shows the same key at a deeper level.
   const stepIdentity = createMemo<string | null>(() => {
-    const s = snapshot();
-    return s ? `${s.nestingLevel}:${s.pathId}:${s.formId ?? s.stepId}` : null;
+    const key = stepKey();
+    return key === null ? null : `${snapshot()!.nestingLevel}:${key}`;
   });
 
   // A snapshot whose property reads go through the signal, so a step that
@@ -481,7 +486,7 @@ export const PathShell: Component<PathShellProps> = (props) => {
   const StepContent: Component = () => {
     const content = createMemo(() => {
       if (stepIdentity() === null) return null;
-      const render = props.steps?.[untrack(stepLookupKey)!];
+      const render = props.steps?.[untrack(stepKey)!];
       return render ? untrack(() => render(liveSnapshot)) : null;
     });
     return <>{content()}</>;

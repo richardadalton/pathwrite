@@ -43,10 +43,10 @@ function handleCancel() {
       <template #completion="{ snapshot }">
         <CompletionPanel :snapshot="snapshot" />
       </template>
-      <template #personal-info><PersonalInfoStep /></template>
-      <template #about-you><AboutYouStep /></template>
-      <template #preferences><PreferencesStep /></template>
-      <template #review><ReviewStep /></template>
+      <template #onboarding:personal-info><PersonalInfoStep /></template>
+      <template #onboarding:about-you><AboutYouStep /></template>
+      <template #onboarding:preferences><PreferencesStep /></template>
+      <template #onboarding:review><ReviewStep /></template>
     </PathShell>
   </main>
 </template>

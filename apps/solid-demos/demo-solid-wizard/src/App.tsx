@@ -121,10 +121,10 @@ export default function App() {
           onCancel={() => setIsCancelled(true)}
           completionContent={(snap) => <CompletionPanel snapshot={snap as PathSnapshot<OnboardingData>} />}
           steps={{
-            personalInfo: () => <PersonalInfoStep />,
-            aboutYou: () => <AboutYouStep />,
-            preferences: () => <PreferencesStep />,
-            review: () => <ReviewStep />,
+            "onboarding:personalInfo": () => <PersonalInfoStep />,
+            "onboarding:aboutYou": () => <AboutYouStep />,
+            "onboarding:preferences": () => <PreferencesStep />,
+            "onboarding:review": () => <ReviewStep />,
           }}
         />
       </Show>

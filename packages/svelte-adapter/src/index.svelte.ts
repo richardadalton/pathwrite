@@ -409,15 +409,5 @@ export function bindData<TData extends PathData, K extends string & keyof TData>
   };
 }
 
-/**
- * Converts a hyphenated step ID to camelCase.
- * Used internally by PathShell as a fallback key into its `steps` record, so a
- * hyphenated step ID (e.g. "cover-letter") also resolves an entry registered
- * under its camelCase form ("coverLetter").
- */
-export function stepIdToCamelCase(id: string): string {
-  return id.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
-}
-
 // Export PathShell component
 export { default as PathShell } from "./PathShell.svelte";

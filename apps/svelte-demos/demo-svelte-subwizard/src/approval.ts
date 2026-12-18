@@ -16,7 +16,6 @@ export const INITIAL_DATA: DocumentData = {
   approvalResults: {},
 };
 
-// Step IDs use camelCase — Svelte component props cannot contain hyphens.
 export const approvalSubPath: PathDefinition<ApprovalData> = {
   id: "approval",
   steps: [

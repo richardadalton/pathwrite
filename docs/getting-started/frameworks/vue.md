@@ -106,7 +106,7 @@ const { snapshot, setData } = usePathContext<ApplicationData>();
 
 ## `PathShell` — default UI component
 
-`<PathShell>` renders a progress indicator, step content area, validation messages, and navigation buttons. You supply per-step content as **named slots** matching each step's ID.
+`<PathShell>` renders a progress indicator, step content area, validation messages, and navigation buttons. You supply per-step content as **named slots** called `pathId:stepId` (see [How named slots work](#how-named-slots-work)).
 
 ### Props
 
@@ -145,40 +145,32 @@ The package README ([packages/vue-adapter/README.md](../../../packages/vue-adapt
 
 | Slot | Scope | Description |
 |------|-------|-------------|
-| `#[stepId]` | `{ snapshot }` | Named slot rendered when the active step matches `stepId`. The slot name must match the step ID exactly. |
+| `#pathId:stepId` | `{ snapshot }` | Rendered when the active step is `stepId` in the path whose `id` is `pathId`. For a StepChoice, `stepId` is the selected inner step's id. |
 | `#header` | `{ snapshot }` | Replaces the default progress header. A custom header is shown even for single-step paths, and hidden under `hideProgress` or `layout="tabs"`. |
 | `#footer` | `{ snapshot, actions }` | Replaces the default navigation footer. `actions` contains `next`, `previous`, `cancel`, `goToStep`, `goToStepChecked`, `setData`, `restart`, `retry`, `suspend`. |
 | `#completion` | `{ snapshot }` | Rendered in place of the step body when `snapshot.status === "completed"` (`completionBehaviour: "stayOnFinal"`, the default). If omitted, a default "All done." panel with a Restart button is shown. |
 
 ### How named slots work
 
-The slot name must exactly match the `id` of the corresponding step in your path definition:
+A step slot is named `pathId:stepId` — the `id` of the path the step belongs to, a colon, and the step's `id`:
 
 ```vue
+<!-- myPath.id === "signup", steps "details" and "review" -->
 <PathShell :path="myPath">
-  <template #details>   <!-- matches step id="details" -->
+  <template #signup:details>
     <DetailsForm />
   </template>
-  <template #review>    <!-- matches step id="review" -->
+  <template #signup:review>
     <ReviewPanel />
   </template>
 </PathShell>
 ```
 
-If a slot name does not match any step ID, that slot is never rendered (silent — no error).
+- **Sub-paths** render in the same shell, so their steps are slots on it too, named with the sub-path's `id`. A parent and a sub-path can both have a `details` step: `#signup:details` and `#address:details` are different slots.
+- **StepChoice** — the name uses the selected inner step's id (`snapshot.formId`), not the choice's own id. To render all branches from one template, branch on `snapshot.formId` yourself.
+- Hyphenated ids work as-is (`#job-application:cover-note`).
 
-### Gotcha — Vue slot name casing
-
-Vue normalises slot names to camelCase in some contexts. If your step ID contains a hyphen (e.g. `"cover-note"`), declare the slot with a quoted `v-slot` binding or the `#` shorthand with a quoted name:
-
-```vue
-<!-- Hyphenated step IDs work reliably when the slot name is quoted -->
-<template #cover-note>
-  <CoverNoteForm />
-</template>
-```
-
-Vue 3 handles hyphenated slot names correctly in templates, but be aware that programmatic slot access (e.g. `$slots['cover-note']`) must use the exact hyphenated form. When in doubt, prefer step IDs that contain only lowercase letters and hyphens, and use the `#<id>` shorthand exactly.
+If no slot matches the active step, nothing is rendered for it (silent — no error).
 
 ### Styling
 
@@ -334,11 +326,11 @@ function handleComplete(data: ApplicationData) {
     :validation-display="'inline'"
     @complete="handleComplete"
   >
-    <template #details>
+    <template #job-application:details>
       <DetailsStep />
     </template>
 
-    <template #cover-note>
+    <template #job-application:cover-note>
       <CoverNoteStep />
     </template>
   </PathShell>
@@ -351,7 +343,7 @@ function handleComplete(data: ApplicationData) {
 - `snapshot.hasAttemptedNext` gates inline error display.
 - `usePathContext()` inside slot components — context is provided automatically by `<PathShell>`.
 - `validationDisplay="inline"` so the step component renders its own inline errors.
-- A hyphenated step ID (`"cover-note"`) used as a named slot (`#cover-note`).
+- Step slots named `pathId:stepId`, with hyphenated ids (`#job-application:cover-note`).
 
 ---
 
@@ -367,8 +359,8 @@ function handleComplete(data: ApplicationData) {
     @complete="isActive = false"
     @cancel="isActive = false"
   >
-    <template #details><DetailsStep /></template>
-    <template #cover-note><CoverNoteStep /></template>
+    <template #job-application:details><DetailsStep /></template>
+    <template #job-application:cover-note><CoverNoteStep /></template>
   </PathShell>
   <button v-else @click="isActive = true">Try Again</button>
 </template>
@@ -389,7 +381,7 @@ const shellRef = ref();
 
 <template>
   <PathShell ref="shellRef" :path="applicationPath" @complete="onDone">
-    <template #details><DetailsStep /></template>
+    <template #job-application:details><DetailsStep /></template>
   </PathShell>
   <button @click="shellRef.restart()">Start Over</button>
 </template>

@@ -110,11 +110,11 @@ export default function App() {
           onComplete={handleComplete}
           onCancel={handleCancel}
           steps={{
-            "select-plan": (snap) => <SelectPlanStep snapshot={snap} />,
-            "shipping-address": (snap) => <ShippingAddressStep snapshot={snap} />,
-            payment: (snap) => <PaymentStep snapshot={snap} />,
-            "billing-address": (snap) => <BillingAddressStep snapshot={snap} />,
-            review: (snap) => <ReviewStep snapshot={snap} />,
+            "subscription:select-plan": (snap) => <SelectPlanStep snapshot={snap} />,
+            "subscription:shipping-address": (snap) => <ShippingAddressStep snapshot={snap} />,
+            "subscription:payment": (snap) => <PaymentStep snapshot={snap} />,
+            "subscription:billing-address": (snap) => <BillingAddressStep snapshot={snap} />,
+            "subscription:review": (snap) => <ReviewStep snapshot={snap} />,
           }}
         />
       </Show>

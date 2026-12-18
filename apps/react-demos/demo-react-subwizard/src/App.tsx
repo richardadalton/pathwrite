@@ -125,12 +125,12 @@ export default function App() {
           onComplete={handleComplete}
           onCancel={handleCancel}
           steps={{
-            "create-document": <CreateDocumentStep />,
-            "select-approvers": <SelectApproversStep />,
-            "approval-review": <ApprovalReviewStep />,
-            summary: <SummaryStep />,
-            "view-document": <ViewDocumentStep />,
-            decision: <DecisionStep />,
+            "approval-workflow:create-document": <CreateDocumentStep />,
+            "approval-workflow:select-approvers": <SelectApproversStep />,
+            "approval-workflow:approval-review": <ApprovalReviewStep />,
+            "approval-workflow:summary": <SummaryStep />,
+            "approval:view-document": <ViewDocumentStep />,
+            "approval:decision": <DecisionStep />,
           }}
         />
       )}

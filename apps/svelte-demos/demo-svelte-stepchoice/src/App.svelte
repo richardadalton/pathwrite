@@ -100,10 +100,10 @@
       oncomplete={handleComplete}
       oncancel={handleCancel}
       steps={{
-        country: CountryStep,
-        addressUs: USAddressForm,
-        addressIe: IrishAddressForm,
-        confirm: ConfirmStep,
+        "address-form:country": CountryStep,
+        "address-form:addressUs": USAddressForm,
+        "address-form:addressIe": IrishAddressForm,
+        "address-form:confirm": ConfirmStep,
       }}
     />
   {/if}

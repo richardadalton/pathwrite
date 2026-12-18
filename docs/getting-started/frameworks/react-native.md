@@ -198,7 +198,7 @@ export function DetailsStep() {
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `path` | `PathDefinition` | required | The path to drive. |
-| `steps` | `Record<string, ReactNode>` | required | Map of step ID → content. The shell renders `steps[snapshot.stepId]` for the active step. |
+| `steps` | `Record<string, ReactNode>` | required | Map of `"pathId:stepId"` → content. See [How step content works](#how-step-content-works). |
 | `initialData` | `PathData` | `{}` | Initial data passed to `engine.start()`. Overridden by the stored snapshot when `restoreKey` is set. |
 | `engine` | `PathEngine` | — | An externally-managed engine (e.g. from `restoreOrStart()`). When provided, `PathShell` skips its own `start()`. May be provided after mount (e.g. once an async `restoreOrStart()` resolves): the shell adopts it, re-subscribing and re-seeding from the new engine. Set `autoStart` to `false` if the shell should not start its own path in the meantime. |
 | `restoreKey` | `string` | — | Save this shell's full state (data + active step) into the nearest outer `PathShell`'s data under this key on every change, and restore from it on remount. No-op on a top-level shell. |
@@ -232,25 +232,28 @@ Unlike the web shells, the default footer's Next/Complete button is never disabl
 
 ### How step content works
 
-The `steps` prop keys must exactly match the `id` values in your path definition:
+Each `steps` key is `"pathId:stepId"`: the `id` of the path the step belongs to, a colon, and the step's `id`. The shell renders ``steps[`${snapshot.pathId}:${snapshot.formId ?? snapshot.stepId}`]``:
 
 ```tsx
 const myPath: PathDefinition = {
   id: "onboarding",
   steps: [
-    { id: "name" },    // key "name" in steps map
-    { id: "terms" },   // key "terms" in steps map
+    { id: "name" },    // key "onboarding:name"
+    { id: "terms" },   // key "onboarding:terms"
   ],
 };
 
 <PathShell
   path={myPath}
   steps={{
-    name:  <NameStep />,
-    terms: <TermsStep />,
+    "onboarding:name":  <NameStep />,
+    "onboarding:terms": <TermsStep />,
   }}
 />
 ```
+
+- **Sub-paths** — steps of a sub-path started with `startSubPath()` go in the same map, keyed by the sub-path's own `id`. A parent and a sub-path can both have a step called `details`; each gets its own template.
+- **StepChoice** — the key uses the selected inner step's id (`snapshot.formId`), not the choice's own id. Register one template per inner step, or branch on `snapshot.formId` inside a shared component.
 
 ### Context sharing
 
@@ -390,8 +393,8 @@ export function OnboardingScreen() {
       initialData={{ firstName: "", agreedToTerms: false }}
       onComplete={handleComplete}
       steps={{
-        name:  <NameStep />,
-        terms: <TermsStep />,
+        "onboarding:name":  <NameStep />,
+        "onboarding:terms": <TermsStep />,
       }}
     />
   );
@@ -414,10 +417,10 @@ export function OnboardingScreen() {
 
 ```tsx
 <PathShell
-  path={myPath}
+  path={myPath} // myPath.id === "search"
   disableBodyScroll
   steps={{
-    results: <SearchResultsStep />,  // contains a FlatList
+    "search:results": <SearchResultsStep />,  // contains a FlatList
   }}
 />
 ```

@@ -284,9 +284,9 @@ export function OnboardingFlow() {
       path={path}
       initialData={INITIAL_DATA}
       steps={{
-        profile: <ProfileStep />,
-        preferences: <PreferencesStep />,
-        // ...one entry per step ID
+        "onboarding:username": <UsernameStep />,
+        "onboarding:plan": <PlanStep />,
+        // ...one "onboarding:<stepId>" entry per step
       }}
     />
   );
@@ -344,14 +344,14 @@ The workflow package is the single source of truth for the business process. Ver
 - Adding a new optional method to the service interface
 
 **Major** — breaking changes that require consuming apps to update:
-- Removing or renaming a step
+- Removing or renaming a step, or renaming the path id
 - Removing or renaming a field in the data interface
 - Adding a required method to the service interface
 - Changing the signature of an existing service method
 
-When a consuming app updates to a new major version, TypeScript catches every mismatch at compile time. If you renamed a step from `"cover-letter"` to `"coverLetter"`, every component that renders that step by ID will emit a type error. If you added a required method to the service interface, every service implementation will fail to compile until it implements the new method. The compiler is the upgrade guide.
+When a consuming app updates to a new major version, TypeScript catches data and service mismatches at compile time: a removed or renamed field fails wherever it is read, and a new required service method fails every implementation until it is added. Step and path ids are plain strings, so the compiler does not catch a rename — a template keyed by the old id simply stops rendering. List every renamed id in the release notes.
 
-> **Step ID naming.** Any string works as a step ID in every adapter. The one thing to know: the Svelte shell exposes step snippets as props named after step IDs, and a hyphenated ID such as `"cover-letter"` is not a valid identifier, so the Svelte adapter also accepts the camelCase form (`coverLetter`) as a fallback prop name — see `stepIdToCamelCase` and the Svelte guide. Whatever convention you choose, treat renaming a step ID as a breaking change.
+> **Step template keys.** Consumers key step templates `"pathId:stepId"` using the package's own path id — `"onboarding:username"` — in every adapter, whether the workflow runs as the root path or as a sub-path of theirs. Both ids are therefore public API: renaming the path id or any step id is a breaking change.
 
 ---
 

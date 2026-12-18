@@ -49,8 +49,8 @@ describe("PathShell (Angular) — validateWhen true at mount", () => {
       imports: [PathShellComponent, PathStepDirective],
       template: `
         <pw-shell [path]="path" [validateWhen]="true" validationDisplay="summary">
-          <ng-template pwStep="step-a"><div class="step-a">A</div></ng-template>
-          <ng-template pwStep="step-b"><div class="step-b">B</div></ng-template>
+          <ng-template pwStep="p:step-a"><div class="step-a">A</div></ng-template>
+          <ng-template pwStep="p:step-b"><div class="step-b">B</div></ng-template>
         </pw-shell>
       `,
     })
@@ -72,7 +72,7 @@ describe("PathShell (Angular) — validateWhen true at mount", () => {
 });
 
 // ---------------------------------------------------------------------------
-// StepChoice content lookup — formId then stepId (review finding A5)
+// Step template keys — `pathId:stepId`, a StepChoice keyed by its inner step
 // ---------------------------------------------------------------------------
 
 describe("PathShell (Angular) — StepChoice content lookup", () => {
@@ -101,26 +101,61 @@ describe("PathShell (Angular) — StepChoice content lookup", () => {
     return fixture.nativeElement;
   }
 
-  it("falls back to the choice id when nothing is registered under the inner step id", async () => {
+  it("renders the selected inner step's template, not one keyed by the choice's own id", async () => {
     const el = await mount(`
       <pw-shell [path]="path">
-        <ng-template pwStep="type"><div class="by-choice">Choice content</div></ng-template>
-        <ng-template pwStep="done"><div>Done</div></ng-template>
-      </pw-shell>
-    `);
-    expect(el.querySelector(".by-choice")).not.toBeNull();
-  });
-
-  it("prefers the inner step id when both are registered", async () => {
-    const el = await mount(`
-      <pw-shell [path]="path">
-        <ng-template pwStep="type"><div class="by-choice">Choice content</div></ng-template>
-        <ng-template pwStep="type-b"><div class="by-inner">Inner B</div></ng-template>
-        <ng-template pwStep="done"><div>Done</div></ng-template>
+        <ng-template pwStep="choice:type"><div class="by-choice">Choice content</div></ng-template>
+        <ng-template pwStep="choice:type-b"><div class="by-inner">Inner B</div></ng-template>
+        <ng-template pwStep="choice:done"><div>Done</div></ng-template>
       </pw-shell>
     `);
     expect(el.querySelector(".by-inner")).not.toBeNull();
     expect(el.querySelector(".by-choice")).toBeNull();
+  });
+});
+
+describe("PathShell (Angular) — parent and sub-path sharing a step id", () => {
+  it("renders each path's own template for the shared step id", async () => {
+    const parent: PathDefinition = { id: "parent", steps: [{ id: "details" }, { id: "review" }] };
+    const sub: PathDefinition = { id: "sub", steps: [{ id: "details" }] };
+
+    @Component({
+      standalone: true,
+      imports: [PathShellComponent, PathStepDirective],
+      template: `
+        <pw-shell [path]="path">
+          <ng-template pwStep="parent:details"><div class="parent-details">Parent</div></ng-template>
+          <ng-template pwStep="parent:review"><div>Review</div></ng-template>
+          <ng-template pwStep="sub:details"><div class="sub-details">Sub</div></ng-template>
+        </pw-shell>
+      `,
+    })
+    class Host {
+      path = parent;
+    }
+    const fixture = TestBed.createComponent(Host);
+    const settle = async () => {
+      for (let i = 0; i < 4; i++) {
+        fixture.detectChanges();
+        await tick();
+      }
+      fixture.detectChanges();
+    };
+    await settle();
+    const el: HTMLElement = fixture.nativeElement;
+    const shell = fixture.debugElement.query(By.directive(PathShellComponent))
+      .componentInstance as PathShellComponent;
+    expect(el.querySelector(".parent-details")).not.toBeNull();
+
+    await shell.facade.startSubPath(sub);
+    await settle();
+    expect(el.querySelector(".sub-details")).not.toBeNull();
+    expect(el.querySelector(".parent-details")).toBeNull();
+
+    await shell.facade.cancel();
+    await settle();
+    expect(el.querySelector(".parent-details")).not.toBeNull();
+    expect(el.querySelector(".sub-details")).toBeNull();
   });
 });
 
@@ -141,10 +176,10 @@ describe("PathShell (Angular) — custom header visibility", () => {
           <ng-template pwShellHeader let-s
             ><div class="custom-header">Step {{ s.stepIndex + 1 }}</div></ng-template
           >
-          <ng-template pwStep="a"><div>A</div></ng-template>
-          <ng-template pwStep="b"><div>B</div></ng-template>
-          <ng-template pwStep="c"><div>C</div></ng-template>
-          <ng-template pwStep="only"><div>Only</div></ng-template>
+          <ng-template pwStep="m:a"><div>A</div></ng-template>
+          <ng-template pwStep="m:b"><div>B</div></ng-template>
+          <ng-template pwStep="m:c"><div>C</div></ng-template>
+          <ng-template pwStep="s:only"><div>Only</div></ng-template>
         </pw-shell>
       `,
     })
@@ -210,7 +245,7 @@ describe("PathShell (Angular) — restoreKey remount fidelity", () => {
       imports: [PathShellComponent, PathStepDirective],
       template: `
         <pw-shell [path]="outer" nextLabel="OuterNext" backLabel="OuterBack">
-          <ng-template pwStep="host">
+          <ng-template pwStep="outer:host">
             <pw-shell
               [path]="inner"
               restoreKey="inner"
@@ -218,11 +253,11 @@ describe("PathShell (Angular) — restoreKey remount fidelity", () => {
               nextLabel="InnerNext"
               completeLabel="InnerComplete"
             >
-              <ng-template pwStep="inner-a"><div class="inner-a">Inner Content A</div></ng-template>
-              <ng-template pwStep="inner-b"><div class="inner-b">Inner Content B</div></ng-template>
+              <ng-template pwStep="inner:inner-a"><div class="inner-a">Inner Content A</div></ng-template>
+              <ng-template pwStep="inner:inner-b"><div class="inner-b">Inner Content B</div></ng-template>
             </pw-shell>
           </ng-template>
-          <ng-template pwStep="after"><div class="after">After</div></ng-template>
+          <ng-template pwStep="outer:after"><div class="after">After</div></ng-template>
         </pw-shell>
       `,
     })
@@ -281,8 +316,8 @@ describe("PathShell (Angular) — late engine input", () => {
       imports: [PathShellComponent, PathStepDirective],
       template: `
         <pw-shell [path]="path" [autoStart]="false" [engine]="engine">
-          <ng-template pwStep="a"><div class="a">Content A</div></ng-template>
-          <ng-template pwStep="b"><div class="b">Content B</div></ng-template>
+          <ng-template pwStep="late:a"><div class="a">Content A</div></ng-template>
+          <ng-template pwStep="late:b"><div class="b">Content B</div></ng-template>
         </pw-shell>
       `,
     })
@@ -324,8 +359,8 @@ describe("PathShell (Angular) — empty state and completion markup", () => {
       imports: [PathShellComponent, PathStepDirective],
       template: `
         <pw-shell [path]="path">
-          <ng-template pwStep="a"><div class="a">A</div></ng-template>
-          <ng-template pwStep="b"><div class="b">B</div></ng-template>
+          <ng-template pwStep="m:a"><div class="a">A</div></ng-template>
+          <ng-template pwStep="m:b"><div class="b">B</div></ng-template>
         </pw-shell>
       `,
     })
@@ -397,8 +432,8 @@ describe("PathShell (Angular) — validation and warning row stability", () => {
       imports: [PathShellComponent, PathStepDirective],
       template: `
         <pw-shell [path]="path" [validateWhen]="true" validationDisplay="summary">
-          <ng-template pwStep="form"><div class="form">Form</div></ng-template>
-          <ng-template pwStep="done"><div class="done">Done</div></ng-template>
+          <ng-template pwStep="stable:form"><div class="form">Form</div></ng-template>
+          <ng-template pwStep="stable:done"><div class="done">Done</div></ng-template>
         </pw-shell>
       `,
     })

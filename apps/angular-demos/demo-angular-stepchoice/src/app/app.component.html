@@ -99,19 +99,19 @@
       (complete)="onComplete($event)"
       (cancel)="onCancel()"
     >
-      <ng-template pwStep="country">
+      <ng-template pwStep="address-form:country">
         <app-country-step />
       </ng-template>
 
-      <ng-template pwStep="address-us">
+      <ng-template pwStep="address-form:address-us">
         <app-us-address-step />
       </ng-template>
 
-      <ng-template pwStep="address-ie">
+      <ng-template pwStep="address-form:address-ie">
         <app-ie-address-step />
       </ng-template>
 
-      <ng-template pwStep="confirm">
+      <ng-template pwStep="address-form:confirm">
         <app-confirm-step />
       </ng-template>
     </pw-shell>

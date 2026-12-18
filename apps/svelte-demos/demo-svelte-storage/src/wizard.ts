@@ -49,7 +49,6 @@ export const INITIAL_DATA: WizardData = {
 
 // ---------------------------------------------------------------------------
 // Sub-wizard — per-member profile (background + goals)
-// Step IDs use camelCase — Svelte component props cannot contain hyphens.
 // ---------------------------------------------------------------------------
 
 export const memberProfileSubPath: PathDefinition<ProfileSubData> = {
@@ -77,7 +76,6 @@ export const memberProfileSubPath: PathDefinition<ProfileSubData> = {
 
 // ---------------------------------------------------------------------------
 // Main wizard — team onboarding (3 steps)
-// Step IDs use camelCase — Svelte component props cannot contain hyphens.
 // ---------------------------------------------------------------------------
 
 export const teamOnboardingPath: PathDefinition<WizardData> = {

@@ -43,16 +43,16 @@ export function FeaturesDemo({ onBack }: Props) {
           hideCancel
           onComplete={() => shellRef.current?.restart()}
           steps={{
-            name: <NameStep />,
-            country: <CountryStep />,
-            "address-us": <AddressUSStep />,
-            "address-ie": <AddressIEStep />,
-            "skip-toggle": <SkipToggleStep />,
-            optional: <OptionalStep />,
-            "subwizard-intro": <SubwizardIntroStep />,
-            "sub-1": <SubStep1 />,
-            "sub-2": <SubStep2 />,
-            done: <DoneStep />,
+            "demo-v2:name": <NameStep />,
+            "demo-v2:country": <CountryStep />,
+            "demo-v2:address-us": <AddressUSStep />,
+            "demo-v2:address-ie": <AddressIEStep />,
+            "demo-v2:skip-toggle": <SkipToggleStep />,
+            "demo-v2:optional": <OptionalStep />,
+            "demo-v2:subwizard-intro": <SubwizardIntroStep />,
+            "sub-v2:sub-1": <SubStep1 />,
+            "sub-v2:sub-2": <SubStep2 />,
+            "demo-v2:done": <DoneStep />,
           }}
         />
       </View>

@@ -28,9 +28,9 @@ function mountShell(props: Record<string, unknown> = {}) {
           PathShell,
           { path: threeStepPath(), ...props },
           {
-            "step-a": () => h("div", "Content A"),
-            "step-b": () => h("div", "Content B"),
-            "step-c": () => h("div", "Content C"),
+            "test:step-a": () => h("div", "Content A"),
+            "test:step-b": () => h("div", "Content B"),
+            "test:step-c": () => h("div", "Content C"),
           }
         );
     },
@@ -105,7 +105,7 @@ describe("PathShell (Vue) — rendering", () => {
     const singleStepPath: PathDefinition = { id: "single", steps: [{ id: "only" }] };
     const TestHost = defineComponent({
       setup() {
-        return () => h(PathShell, { path: singleStepPath }, { only: () => h("div", "Only step") });
+        return () => h(PathShell, { path: singleStepPath }, { "single:only": () => h("div", "Only step") });
       },
     });
     const wrapper = mount(TestHost, { attachTo: document.body });
@@ -131,7 +131,8 @@ describe("PathShell (Vue) — rendering", () => {
 
     const TestHost = defineComponent({
       setup() {
-        return () => h(PathShell, { path: subPath, engine }, { "sub-only": () => h("div", "Sub content") });
+        return () =>
+          h(PathShell, { path: subPath, engine }, { "sub:sub-only": () => h("div", "Sub content") });
       },
     });
     const wrapper = mount(TestHost, { attachTo: document.body });
@@ -167,8 +168,8 @@ describe("PathShell (Vue) — rendering", () => {
             PathShell,
             { path: subPath, engine },
             {
-              s1: () => h("div", "Sub step 1"),
-              s2: () => h("div", "Sub step 2"),
+              "sub:s1": () => h("div", "Sub step 1"),
+              "sub:s2": () => h("div", "Sub step 2"),
             }
           );
       },
@@ -198,9 +199,9 @@ describe("PathShell (Vue) — restart via component ref", () => {
       attachTo: document.body,
       props: { path: threeStepPath() },
       slots: {
-        "step-a": () => h("div", "Content A"),
-        "step-b": () => h("div", "Content B"),
-        "step-c": () => h("div", "Content C"),
+        "test:step-a": () => h("div", "Content A"),
+        "test:step-b": () => h("div", "Content B"),
+        "test:step-c": () => h("div", "Content C"),
       },
     });
     await settled();
@@ -213,9 +214,9 @@ describe("PathShell (Vue) — restart via component ref", () => {
       attachTo: document.body,
       props: { path: threeStepPath() },
       slots: {
-        "step-a": () => h("div", "Content A"),
-        "step-b": () => h("div", "Content B"),
-        "step-c": () => h("div", "Content C"),
+        "test:step-a": () => h("div", "Content A"),
+        "test:step-b": () => h("div", "Content B"),
+        "test:step-c": () => h("div", "Content C"),
       },
     });
     await settled();
@@ -322,9 +323,9 @@ describe("PathShell (Vue) — restart via actions", () => {
             PathShell,
             { path: threeStepPath() },
             {
-              "step-a": () => h("div", { "data-testid": "content-a" }, "Content A"),
-              "step-b": () => h("div", { "data-testid": "content-b" }, "Content B"),
-              "step-c": () => h("div", "Content C"),
+              "test:step-a": () => h("div", { "data-testid": "content-a" }, "Content A"),
+              "test:step-b": () => h("div", { "data-testid": "content-b" }, "Content B"),
+              "test:step-c": () => h("div", "Content C"),
               footer: ({ actions }: { snapshot: PathSnapshot; actions: PathShellActions }) =>
                 h("div", [
                   h("button", { "data-testid": "footer-next", onClick: actions.next }, "Next"),
@@ -356,9 +357,9 @@ describe("PathShell (Vue) — restart via actions", () => {
             PathShell,
             { path: threeStepPath() },
             {
-              "step-a": () => h("div", { "data-testid": "content-a" }, "Content A"),
-              "step-b": () => h("div", "Content B"),
-              "step-c": () => h("div", { "data-testid": "content-c" }, "Content C"),
+              "test:step-a": () => h("div", { "data-testid": "content-a" }, "Content A"),
+              "test:step-b": () => h("div", "Content B"),
+              "test:step-c": () => h("div", { "data-testid": "content-c" }, "Content C"),
               footer: ({ actions }: { snapshot: PathSnapshot; actions: PathShellActions }) =>
                 h("div", [
                   h("button", { "data-testid": "footer-next", onClick: actions.next }, "Next"),
@@ -497,9 +498,9 @@ describe("PathShell (Vue) — context sharing", () => {
             PathShell,
             { path: threeStepPath() },
             {
-              "step-a": () => h(StepChild),
-              "step-b": () => h("div", "B"),
-              "step-c": () => h("div", "C"),
+              "test:step-a": () => h(StepChild),
+              "test:step-b": () => h("div", "B"),
+              "test:step-c": () => h("div", "C"),
             }
           );
       },
@@ -526,9 +527,9 @@ describe("PathShell (Vue) — context sharing", () => {
             PathShell,
             { path: threeStepPath() },
             {
-              "step-a": () => h(StepChild),
-              "step-b": () => h("div", "Content B"),
-              "step-c": () => h("div", "C"),
+              "test:step-a": () => h(StepChild),
+              "test:step-b": () => h("div", "Content B"),
+              "test:step-c": () => h("div", "C"),
             }
           );
       },
@@ -562,7 +563,8 @@ describe("PathShell (Vue) — fieldErrors", () => {
     };
     const TestHost = defineComponent({
       setup() {
-        return () => h(PathShell, { path }, { "step-a": () => h("div", "A"), "step-b": () => h("div", "B") });
+        return () =>
+          h(PathShell, { path }, { "p:step-a": () => h("div", "A"), "p:step-b": () => h("div", "B") });
       },
     });
     const wrapper = mount(TestHost, { attachTo: document.body });
@@ -589,7 +591,7 @@ describe("PathShell (Vue) — fieldErrors", () => {
           h(
             PathShell,
             { path, validationDisplay: "summary" },
-            { "step-a": () => h("div", "A"), "step-b": () => h("div", "B") }
+            { "p:step-a": () => h("div", "A"), "p:step-b": () => h("div", "B") }
           );
       },
     });
@@ -611,7 +613,7 @@ describe("PathShell (Vue) — fieldErrors", () => {
     };
     const TestHost = defineComponent({
       setup() {
-        return () => h(PathShell, { path }, { "step-a": () => h("div", "A") });
+        return () => h(PathShell, { path }, { "p:step-a": () => h("div", "A") });
       },
     });
     const wrapper = mount(TestHost, { attachTo: document.body });
@@ -637,7 +639,8 @@ describe("PathShell (Vue) — fieldErrors", () => {
     };
     const TestHost = defineComponent({
       setup() {
-        return () => h(PathShell, { path }, { "step-a": () => h("div", "A"), "step-b": () => h("div", "B") });
+        return () =>
+          h(PathShell, { path }, { "p:step-a": () => h("div", "A"), "p:step-b": () => h("div", "B") });
       },
     });
     const wrapper = mount(TestHost, { attachTo: document.body });
@@ -656,7 +659,8 @@ describe("PathShell (Vue) — fieldErrors", () => {
     };
     const TestHost = defineComponent({
       setup() {
-        return () => h(PathShell, { path, validationDisplay: "summary" }, { "step-a": () => h("div", "A") });
+        return () =>
+          h(PathShell, { path, validationDisplay: "summary" }, { "p:step-a": () => h("div", "A") });
       },
     });
     const wrapper = mount(TestHost, { attachTo: document.body });
@@ -691,8 +695,8 @@ describe("PathShell (Vue) — validateWhen true at mount", () => {
               PathShell,
               { path, validateWhen: true, validationDisplay: "summary" },
               {
-                "step-a": () => h("div", "A"),
-                "step-b": () => h("div", "B"),
+                "p:step-a": () => h("div", "A"),
+                "p:step-b": () => h("div", "B"),
               }
             );
         },
@@ -740,8 +744,8 @@ describe("PathShell (Vue) — restoreKey remount fidelity", () => {
               completeLabel: "InnerComplete",
             },
             {
-              "inner-a": () => h("div", "Inner Content A"),
-              "inner-b": () => h("div", "Inner Content B"),
+              "inner:inner-a": () => h("div", "Inner Content A"),
+              "inner:inner-b": () => h("div", "Inner Content B"),
             }
           );
       },
@@ -754,8 +758,8 @@ describe("PathShell (Vue) — restoreKey remount fidelity", () => {
               PathShell,
               { path: outer, nextLabel: "OuterNext", backLabel: "OuterBack" },
               {
-                host: () => h(InnerHost),
-                after: () => h("div", "After"),
+                "outer:host": () => h(InnerHost),
+                "outer:after": () => h("div", "After"),
               }
             );
         },
@@ -811,9 +815,9 @@ describe("PathShell (Vue) — late engine prop", () => {
                 ...(engineRef.value ? { engine: engineRef.value } : {}),
               },
               {
-                "step-a": () => h("div", "Content A"),
-                "step-b": () => h("div", "Content B"),
-                "step-c": () => h("div", "Content C"),
+                "test:step-a": () => h("div", "Content A"),
+                "test:step-b": () => h("div", "Content B"),
+                "test:step-c": () => h("div", "Content C"),
               }
             );
         },
@@ -831,6 +835,83 @@ describe("PathShell (Vue) — late engine prop", () => {
     await settled(wrapper);
     expect(started.snapshot()?.stepId).toBe("step-b");
     expect(wrapper.text()).toContain("Content B");
+    wrapper.unmount();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Step slot keys — `pathId:stepId`
+// ---------------------------------------------------------------------------
+
+describe("PathShell (Vue) — step slot keys", () => {
+  it("renders each path's own slot when a parent and a sub-path share a step id", async () => {
+    const parent: PathDefinition = { id: "parent", steps: [{ id: "details" }, { id: "review" }] };
+    const sub: PathDefinition = { id: "sub", steps: [{ id: "details" }] };
+    const engine = new PathEngine();
+    await engine.start(parent, {});
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          return () =>
+            h(
+              PathShell,
+              { path: parent, engine },
+              {
+                "parent:details": () => h("div", "Parent details"),
+                "parent:review": () => h("div", "Parent review"),
+                "sub:details": () => h("div", "Sub details"),
+              }
+            );
+        },
+      }),
+      { attachTo: document.body }
+    );
+    await settled(wrapper);
+    expect(wrapper.text()).toContain("Parent details");
+
+    await engine.startSubPath(sub, {});
+    await settled(wrapper);
+    expect(wrapper.text()).toContain("Sub details");
+    expect(wrapper.text()).not.toContain("Parent details");
+
+    await engine.cancel();
+    await settled(wrapper);
+    expect(wrapper.text()).toContain("Parent details");
+    expect(wrapper.text()).not.toContain("Sub details");
+    wrapper.unmount();
+  });
+
+  it("keys a StepChoice by the selected inner step's id", async () => {
+    const path: PathDefinition<{ kind: string }> = {
+      id: "acct",
+      steps: [
+        {
+          id: "form",
+          select: ({ data }) => data.kind,
+          steps: [{ id: "personal" }, { id: "business" }],
+        },
+      ],
+    };
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          return () =>
+            h(
+              PathShell,
+              { path, initialData: { kind: "business" } },
+              {
+                "acct:form": () => h("div", "Choice slot"),
+                "acct:personal": () => h("div", "Personal form"),
+                "acct:business": () => h("div", "Business form"),
+              }
+            );
+        },
+      }),
+      { attachTo: document.body }
+    );
+    await settled(wrapper);
+    expect(wrapper.text()).toContain("Business form");
+    expect(wrapper.text()).not.toContain("Choice slot");
     wrapper.unmount();
   });
 });

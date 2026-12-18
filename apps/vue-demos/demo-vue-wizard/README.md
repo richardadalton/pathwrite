@@ -49,10 +49,11 @@ src/
   @complete="handleComplete"
   @cancel="handleCancel"
 >
-  <template #personal-info><PersonalInfoStep /></template>
-  <template #about-you><AboutYouStep /></template>
-  <template #preferences><PreferencesStep /></template>
-  <template #review><ReviewStep /></template>
+  <!-- onboardingPath.id is "onboarding" -->
+  <template #onboarding:personal-info><PersonalInfoStep /></template>
+  <template #onboarding:about-you><AboutYouStep /></template>
+  <template #onboarding:preferences><PreferencesStep /></template>
+  <template #onboarding:review><ReviewStep /></template>
 </PathShell>
 ```
 

@@ -28,10 +28,10 @@
     validateWhen={snapshot.hasAttemptedNext}
     validationDisplay="inline"
     steps={{
-      personal: PersonalTab,
-      department: DepartmentTab,
-      equipment: EquipmentTab,
-      roles: RolesTab,
+      "employee-details:personal": PersonalTab,
+      "employee-details:department": DepartmentTab,
+      "employee-details:equipment": EquipmentTab,
+      "employee-details:roles": RolesTab,
     }}
   />
 </div>

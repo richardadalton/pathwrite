@@ -33,23 +33,23 @@
       validationDisplay="inline"
       (complete)="onComplete($event)"
     >
-      <ng-template pwStep="role">
+      <ng-template pwStep="job-application:role">
         <app-role-step />
       </ng-template>
 
-      <ng-template pwStep="experience">
+      <ng-template pwStep="job-application:experience">
         <app-experience-step />
       </ng-template>
 
-      <ng-template pwStep="eligibility">
+      <ng-template pwStep="job-application:eligibility">
         <app-eligibility-step />
       </ng-template>
 
-      <ng-template pwStep="cover-letter">
+      <ng-template pwStep="job-application:cover-letter">
         <app-cover-letter-step />
       </ng-template>
 
-      <ng-template pwStep="review">
+      <ng-template pwStep="job-application:review">
         <app-review-step />
       </ng-template>
     </pw-shell>

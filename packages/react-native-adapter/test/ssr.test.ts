@@ -32,7 +32,7 @@ describe("React Native adapter — server rendering", () => {
     const html = renderToString(
       createElement(PathShell, {
         path,
-        steps: { a: createElement("span", null, "A"), b: createElement("span", null, "B") },
+        steps: { "ssr:a": createElement("span", null, "A"), "ssr:b": createElement("span", null, "B") },
       } as any)
     );
     expect(html).toContain("No active path");

@@ -18,7 +18,7 @@ afterEach(() => cleanup());
 
 function renderShell(path: PathDefinition, props: Record<string, unknown> = {}) {
   const steps = Object.fromEntries(
-    path.steps.map((s) => [s.id, createElement("span", null, `Content ${s.id}`)])
+    path.steps.map((s) => [`${path.id}:${s.id}`, createElement("span", null, `Content ${s.id}`)])
   );
   return act(async () => render(createElement(PathShell, { path, steps, ...props } as any)));
 }
@@ -183,8 +183,8 @@ describe("PathShell (React Native) — restoreKey remount fidelity", () => {
         restoreKey: "inner",
         validationDisplay: "summary",
         steps: {
-          "inner-a": createElement("span", null, "Inner Content A"),
-          "inner-b": createElement("span", null, "Inner Content B"),
+          "inner:inner-a": createElement("span", null, "Inner Content A"),
+          "inner:inner-b": createElement("span", null, "Inner Content B"),
         },
       } as any);
     }
@@ -194,7 +194,7 @@ describe("PathShell (React Native) — restoreKey remount fidelity", () => {
           path: outer,
           nextLabel: "OuterNext",
           backLabel: "OuterBack",
-          steps: { host: createElement(Host), after: createElement("span", null, "After") },
+          steps: { "outer:host": createElement(Host), "outer:after": createElement("span", null, "After") },
         } as any)
       )
     );
@@ -225,6 +225,50 @@ describe("PathShell (React Native) — restoreKey remount fidelity", () => {
 // Sub-path progress, warning gating, completion header (review: RN shell drift)
 // ---------------------------------------------------------------------------
 
+describe("PathShell (React Native) — step templates are keyed pathId:stepId", () => {
+  it("a parent and a sub-path that share a step id each render their own template", async () => {
+    const sub: PathDefinition = { id: "sub", steps: [{ id: "details" }] };
+    function Launcher() {
+      const { startSubPath } = usePathContext();
+      return createElement("button", { onClick: () => startSubPath(sub) }, "launch");
+    }
+    const parent: PathDefinition = { id: "parent", steps: [{ id: "details" }, { id: "end" }] };
+    const steps = {
+      "parent:details": createElement("div", null, "Parent details", createElement(Launcher)),
+      "parent:end": createElement("span", null, "End"),
+      "sub:details": createElement("span", null, "Sub details"),
+    };
+    await act(async () => render(createElement(PathShell, { path: parent, steps } as any)));
+    expect(screen.queryByText("Parent details")).not.toBeNull();
+
+    await act(async () => {
+      screen.getByText("launch").click();
+    });
+    expect(screen.queryByText("Sub details")).not.toBeNull();
+    expect(screen.queryByText("Parent details")).toBeNull();
+
+    await act(async () => {
+      nextButton().click();
+    });
+    expect(screen.queryByText("Parent details")).not.toBeNull();
+    expect(screen.queryByText("Sub details")).toBeNull();
+  });
+
+  it("a StepChoice renders the selected inner step's template, not one keyed by the choice id", async () => {
+    const path: PathDefinition = {
+      id: "p",
+      steps: [{ id: "pick", select: () => "form-b", steps: [{ id: "form-a" }, { id: "form-b" }] }],
+    };
+    const steps = {
+      "p:pick": createElement("span", null, "Choice"),
+      "p:form-b": createElement("span", null, "Form B"),
+    };
+    await act(async () => render(createElement(PathShell, { path, steps } as any)));
+    expect(screen.queryByText("Form B")).not.toBeNull();
+    expect(screen.queryByText("Choice")).toBeNull();
+  });
+});
+
 describe("PathShell (React Native) — sub-path progress layout", () => {
   const child: PathDefinition = { id: "child", steps: [{ id: "c1" }, { id: "c2" }] };
   function Launcher() {
@@ -233,10 +277,10 @@ describe("PathShell (React Native) — sub-path progress layout", () => {
   }
   const parent: PathDefinition = { id: "parent", steps: [{ id: "p1" }, { id: "p2" }] };
   const steps = {
-    p1: createElement(Launcher),
-    p2: createElement("span", null, "P2"),
-    c1: createElement("span", null, "C1"),
-    c2: createElement("span", null, "C2"),
+    "parent:p1": createElement(Launcher),
+    "parent:p2": createElement("span", null, "P2"),
+    "child:c1": createElement("span", null, "C1"),
+    "child:c2": createElement("span", null, "C2"),
   };
 
   async function mountAndLaunch(props: Record<string, unknown> = {}) {

@@ -152,7 +152,7 @@ Both work inside a `<PathShell>` or a bare `<PathProvider>` and are null-safe: w
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `path` | `PathDefinition` | required | The path to run. |
-| `steps` | `Record<string, ReactNode>` | required | Map of step ID → content node. |
+| `steps` | `Record<string, ReactNode>` | required | Map of `"pathId:stepId"` → content node. See below. |
 | `initialData` | `PathData` | `{}` | Initial data passed to `engine.start()`. Overridden by the stored snapshot when `restoreKey` is set. |
 | `engine` | `PathEngine` | — | An externally-managed engine (e.g. from `restoreOrStart()`). When provided, `PathShell` skips its own `start()`. May be provided after mount (e.g. once an async `restoreOrStart()` resolves): the shell adopts it, re-subscribing and re-seeding from the new engine. Set `autoStart` to `false` if the shell should not start its own path in the meantime. |
 | `restoreKey` | `string` | — | Save this shell's full state (data + active step) into the nearest outer `PathShell`'s data under this key on every change, and restore from it on remount. No-op on a top-level shell. |
@@ -182,27 +182,30 @@ The package README ([packages/react-adapter/README.md](../../../packages/react-a
 
 ### How step content works
 
-The `steps` prop is a plain `Record<string, ReactNode>`. The shell renders `steps[snapshot.stepId]` for whichever step is current. Step keys must exactly match the `id` values in your path definition:
+The `steps` prop is a plain `Record<string, ReactNode>`. Each key is `"pathId:stepId"`: the `id` of the path definition, a colon, and the step's `id`. The shell renders the entry for whichever step is current:
 
 ```tsx
 const myPath: PathDefinition = {
   id: "signup",
   steps: [
-    { id: "details" },  // key "details" in steps map
-    { id: "review" },   // key "review" in steps map
+    { id: "details" },  // key "signup:details"
+    { id: "review" },   // key "signup:review"
   ],
 };
 
 <PathShell
   path={myPath}
   steps={{
-    details: <DetailsForm />,  // matches step "details"
-    review:  <ReviewPanel />,  // matches step "review"
+    "signup:details": <DetailsForm />,
+    "signup:review":  <ReviewPanel />,
   }}
 />
 ```
 
-If a key has no matching step ID, the shell renders `No content for step "<key>"`.
+- **Sub-paths:** steps of a sub-path go in the same map, keyed by the sub-path's own `id`. A parent and a sub-path can both have a `details` step — `"signup:details"` and `"address:details"` render separately.
+- **StepChoice:** the key uses the selected inner step's id (`snapshot.formId`), not the choice's own id. To share one component across the options, register it under each inner key and branch on `snapshot.formId` inside it.
+
+If no key matches the current step, the body is empty.
 
 ### Context sharing
 
@@ -237,10 +240,10 @@ However, if a step's JSX expression calls a function inline, that function runs 
 
 ```tsx
 // Problematic: buildList() runs on every PathShell render
-<PathShell steps={{ review: <ReviewStep items={buildList()} /> }} />
+<PathShell path={checkoutPath /* id: "checkout" */} steps={{ "checkout:review": <ReviewStep items={buildList()} /> }} />
 
 // Better: move the work inside the component so it only runs when ReviewStep mounts
-<PathShell steps={{ review: <ReviewStep /> }} />
+<PathShell path={checkoutPath} steps={{ "checkout:review": <ReviewStep /> }} />
 ```
 
 If you need lazy loading, wrap the component with `React.lazy` and a `<Suspense>` boundary inside the step component — not around the `steps` map entry.
@@ -371,8 +374,8 @@ export function JobApplicationFlow() {
       onComplete={handleComplete}
       validationDisplay="inline"
       steps={{
-        details:    <DetailsStep />,
-        "cover-note": <CoverNoteStep />,
+        "job-application:details":    <DetailsStep />,
+        "job-application:cover-note": <CoverNoteStep />,
       }}
     />
   );
@@ -385,7 +388,7 @@ export function JobApplicationFlow() {
 - `snapshot.hasAttemptedNext` gates inline error display so the user doesn't see errors before they've tried to proceed.
 - `usePathContext()` inside step components — no prop drilling.
 - `validationDisplay="inline"` suppresses the shell's summary error list so step components render errors themselves.
-- A hyphenated step ID (`"cover-note"`) used as a key in the `steps` map.
+- `"pathId:stepId"` keys in the `steps` map (`"job-application:cover-note"`).
 
 ---
 
@@ -401,7 +404,7 @@ const [formKey, setFormKey] = useState(0);
   path={applicationPath}
   initialData={{ firstName: "", email: "", coverNote: "" }}
   onComplete={handleComplete}
-  steps={{ details: <DetailsStep />, "cover-note": <CoverNoteStep /> }}
+  steps={{ "job-application:details": <DetailsStep />, "job-application:cover-note": <CoverNoteStep /> }}
 />
 
 <button onClick={() => setFormKey(k => k + 1)}>Start over</button>

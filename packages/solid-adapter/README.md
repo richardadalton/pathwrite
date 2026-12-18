@@ -55,8 +55,8 @@ export function SignupFlow() {
       initialData={{ name: "", email: "" }}
       onComplete={(data) => console.log("Done!", data)}
       steps={{
-        details: (snap) => <DetailsStep />,
-        review:  (snap) => <ReviewStep />,
+        "signup:details": (snap) => <DetailsStep />,
+        "signup:review":  (snap) => <ReviewStep />,
       }}
     />
   );
@@ -119,14 +119,15 @@ Each step render function runs once, when its step becomes current, and the comp
 
 ## PathShell props
 
-`<PathShell>` renders a progress indicator, step content area, validation messages, and navigation buttons. Step content is provided as a **`steps` map** whose keys match each step's `id`.
+`<PathShell>` renders a progress indicator, step content area, validation messages, and navigation buttons. Step content is provided as a **`steps` map** keyed `"pathId:stepId"`: the `id` of the path the step belongs to, then the step's `id`. Sub-path steps go in the same map under their sub-path's id, so a parent and a sub-path can each have a `details` step with its own template. For a `StepChoice`, use the selected inner step's id (`snapshot.formId`), not the choice's own id.
 
 ```tsx
+// myPath.id === "signup"
 <PathShell
   path={myPath}
   steps={{
-    details: (snap) => <DetailsStep />,
-    review:  (snap) => <ReviewStep />,
+    "signup:details": (snap) => <DetailsStep />,
+    "signup:review":  (snap) => <ReviewStep />,
   }}
 />
 ```
@@ -134,7 +135,7 @@ Each step render function runs once, when its step becomes current, and the comp
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `path` | `PathDefinition` | required | The path to run. |
-| `steps` | `Record<string, (snapshot: PathSnapshot) => JSX.Element>` | — | Step render functions keyed by step ID (or `formId` for `StepChoice` steps). |
+| `steps` | `Record<string, (snapshot: PathSnapshot) => JSX.Element>` | — | Step render functions keyed `"pathId:stepId"` (for a `StepChoice`, the selected inner step's id). |
 | `initialData` | `PathData` | `{}` | Initial data passed to `engine.start()`. |
 | `engine` | `PathEngine` | — | An externally-managed engine. When provided, `PathShell` skips its own `start()`. May be provided after mount (e.g. once an async `restoreOrStart()` resolves): the shell adopts it, re-subscribing and re-seeding from the new engine. Set `autoStart` to `false` if the shell should not start its own path in the meantime. |
 | `autoStart` | `boolean` | `true` | Start the path automatically on mount. Ignored when `engine` is provided. |
@@ -330,8 +331,8 @@ export function JobApplicationFlow() {
       initialData={{ firstName: "", email: "", coverNote: "" }}
       onComplete={(data) => console.log("Application submitted:", data)}
       steps={{
-        "details":    (snap) => <DetailsStep />,
-        "cover-note": (snap) => <CoverNoteStep />,
+        "job-application:details":    (snap) => <DetailsStep />,
+        "job-application:cover-note": (snap) => <CoverNoteStep />,
       }}
     />
   );
@@ -343,7 +344,7 @@ export function JobApplicationFlow() {
 - `fieldErrors` on each step with auto-derived `canMoveNext`.
 - `snapshot().hasAttemptedNext` gates inline error display.
 - `usePathContext()` inside step components — provided automatically by `<PathShell>`.
-- The `steps` map keyed by step ID, including hyphenated IDs like `"cover-note"`.
+- The `steps` map keyed `"pathId:stepId"`, e.g. `"job-application:cover-note"`.
 
 ---
 

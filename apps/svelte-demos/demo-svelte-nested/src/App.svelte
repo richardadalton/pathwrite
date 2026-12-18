@@ -64,9 +64,9 @@
       oncomplete={handleComplete}
       oncancel={handleCancel}
       steps={{
-        enterName: EnterNameStep,
-        employeeDetails: EmployeeDetailsStep,
-        confirm: ConfirmStep,
+        "employee-onboarding:enter-name": EnterNameStep,
+        "employee-onboarding:employee-details": EmployeeDetailsStep,
+        "employee-onboarding:confirm": ConfirmStep,
       }}
     />
   {/if}

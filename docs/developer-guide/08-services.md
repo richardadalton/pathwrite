@@ -116,9 +116,9 @@ export function HiringWizard() {
       initialData={{ applicantId: "", roleId: "", startDate: "" }}
       onComplete={(data) => console.log("Done:", data)}
       steps={{
-        applicant: <ApplicantStep />,
-        role: <RoleStep />,
-        review: <ReviewStep />,
+        "hiring:applicant": <ApplicantStep />,
+        "hiring:role": <RoleStep />,
+        "hiring:review": <ReviewStep />,
       }}
     />
   );

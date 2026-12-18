@@ -62,19 +62,22 @@ export interface PathShellActions {
 // ---------------------------------------------------------------------------
 
 /**
- * Structural directive that associates a template with a step ID.
- * Used inside `<pw-shell>` to define per-step content.
+ * Structural directive that associates a template with a step, keyed
+ * `"pathId:stepId"`. Used inside `<pw-shell>` to define the content of every
+ * step the shell can show, including sub-path steps. For a StepChoice,
+ * `stepId` is the selected inner step's id (`formId`).
  *
  * ```html
+ * <!-- myPath.id === "signup" -->
  * <pw-shell [path]="myPath">
- *   <ng-template pwStep="details"><app-details-form /></ng-template>
- *   <ng-template pwStep="review"><app-review-panel /></ng-template>
+ *   <ng-template pwStep="signup:details"><app-details-form /></ng-template>
+ *   <ng-template pwStep="signup:review"><app-review-panel /></ng-template>
  * </pw-shell>
  * ```
  */
 @Directive({ selector: "[pwStep]", standalone: true })
 export class PathStepDirective {
-  @Input({ required: true, alias: "pwStep" }) stepId!: string;
+  @Input({ required: true, alias: "pwStep" }) key!: string;
   public constructor(public readonly templateRef: TemplateRef<unknown>) {}
 }
 
@@ -87,11 +90,12 @@ export class PathStepDirective {
  * The template receives the current `PathSnapshot` as the implicit context.
  *
  * ```html
+ * <!-- myPath.id === "signup" -->
  * <pw-shell [path]="myPath">
  *   <ng-template pwShellHeader let-s>
  *     <my-custom-progress [snapshot]="s" />
  *   </ng-template>
- *   <ng-template pwStep="details"><app-details-form /></ng-template>
+ *   <ng-template pwStep="signup:details"><app-details-form /></ng-template>
  * </pw-shell>
  * ```
  */
@@ -110,12 +114,13 @@ export class PathShellHeaderDirective {
  * and a `actions` variable containing all navigation actions.
  *
  * ```html
+ * <!-- myPath.id === "signup" -->
  * <pw-shell [path]="myPath">
  *   <ng-template pwShellFooter let-s let-actions="actions">
  *     <button (click)="actions.previous()" [disabled]="s.isFirstStep">Back</button>
  *     <button (click)="actions.next()" [disabled]="!s.canMoveNext">Next</button>
  *   </ng-template>
- *   <ng-template pwStep="details"><app-details-form /></ng-template>
+ *   <ng-template pwStep="signup:details"><app-details-form /></ng-template>
  * </pw-shell>
  * ```
  */
@@ -136,11 +141,12 @@ export class PathShellFooterDirective {
  * The template receives the current `PathSnapshot` as the implicit context.
  *
  * ```html
+ * <!-- myPath.id === "signup" -->
  * <pw-shell [path]="myPath">
  *   <ng-template pwShellCompletion let-s>
  *     <my-completion-screen [data]="s.data" />
  *   </ng-template>
- *   <ng-template pwStep="details"><app-details-form /></ng-template>
+ *   <ng-template pwStep="signup:details"><app-details-form /></ng-template>
  * </pw-shell>
  * ```
  */
@@ -158,9 +164,10 @@ export class PathShellCompletionDirective {
  * and navigation buttons.
  *
  * ```html
+ * <!-- myPath.id === "signup" -->
  * <pw-shell [path]="myPath" [initialData]="{ name: '' }" (complete)="onDone($event)">
- *   <ng-template pwStep="details"><app-details-form /></ng-template>
- *   <ng-template pwStep="review"><app-review-panel /></ng-template>
+ *   <ng-template pwStep="signup:details"><app-details-form /></ng-template>
+ *   <ng-template pwStep="signup:review"><app-review-panel /></ng-template>
  * </pw-shell>
  * ```
  */
@@ -263,8 +270,7 @@ export class PathShellCompletionDirective {
         <!-- Body — step content -->
         <div class="pw-shell__body">
           <ng-container *ngFor="let stepDir of stepDirectives">
-            <!-- Match by formId first (inner step of a StepChoice), then stepId -->
-            <ng-container *ngIf="stepDir.stepId === activeStepId(s)">
+            <ng-container *ngIf="stepDir.key === activeStepKey(s)">
               <ng-container *ngTemplateOutlet="stepDir.templateRef; injector: shellInjector"></ng-container>
             </ng-container>
           </ng-container>
@@ -496,13 +502,11 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
   @ContentChildren(PathStepDirective) stepDirectives!: QueryList<PathStepDirective>;
 
   /**
-   * The `pwStep` id that renders the current step: a StepChoice's inner step id
-   * (`formId`) when a template is registered under it, otherwise the slot's own
-   * `stepId` — the same fallback the other shells use.
+   * The `pwStep` key that renders the current step: `pathId:stepId`, where a
+   * StepChoice contributes its selected inner step's id (`formId`).
    */
-  protected activeStepId(s: PathSnapshot): string {
-    if (s.formId && this.stepDirectives?.some((d) => d.stepId === s.formId)) return s.formId;
-    return s.stepId;
+  protected activeStepKey(s: PathSnapshot): string {
+    return `${s.pathId}:${s.formId ?? s.stepId}`;
   }
   @ContentChild(PathShellHeaderDirective) customHeader?: PathShellHeaderDirective;
   @ContentChild(PathShellFooterDirective) customFooter?: PathShellFooterDirective;

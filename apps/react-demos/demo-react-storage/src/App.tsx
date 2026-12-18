@@ -280,11 +280,11 @@ export default function App() {
               onComplete={handleComplete}
               onCancel={handleCancel}
               steps={{
-                "team-setup": <TeamSetupStep />,
-                "member-profiles": <MemberProfilesStep />,
-                summary: <SummaryStep />,
-                background: <BackgroundStep />,
-                goals: <GoalsStep />,
+                "team-onboarding:team-setup": <TeamSetupStep />,
+                "team-onboarding:member-profiles": <MemberProfilesStep />,
+                "team-onboarding:summary": <SummaryStep />,
+                "member-profile:background": <BackgroundStep />,
+                "member-profile:goals": <GoalsStep />,
               }}
             />
           ) : null}

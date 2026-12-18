@@ -102,16 +102,19 @@ Every adapter ships an optional `PathShell` component. It is a ready-made UI tha
 
 ### The steps map
 
-The core `PathShell` prop is `steps`: a record mapping step IDs to content. The shell renders `steps[snapshot.stepId]` for the current step.
+The core `PathShell` prop is `steps`: a record of step content keyed `"pathId:stepId"`. The shell renders the entry for `` `${snapshot.pathId}:${snapshot.formId ?? snapshot.stepId}` ``:
+
+- `pathId` is the `id` of the path the active step belongs to — a sub-path's own id while it runs. Sub-path steps go in the same map as the parent's.
+- For a [`StepChoice`](03-defining-paths.md#stepchoice--variant-forms), `stepId` is the selected inner step's id (`formId`), never the choice's own id.
 
 ```tsx
-// React
+// React — myPath.id is "signup"
 <PathShell
   path={myPath}
   steps={{
-    "details": <DetailsStep />,
-    "review":  <ReviewStep />,
-    "confirm": <ConfirmStep />,
+    "signup:details": <DetailsStep />,
+    "signup:review":  <ReviewStep />,
+    "signup:confirm": <ConfirmStep />,
   }}
 />
 ```
@@ -123,20 +126,20 @@ In frameworks with function-based rendering (Solid), steps are render functions:
 <PathShell
   path={myPath}
   steps={{
-    "details": (snap) => <DetailsStep />,
-    "review":  (snap) => <ReviewStep />,
+    "signup:details": (snap) => <DetailsStep />,
+    "signup:review":  (snap) => <ReviewStep />,
   }}
 />
 ```
 
-In Vue, each step value is a component reference. In Svelte the shell takes the same shape — a `steps` record of components — while `header`, `footer` and `completion` remain snippets. See the framework-specific getting-started guide for the exact syntax.
+In Vue, each step is a named slot (`<template #signup:details>`); in Angular, an `<ng-template pwStep="signup:details">`. In Svelte the shell takes a `steps` record of components (`{ "signup:details": Details }`), while `header`, `footer` and `completion` remain snippets. The key rule is the same in every adapter. See the framework-specific getting-started guide for the exact syntax.
 
 ### Core props
 
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `path` | `PathDefinition` | required | The path definition to drive. |
-| `steps` | `Record<string, ...>` | required | Step content keyed by step ID. |
+| `steps` | `Record<string, ...>` | required | Step content keyed `"pathId:stepId"`, including sub-path steps. |
 | `initialData` | `PathData` | `{}` | Initial data passed to `engine.start()`. Used on first visit. Overridden by a stored snapshot when `restoreKey` is set. |
 | `restoreKey` | `string` | — | When set, the shell automatically saves its full snapshot into the nearest outer `PathShell`'s data under this key on every state change, and restores from that stored snapshot on remount. Use this for nested shells (e.g. a tabbed inner shell inside a wizard step) so that navigating away and back to the step preserves both the inner data and the active tab. No-op when used on a top-level shell with no outer `PathShell` ancestor. |
 | `autoStart` | `boolean` | `true` | Start the path automatically on mount. Set to `false` to show the empty state and let the user trigger start explicitly. |

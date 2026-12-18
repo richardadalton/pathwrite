@@ -23,9 +23,9 @@ function threeStepPath(id = "test"): PathDefinition {
 }
 
 const defaultSteps = {
-  "step-a": createElement("div", null, "Content A"),
-  "step-b": createElement("div", null, "Content B"),
-  "step-c": createElement("div", null, "Content C"),
+  "test:step-a": createElement("div", null, "Content A"),
+  "test:step-b": createElement("div", null, "Content B"),
+  "test:step-c": createElement("div", null, "Content C"),
 };
 
 function renderShell(props: Partial<Parameters<typeof PathShell>[0]> = {}) {
@@ -84,7 +84,7 @@ describe("PathShell — rendering", () => {
       render(
         createElement(PathShell, {
           path: singleStepPath,
-          steps: { only: createElement("div", null, "Only step") },
+          steps: { "single:only": createElement("div", null, "Only step") },
         } as any)
       )
     );
@@ -112,7 +112,7 @@ describe("PathShell — rendering", () => {
         createElement(PathShell, {
           engine,
           path: subPath,
-          steps: { "sub-only": createElement("div", null, "Sub content") },
+          steps: { "sub:sub-only": createElement("div", null, "Sub content") },
         } as any)
       )
     );
@@ -145,8 +145,8 @@ describe("PathShell — rendering", () => {
           engine,
           path: subPath,
           steps: {
-            s1: createElement("div", null, "Sub step 1"),
-            s2: createElement("div", null, "Sub step 2"),
+            "sub:s1": createElement("div", null, "Sub step 1"),
+            "sub:s2": createElement("div", null, "Sub step 2"),
           },
         } as any)
       )
@@ -161,6 +161,48 @@ describe("PathShell — rendering", () => {
   it("does not render root progress bar at the top level", async () => {
     const { container } = await act(async () => renderShell());
     expect(container.querySelector(".pw-shell__root-progress")).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Step keys
+// ---------------------------------------------------------------------------
+
+describe("PathShell — step keys", () => {
+  it("renders a parent step and a sub-path step that share a step id from their own pathId:stepId keys", async () => {
+    const subPath: PathDefinition = { id: "sub", steps: [{ id: "details" }] };
+    const parentPath: PathDefinition = { id: "parent", steps: [{ id: "details" }, { id: "review" }] };
+
+    function ParentDetails() {
+      const { startSubPath } = usePathContext();
+      return createElement("button", { onClick: () => startSubPath(subPath) }, "Parent details");
+    }
+    function SubDetails() {
+      const { next } = usePathContext();
+      return createElement("button", { onClick: next }, "Sub details");
+    }
+
+    await act(async () =>
+      render(
+        createElement(PathShell, {
+          path: parentPath,
+          steps: {
+            "parent:details": createElement(ParentDetails),
+            "parent:review": createElement("div", null, "Parent review"),
+            "sub:details": createElement(SubDetails),
+          },
+        })
+      )
+    );
+    expect(screen.getByText("Parent details")).toBeTruthy();
+
+    await act(async () => screen.getByText("Parent details").click());
+    expect(screen.getByText("Sub details")).toBeTruthy();
+    expect(screen.queryByText("Parent details")).toBeNull();
+
+    await act(async () => screen.getByText("Sub details").click()); // completes the sub-path
+    expect(screen.getByText("Parent details")).toBeTruthy();
+    expect(screen.queryByText("Sub details")).toBeNull();
   });
 });
 
@@ -388,9 +430,9 @@ describe("PathShell — context sharing", () => {
         createElement(PathShell, {
           path: threeStepPath(),
           steps: {
-            "step-a": createElement(StepChild),
-            "step-b": createElement("div", null, "B"),
-            "step-c": createElement("div", null, "C"),
+            "test:step-a": createElement(StepChild),
+            "test:step-b": createElement("div", null, "B"),
+            "test:step-c": createElement("div", null, "C"),
           },
         })
       )
@@ -409,9 +451,9 @@ describe("PathShell — context sharing", () => {
         createElement(PathShell, {
           path: threeStepPath(),
           steps: {
-            "step-a": createElement(StepChild),
-            "step-b": createElement("div", null, "Content B"),
-            "step-c": createElement("div", null, "C"),
+            "test:step-a": createElement(StepChild),
+            "test:step-b": createElement("div", null, "Content B"),
+            "test:step-c": createElement("div", null, "C"),
           },
         })
       )
@@ -442,7 +484,7 @@ describe("PathShell — fieldErrors", () => {
       render(
         createElement(PathShell, {
           path,
-          steps: { "step-a": createElement("div", null, "A"), "step-b": createElement("div", null, "B") },
+          steps: { "p:step-a": createElement("div", null, "A"), "p:step-b": createElement("div", null, "B") },
         })
       )
     );
@@ -467,7 +509,7 @@ describe("PathShell — fieldErrors", () => {
         createElement(PathShell, {
           path,
           validationDisplay: "summary",
-          steps: { "step-a": createElement("div", null, "A"), "step-b": createElement("div", null, "B") },
+          steps: { "p:step-a": createElement("div", null, "A"), "p:step-b": createElement("div", null, "B") },
         })
       )
     );
@@ -503,7 +545,7 @@ describe("PathShell — fieldErrors", () => {
         createElement(PathShell, {
           path,
           validationDisplay: "summary",
-          steps: { "step-a": createElement(StepA) },
+          steps: { "p:step-a": createElement(StepA) },
         })
       )
     );
@@ -523,7 +565,7 @@ describe("PathShell — fieldErrors", () => {
       render(
         createElement(PathShell, {
           path,
-          steps: { "step-a": createElement("div", null, "A") },
+          steps: { "p:step-a": createElement("div", null, "A") },
         })
       )
     );
@@ -548,7 +590,7 @@ describe("PathShell — fieldErrors", () => {
       render(
         createElement(PathShell, {
           path,
-          steps: { "step-a": createElement("div", null, "A"), "step-b": createElement("div", null, "B") },
+          steps: { "p:step-a": createElement("div", null, "A"), "p:step-b": createElement("div", null, "B") },
         })
       )
     );
@@ -569,7 +611,7 @@ describe("PathShell — fieldErrors", () => {
         createElement(PathShell, {
           path,
           validationDisplay: "summary",
-          steps: { "step-a": createElement("div", null, "A") },
+          steps: { "p:step-a": createElement("div", null, "A") },
         })
       )
     );
@@ -604,7 +646,7 @@ describe("PathShell — layout", () => {
       render(
         createElement(PathShell, {
           path: singleStepPath,
-          steps: { contact: createElement("div", null, "Form Content") },
+          steps: { "form:contact": createElement("div", null, "Form Content") },
         })
       )
     );
@@ -626,7 +668,7 @@ describe("PathShell — layout", () => {
       render(
         createElement(PathShell, {
           path: singleStepPath,
-          steps: { contact: createElement("div", null, "Form Content") },
+          steps: { "form:contact": createElement("div", null, "Form Content") },
           layout: "wizard",
         })
       )
@@ -638,7 +680,7 @@ describe("PathShell — layout", () => {
     expect(rightButtons.length).toBe(2); // Cancel + Next on right
   });
 
-  it("renders inner step content when steps are keyed by inner step id (StepChoice)", async () => {
+  it("renders a StepChoice's selected inner step from its pathId:formId key, not the choice id", async () => {
     const path: PathDefinition = {
       id: "test",
       steps: [
@@ -654,14 +696,16 @@ describe("PathShell — layout", () => {
         createElement(PathShell, {
           path,
           steps: {
-            "type-a": createElement("div", null, "Form A"),
-            "type-b": createElement("div", null, "Form B"),
+            "test:type-choice": createElement("div", null, "Choice"),
+            "test:type-a": createElement("div", null, "Form A"),
+            "test:type-b": createElement("div", null, "Form B"),
           },
         } as any)
       )
     );
     expect(screen.getByText("Form B")).toBeTruthy();
     expect(screen.queryByText("Form A")).toBeNull();
+    expect(screen.queryByText("Choice")).toBeNull();
   });
 
   it("explicit form mode overrides auto-detection", async () => {
@@ -696,7 +740,7 @@ describe("PathShell — validateWhen", () => {
           path,
           validateWhen: false,
           validationDisplay: "summary",
-          steps: { "step-a": createElement("div", null, "A"), "step-b": createElement("div", null, "B") },
+          steps: { "p:step-a": createElement("div", null, "A"), "p:step-b": createElement("div", null, "B") },
         })
       )
     );
@@ -717,7 +761,7 @@ describe("PathShell — validateWhen", () => {
           path,
           validateWhen: false,
           validationDisplay: "summary",
-          steps: { "step-a": createElement("div", null, "A"), "step-b": createElement("div", null, "B") },
+          steps: { "p:step-a": createElement("div", null, "A"), "p:step-b": createElement("div", null, "B") },
         })
       )
     );
@@ -728,7 +772,7 @@ describe("PathShell — validateWhen", () => {
           path,
           validateWhen: true,
           validationDisplay: "summary",
-          steps: { "step-a": createElement("div", null, "A"), "step-b": createElement("div", null, "B") },
+          steps: { "p:step-a": createElement("div", null, "A"), "p:step-b": createElement("div", null, "B") },
         })
       )
     );
@@ -768,8 +812,8 @@ describe("PathShell — restoreKey", () => {
         restoreKey: "inner",
         hideFooter: false,
         steps: {
-          "inner-a": createElement("div", null, "Inner Content A"),
-          "inner-b": createElement("div", null, "Inner Content B"),
+          "inner:inner-a": createElement("div", null, "Inner Content A"),
+          "inner:inner-b": createElement("div", null, "Inner Content B"),
         },
       } as any);
     }
@@ -779,7 +823,7 @@ describe("PathShell — restoreKey", () => {
         createElement(PathShell, {
           path: outerSingleStepPath(),
           hideFooter: true,
-          steps: { "outer-step": createElement(OuterStep) },
+          steps: { "outer:outer-step": createElement(OuterStep) },
         } as any)
       )
     );
@@ -807,8 +851,8 @@ describe("PathShell — restoreKey", () => {
         restoreKey: "inner",
         hideFooter: false,
         steps: {
-          "inner-a": createElement("div", null, "Inner Content A"),
-          "inner-b": createElement("div", null, "Inner Content B"),
+          "inner:inner-a": createElement("div", null, "Inner Content A"),
+          "inner:inner-b": createElement("div", null, "Inner Content B"),
         },
       } as any);
     }
@@ -819,7 +863,7 @@ describe("PathShell — restoreKey", () => {
           path: outerSingleStepPath(),
           hideFooter: true,
           initialData: { inner: storedSnapshot },
-          steps: { "outer-step": createElement(OuterStep) },
+          steps: { "outer:outer-step": createElement(OuterStep) },
         } as any)
       )
     );
@@ -837,8 +881,8 @@ describe("PathShell — restoreKey", () => {
           path: innerTwoStepPath(),
           restoreKey: "orphan",
           steps: {
-            "inner-a": createElement("div", null, "Inner Content A"),
-            "inner-b": createElement("div", null, "Inner Content B"),
+            "inner:inner-a": createElement("div", null, "Inner Content A"),
+            "inner:inner-b": createElement("div", null, "Inner Content B"),
           },
         } as any)
       )
@@ -868,7 +912,7 @@ describe("PathShell — validateWhen true at mount", () => {
           path,
           validateWhen: true,
           validationDisplay: "summary",
-          steps: { "step-a": createElement("div", null, "A"), "step-b": createElement("div", null, "B") },
+          steps: { "p:step-a": createElement("div", null, "A"), "p:step-b": createElement("div", null, "B") },
         })
       )
     );
@@ -906,8 +950,8 @@ describe("PathShell — restoreKey remount fidelity", () => {
         restoreKey: "inner",
         validationDisplay: "summary",
         steps: {
-          "inner-a": createElement("div", null, "Inner Content A"),
-          "inner-b": createElement("div", null, "Inner Content B"),
+          "inner:inner-a": createElement("div", null, "Inner Content A"),
+          "inner:inner-b": createElement("div", null, "Inner Content B"),
         },
       } as any);
     }
@@ -918,7 +962,7 @@ describe("PathShell — restoreKey remount fidelity", () => {
           path: outer,
           nextLabel: "Outer Next",
           backLabel: "Outer Back",
-          steps: { host: createElement(Host), after: createElement("div", null, "After") },
+          steps: { "outer:host": createElement(Host), "outer:after": createElement("div", null, "After") },
         } as any)
       )
     );

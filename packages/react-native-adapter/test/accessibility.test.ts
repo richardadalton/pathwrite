@@ -27,7 +27,7 @@ const path: PathDefinition = {
 
 function renderShell(def: PathDefinition = path, props: Record<string, unknown> = {}) {
   const steps = Object.fromEntries(
-    def.steps.map((s) => [s.id, createElement("span", null, `Content ${s.id}`)])
+    def.steps.map((s) => [`${def.id}:${s.id}`, createElement("span", null, `Content ${s.id}`)])
   );
   return act(async () => render(createElement(PathShell, { path: def, steps, ...props } as any)));
 }

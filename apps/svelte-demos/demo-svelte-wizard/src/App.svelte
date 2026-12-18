@@ -75,10 +75,10 @@
       cancelLabel="Cancel"
       validationDisplay="inline"
       steps={{
-        personalInfo: PersonalInfoStep,
-        aboutYou: AboutYouStep,
-        preferences: PreferencesStep,
-        review: ReviewStep,
+        "onboarding:personal-info": PersonalInfoStep,
+        "onboarding:about-you": AboutYouStep,
+        "onboarding:preferences": PreferencesStep,
+        "onboarding:review": ReviewStep,
       }}
     >
       <!-- The shell renders any path, so its snippet hands a plain PathSnapshot;

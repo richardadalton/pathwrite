@@ -80,24 +80,24 @@
       (cancel)="onCancel()"
     >
       <!-- Main wizard steps -->
-      <ng-template pwStep="create-document">
+      <ng-template pwStep="approval-workflow:create-document">
         <app-create-document-step />
       </ng-template>
-      <ng-template pwStep="select-approvers">
+      <ng-template pwStep="approval-workflow:select-approvers">
         <app-select-approvers-step />
       </ng-template>
-      <ng-template pwStep="approval-review">
+      <ng-template pwStep="approval-workflow:approval-review">
         <app-approval-review-step />
       </ng-template>
-      <ng-template pwStep="summary">
+      <ng-template pwStep="approval-workflow:summary">
         <app-summary-step />
       </ng-template>
 
       <!-- Approval subwizard steps -->
-      <ng-template pwStep="view-document">
+      <ng-template pwStep="approval:view-document">
         <app-view-document-step />
       </ng-template>
-      <ng-template pwStep="decision">
+      <ng-template pwStep="approval:decision">
         <app-decision-step />
       </ng-template>
     </pw-shell>

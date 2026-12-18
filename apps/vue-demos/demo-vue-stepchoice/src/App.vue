@@ -104,10 +104,10 @@ function startOver() {
       @complete="handleComplete"
       @cancel="handleCancel"
     >
-      <template #country><CountryStep /></template>
-      <template #address-us><USAddressForm /></template>
-      <template #address-ie><IrishAddressForm /></template>
-      <template #confirm><ConfirmStep /></template>
+      <template #address-form:country><CountryStep /></template>
+      <template #address-form:address-us><USAddressForm /></template>
+      <template #address-form:address-ie><IrishAddressForm /></template>
+      <template #address-form:confirm><ConfirmStep /></template>
     </PathShell>
   </main>
 </template>

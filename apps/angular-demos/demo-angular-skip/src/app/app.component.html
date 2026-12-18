@@ -65,11 +65,11 @@
       (complete)="onComplete($event)"
       (cancel)="onCancel()"
     >
-      <ng-template pwStep="select-plan"><app-select-plan-step /></ng-template>
-      <ng-template pwStep="shipping-address"><app-shipping-address-step /></ng-template>
-      <ng-template pwStep="payment"><app-payment-step /></ng-template>
-      <ng-template pwStep="billing-address"><app-billing-address-step /></ng-template>
-      <ng-template pwStep="review"><app-review-step /></ng-template>
+      <ng-template pwStep="subscription:select-plan"><app-select-plan-step /></ng-template>
+      <ng-template pwStep="subscription:shipping-address"><app-shipping-address-step /></ng-template>
+      <ng-template pwStep="subscription:payment"><app-payment-step /></ng-template>
+      <ng-template pwStep="subscription:billing-address"><app-billing-address-step /></ng-template>
+      <ng-template pwStep="subscription:review"><app-review-step /></ng-template>
     </pw-shell>
   }
 </main>

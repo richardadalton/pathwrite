@@ -293,11 +293,11 @@
           oncomplete={handleComplete}
           oncancel={handleCancel}
           steps={{
-            teamSetup: TeamSetupStep,
-            memberProfiles: MemberProfilesStep,
-            summary: SummaryStep,
-            background: BackgroundStep,
-            goals: GoalsStep,
+            "teamOnboarding:teamSetup": TeamSetupStep,
+            "teamOnboarding:memberProfiles": MemberProfilesStep,
+            "teamOnboarding:summary": SummaryStep,
+            "memberProfile:background": BackgroundStep,
+            "memberProfile:goals": GoalsStep,
           }}
         />
       {/key}

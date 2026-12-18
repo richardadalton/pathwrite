@@ -97,15 +97,15 @@
       (complete)="onComplete($event)"
       (cancel)="onCancel()"
     >
-      <ng-template pwStep="enter-name">
+      <ng-template pwStep="employee-onboarding:enter-name">
         <app-enter-name-step />
       </ng-template>
 
-      <ng-template pwStep="employee-details">
+      <ng-template pwStep="employee-onboarding:employee-details">
         <app-details-step />
       </ng-template>
 
-      <ng-template pwStep="confirm">
+      <ng-template pwStep="employee-onboarding:confirm">
         <app-confirm-step />
       </ng-template>
     </pw-shell>

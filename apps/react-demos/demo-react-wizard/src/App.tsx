@@ -134,10 +134,10 @@ export default function App() {
           validationDisplay="inline"
           completionContent={<CompletionPanel />}
           steps={{
-            "personal-info": <PersonalInfoStep />,
-            "about-you": <AboutYouStep />,
-            preferences: <PreferencesStep />,
-            review: <ReviewStep />,
+            "onboarding:personal-info": <PersonalInfoStep />,
+            "onboarding:about-you": <AboutYouStep />,
+            "onboarding:preferences": <PreferencesStep />,
+            "onboarding:review": <ReviewStep />,
           }}
         />
       )}

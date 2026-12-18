@@ -131,9 +131,9 @@ const activePerms = computed(() => {
       @complete="handleComplete"
       @cancel="handleCancel"
     >
-      <template #enter-name><EnterNameStep /></template>
-      <template #employee-details><EmployeeDetailsStep /></template>
-      <template #confirm><ConfirmStep /></template>
+      <template #employee-onboarding:enter-name><EnterNameStep /></template>
+      <template #employee-onboarding:employee-details><EmployeeDetailsStep /></template>
+      <template #employee-onboarding:confirm><ConfirmStep /></template>
     </PathShell>
   </main>
 </template>
