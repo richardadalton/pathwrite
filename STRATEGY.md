@@ -266,6 +266,31 @@ a bare-id lookup.
 `no-explicit-any` is `error` in every package's `src` and `warn` in tests;
 proven by linting a planted `any` in each of the eight `src` folders.
 
+### 10. An annotated code book (after workstream 1)
+
+**Why.** The reference docs explain how to use Pathwrite; nothing explains how
+it works. An annotated walk through the engine, the adapters and the samples
+would serve contributors and anyone evaluating whether to depend on it.
+
+**When.** Not before workstream 1 lands. That workstream rewrites navigation,
+status and failure handling in the engine, which is the code most worth
+annotating, and changes every shell's busy logic.
+
+**What.** A PDF generated from the real source, not pasted into it: a build
+script extracts code by marker or line range, interleaves commentary, and
+renders through Pandoc or headless Chrome. Curated, not exhaustive — core is
+about 2,450 lines and each adapter about 800:
+
+- the engine in full: state machine, navigation, sub-paths, failure and retry;
+- one adapter in depth (React), then only what is framework-specific in the
+  other five (Solid's step identity, Angular's DI, Svelte's runes);
+- the store, and end-to-end walks through a few demos (sub-wizard, StepChoice,
+  nested shells).
+
+**Done when** the book regenerates from source, and the build fails when an
+extraction marker no longer matches, so it cannot drift silently. That check
+belongs with the documentation compile gate (workstream 7).
+
 ---
 
 ## How to work
