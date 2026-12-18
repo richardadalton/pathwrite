@@ -25,7 +25,7 @@ Eight published packages in total. Demo apps and `apps/shared-workflows/*` are w
 - `npm test` - Run all tests (`vitest run`, then `npm run test:types`)
 - `npm run test:types` - Type checks: `*.test-d.ts` assertions (`tsconfig.typecheck.json`), then `tsc` over every test file (`tsconfig.tests.json`; Solid separately via `packages/solid-adapter/tsconfig.tests.json` for its JSX)
 - `npm run test:watch` - Watch mode
-- `npm run lint` - ESLint over `packages/**/*.{ts,tsx}` (typescript-eslint recommended; `no-explicit-any` is a warning until the engine is generic)
+- `npm run lint` - ESLint over `packages/**/*.{ts,tsx}` (typescript-eslint recommended; `no-explicit-any` is an error in `packages/*/src`, a warning in tests)
 - `npm run format` / `npm run format:check` - Prettier over code and config files (`docs/`, `*.md` and changelogs are excluded)
 - `npm run check -w packages/svelte-adapter` - `svelte-check` over `.svelte` files (also runs as the first step of that package's build)
 - `npm run clean` - Remove dist/ and .tsbuildinfo artifacts

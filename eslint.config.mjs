@@ -25,15 +25,21 @@ export default tseslint.config(
     files: ["packages/**/*.{ts,tsx}"],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     rules: {
-      // The adapters pass PathDefinition<any> through deliberately (a later
-      // 0.14 pass makes PathEngine generic); flag, don't fail.
-      "@typescript-eslint/no-explicit-any": "warn",
+      "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-unused-vars": [
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrors: "none" },
       ],
       // Empty catch blocks with a comment are used for "best effort" storage calls.
       "no-empty": ["error", { allowEmptyCatch: true }],
+    },
+  },
+  {
+    // Tests use `any` to build deliberately malformed inputs and to reach
+    // into internals; flag it there, but only shipped source must be free of it.
+    files: ["packages/*/test/**/*.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "warn",
     },
   }
 );

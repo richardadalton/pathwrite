@@ -187,7 +187,10 @@ release with a migration note.
 **Done when** a parent and sub-path sharing a step id render their own
 templates, asserted in every adapter.
 
-### 8. Lint tightening
+### 8. Lint tightening — done
+
+`no-explicit-any` is `error` in every package's `src` and `warn` in tests;
+proven by linting a planted `any` in each of the eight `src` folders.
 
 **Why.** `no-explicit-any` is set to `warn` with a comment saying it is
 temporary "until the engine is generic". The engine became generic in 0.14.0.
