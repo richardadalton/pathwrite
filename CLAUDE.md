@@ -35,7 +35,7 @@ Eight published packages in total. Demo apps and `apps/shared-workflows/*` are w
 
 Run a single test file: `npx vitest run packages/core/test/path-engine.test.ts`
 
-CI (`.github/workflows/ci.yml`) runs `npm ci`, `npm run build`, `npm test` on Node 22 (`.nvmrc`) for pushes to `main` and pull requests. Run the same three locally before pushing.
+CI (`.github/workflows/ci.yml`) runs `npm ci`, `npm run build`, `npm run lint && npm run format:check`, `npm test` and `npm run verify:packages` on Node 22 (`.nvmrc`) for pushes to `main` and pull requests. `npm run prepublish:check` runs the same checks locally; run it before pushing.
 
 ## Test structure
 
