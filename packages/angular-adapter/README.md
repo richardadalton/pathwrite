@@ -8,7 +8,7 @@ Angular adapter for `@daltonr/pathwrite-core` — `PathFacade` injectable servic
 npm install @daltonr/pathwrite-core @daltonr/pathwrite-angular
 ```
 
-Peer dependencies: Angular 17+, RxJS 7+.
+Peer dependencies: Angular 17–22, RxJS 7+.
 
 ## Quick start
 

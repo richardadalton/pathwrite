@@ -227,12 +227,15 @@ property.)
 
 **Why.** The only adapter untouched by this work, and the one with the weakest
 safety net. Its shell is built on `*ngIf` / `*ngFor` / `ngTemplateOutlet`,
-deprecated since Angular v20, while the peer range is open-ended (`>=17.0.0`),
-so a future major will break it silently for anyone who upgrades.
-`strictTemplates` is `false` over a 240-line inline template.
+deprecated since Angular v20 with "intent to remove in a future major release".
+The peer range is capped at `<23` (22.3 was checked by hand: a production build
+of the sub-wizard demo with `strictTemplates`, driven zoneless through a
+sub-path), but nothing in CI tests that upper bound, and the repo builds and
+tests against 17. `strictTemplates` is `false` over a 240-line inline template.
 
-**What.** Migrate to the built-in control flow, bound the peer range, and enable
-`strictTemplates`. Expect the last of those to surface real findings.
+**What.** Migrate to the built-in control flow, test the top of the peer range
+in CI, and enable `strictTemplates`. Expect the last of those to surface real
+findings.
 
 **Done when** the template compiles under `strictTemplates` and the peer range
 has an upper bound that CI tests against.

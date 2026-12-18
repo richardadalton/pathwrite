@@ -8,7 +8,7 @@ Pathwrite's Angular adapter provides `PathFacade`, an `@Injectable` service that
 npm install @daltonr/pathwrite-core @daltonr/pathwrite-angular
 ```
 
-Peer dependencies: `@angular/core`, `@angular/common`, `@angular/forms >= 17.0.0`, `rxjs >= 7.0.0`.
+Peer dependencies: `@angular/core`, `@angular/common`, `@angular/forms >= 17.0.0 < 23`, `rxjs >= 7.0.0`.
 
 All core types are re-exported from the Angular package:
 
