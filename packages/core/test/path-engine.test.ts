@@ -5599,9 +5599,26 @@ describe("matchesStrategy — onNext covers the return from a sub-path", () => {
       matchesStrategy("onNext", {
         type: "stateChanged",
         cause: "cancel",
-        snapshot: { status: "leaving" } as unknown as PathSnapshot,
+        // A sub-path cancel still running its onSubPathCancel: settled status, pending set.
+        snapshot: {
+          status: "idle",
+          pending: { action: "cancel", phase: "leaving" },
+        } as unknown as PathSnapshot,
       })
     ).toBe(false);
+  });
+
+  it("onEveryChange ignores a stateChanged while a navigation is in flight", () => {
+    const inFlight = {
+      status: "idle",
+      pending: { action: "next", phase: "leaving" },
+    } as unknown as PathSnapshot;
+    expect(
+      matchesStrategy("onEveryChange", { type: "stateChanged", cause: "next", snapshot: inFlight })
+    ).toBe(false);
+    expect(matchesStrategy("onEveryChange", { type: "stateChanged", cause: "next", snapshot: settled })).toBe(
+      true
+    );
   });
 
   it("still ignores setData, previous and goToStep", () => {
