@@ -24,6 +24,7 @@ import {
   PathSnapshot,
   PathStatus,
   PathStep,
+  PendingNavigation,
   SerializedPathState,
   StepChoice,
   matchesStrategy,
@@ -428,8 +429,8 @@ describe("PathEngine — events", () => {
     await engine.next();
     const before = events.filter((e) => e.type === "stateChanged").length;
     await engine.previous();
-    // validating → leaving → idle, the same three emissions as next()
-    expect(events.filter((e) => e.type === "stateChanged").length).toBe(before + 3);
+    // pending validating → leaving → entering, then the commit: the same four emissions as next()
+    expect(events.filter((e) => e.type === "stateChanged").length).toBe(before + 4);
   });
 
   it("emits completed with final data when the path finishes", async () => {
@@ -1833,18 +1834,23 @@ describe("PathEngine — async hooks and guards", () => {
     expect(engine.snapshot()?.stepCount).toBe(3); // step2 now visible
   });
 
-  it("status is not 'idle' in intermediate stateChanged events during next", async () => {
-    const statusesSeen = new Set<string>();
+  it("intermediate stateChanged events during next carry pending, and keep the committed step", async () => {
+    const seen: Array<{ stepId: string; status: string; pending: string | null }> = [];
     const engine = new PathEngine();
     engine.subscribe((event) => {
-      if (event.type === "stateChanged") statusesSeen.add(event.snapshot.status);
+      if (event.type !== "stateChanged") return;
+      const { stepId, status, pending } = event.snapshot;
+      seen.push({ stepId, status, pending: pending && `${pending.action}/${pending.phase}` });
     });
     await engine.start({ id: "w", steps: [{ id: "step1" }, { id: "step2" }] });
-    statusesSeen.clear(); // reset — only care about next's transitions
+    seen.length = 0; // only care about next's transitions
     await engine.next();
-    // Should have seen at least one non-idle status (validating, leaving, entering)
-    const busyStatuses = [...statusesSeen].filter((s) => s !== "idle");
-    expect(busyStatuses.length).toBeGreaterThan(0);
+    expect(seen).toEqual([
+      { stepId: "step1", status: "idle", pending: "next/validating" },
+      { stepId: "step1", status: "idle", pending: "next/leaving" },
+      { stepId: "step1", status: "idle", pending: "next/entering" },
+      { stepId: "step2", status: "idle", pending: null },
+    ]);
   });
 
   it("status is 'idle' in the final stateChanged event after navigation completes", async () => {
@@ -1901,7 +1907,12 @@ describe("PathEngine — async hooks and guards", () => {
     const snap = engine.snapshot()!;
     expect(snap.stepId).toBe("step1");
     expect(snap.status).toBe("error");
-    expect(snap.error).toEqual({ message: "network error", phase: "validating", retryCount: 0 });
+    expect(snap.error).toEqual({
+      message: "network error",
+      action: "next",
+      phase: "validating",
+      retryCount: 0,
+    });
   });
 
   it("allows navigation on a second attempt after a guard initially returns false", async () => {
@@ -1965,10 +1976,15 @@ describe("PathEngine — error handling", () => {
     const snap = engine.snapshot()!;
     expect(snap.stepId).toBe("s1");
     expect(snap.status).toBe("error");
-    expect(snap.error).toEqual({ message: "server down", phase: "validating", retryCount: 0 });
+    expect(snap.error).toEqual({
+      message: "server down",
+      action: "next",
+      phase: "validating",
+      retryCount: 0,
+    });
   });
 
-  it("sets snapshot.error when onEnter throws on the new step", async () => {
+  it("sets snapshot.error when onEnter throws on the new step, and stays on the step it came from", async () => {
     const engine = new PathEngine();
     await engine.start({
       id: "w",
@@ -1977,8 +1993,9 @@ describe("PathEngine — error handling", () => {
 
     await engine.next();
     const snap = engine.snapshot()!;
-    expect(snap.stepId).toBe("s2");
-    expect(snap.error).toEqual({ message: "load failed", phase: "entering", retryCount: 0 });
+    // A failed navigation commits nothing: s2 was never entered.
+    expect(snap.stepId).toBe("s1");
+    expect(snap.error).toEqual({ message: "load failed", action: "next", phase: "entering", retryCount: 0 });
   });
 
   it("sets snapshot.error when onLeave throws, stays on current step", async () => {
@@ -1991,7 +2008,7 @@ describe("PathEngine — error handling", () => {
     await engine.next();
     const snap = engine.snapshot()!;
     expect(snap.stepId).toBe("s1");
-    expect(snap.error).toEqual({ message: "save failed", phase: "leaving", retryCount: 0 });
+    expect(snap.error).toEqual({ message: "save failed", action: "next", phase: "leaving", retryCount: 0 });
   });
 
   it("sets snapshot.error when onComplete throws", async () => {
@@ -2009,7 +2026,12 @@ describe("PathEngine — error handling", () => {
     await engine.next();
     const snap = engine.snapshot()!;
     expect(snap.stepId).toBe("s1");
-    expect(snap.error).toEqual({ message: "submit failed", phase: "completing", retryCount: 0 });
+    expect(snap.error).toEqual({
+      message: "submit failed",
+      action: "next",
+      phase: "completing",
+      retryCount: 0,
+    });
     expect(callCount).toBe(1);
   });
 
@@ -2210,7 +2232,14 @@ describe("PathEngine — error handling", () => {
 
     expect(hookCalls).toBe(1);
     expect(engine.snapshot()!.status).toBe("error");
-    expect(engine.snapshot()!.error).toEqual({ message: "save failed", phase: "completing", retryCount: 0 });
+    expect(engine.snapshot()!.error).toEqual({
+      message: "save failed",
+      action: "next",
+      phase: "completing",
+      retryCount: 0,
+    });
+    // Nothing committed: the user is still on the sub-path's last step.
+    expect(engine.snapshot()!.pathId).toBe("sub");
 
     await engine.retry();
 
@@ -2266,7 +2295,7 @@ describe("PathEngine — error handling", () => {
     expect(hookCalls).toBe(3);
     const snap = engine.snapshot()!;
     expect(snap.status).toBe("error");
-    expect(snap.error).toEqual({ message: "still down", phase: "completing", retryCount: 2 });
+    expect(snap.error).toEqual({ message: "still down", action: "next", phase: "completing", retryCount: 2 });
     expect(onComplete).not.toHaveBeenCalled();
   });
 });
@@ -3493,11 +3522,12 @@ describe("PathEngine — exportState / fromState", () => {
     expect(snapshot2.data).toEqual({ a: 1, b: "test", c: [1, 2, 3] });
   });
 
-  // C3 — a serialized state can carry a mid-flight status (exportState() called
-  // from a listener while a hook was running). A restored engine must never be
-  // stuck in that phase: every navigation method guards on status === "idle".
-  it.each(["entering", "validating", "leaving", "completing", "error"] as const)(
-    "fromState normalises a mid-flight _status of %s to idle so the restored engine can navigate",
+  // C3 — a state exported while the engine showed an error restores to idle:
+  // the error's retry re-issues a navigation that is not serialized, so there
+  // is nothing to retry, and an engine stuck in "error" could only be escaped
+  // by a fresh navigation the shell might not offer.
+  it.each(["error"] as const)(
+    "fromState normalises an exported _status of %s to idle so the restored engine can navigate",
     async (status) => {
       const path = twoStepPath("test");
       const state: SerializedPathState = {
@@ -3543,11 +3573,14 @@ describe("PathEngine — exportState / fromState", () => {
     let captured: SerializedPathState | null = null;
     const engine1 = new PathEngine();
     engine1.subscribe((e) => {
-      if (e.type === "stateChanged" && e.snapshot.status === "leaving") captured = engine1.exportState();
+      if (e.type === "stateChanged" && e.snapshot.pending?.phase === "leaving")
+        captured = engine1.exportState();
     });
     await engine1.start(path);
     await engine1.next();
-    expect(captured!._status).toBe("leaving");
+    // exportState() reads committed state only: mid-flight, that is step1, settled.
+    expect(captured!._status).toBe("idle");
+    expect(captured!.currentStepIndex).toBe(0);
 
     // "Page reload" while the save was in flight: the leave never completed,
     // so the user is still on step1 and must be able to try again.
@@ -4331,7 +4364,12 @@ describe("PathEngine — error handling for navigation other than next()", () =>
     let snap = engine.snapshot()!;
     expect(snap.stepId).toBe("s2");
     expect(snap.status).toBe("error");
-    expect(snap.error).toEqual({ message: "save failed", phase: "leaving", retryCount: 0 });
+    expect(snap.error).toEqual({
+      message: "save failed",
+      action: "previous",
+      phase: "leaving",
+      retryCount: 0,
+    });
 
     fail.current = false;
     await engine.retry();
@@ -4363,15 +4401,22 @@ describe("PathEngine — error handling for navigation other than next()", () =>
     await expect(engine.previous()).resolves.toBeUndefined();
 
     let snap = engine.snapshot()!;
-    expect(snap.stepId).toBe("s1");
+    // Nothing committed: the user is still on s2.
+    expect(snap.stepId).toBe("s2");
     expect(snap.status).toBe("error");
-    expect(snap.error).toEqual({ message: "load failed", phase: "entering", retryCount: 0 });
+    expect(snap.error).toEqual({
+      message: "load failed",
+      action: "previous",
+      phase: "entering",
+      retryCount: 0,
+    });
 
     fail.current = false;
     await engine.retry();
     snap = engine.snapshot()!;
     expect(snap.status).toBe("idle");
     expect(snap.error).toBeNull();
+    expect(snap.stepId).toBe("s1");
     expect(enterCalls).toBe(3);
   });
 
@@ -4389,7 +4434,12 @@ describe("PathEngine — error handling for navigation other than next()", () =>
     let snap = engine.snapshot()!;
     expect(snap.stepId).toBe("s3");
     expect(snap.status).toBe("error");
-    expect(snap.error).toEqual({ message: "save failed", phase: "leaving", retryCount: 0 });
+    expect(snap.error).toEqual({
+      message: "save failed",
+      action: "goToStep",
+      phase: "leaving",
+      retryCount: 0,
+    });
 
     fail.current = false;
     await engine.retry();
@@ -4420,7 +4470,12 @@ describe("PathEngine — error handling for navigation other than next()", () =>
     let snap = engine.snapshot()!;
     expect(snap.stepId).toBe("s1");
     expect(snap.status).toBe("error");
-    expect(snap.error).toEqual({ message: "check failed", phase: "validating", retryCount: 0 });
+    expect(snap.error).toEqual({
+      message: "check failed",
+      action: "goToStepChecked",
+      phase: "validating",
+      retryCount: 0,
+    });
 
     fail.current = false;
     await engine.retry();
@@ -4489,7 +4544,12 @@ describe("PathEngine — error handling for navigation other than next()", () =>
     await engine.retry();
     await engine.retry();
 
-    expect(engine.snapshot()!.error).toEqual({ message: "still down", phase: "leaving", retryCount: 2 });
+    expect(engine.snapshot()!.error).toEqual({
+      message: "still down",
+      action: "previous",
+      phase: "leaving",
+      retryCount: 2,
+    });
     expect(engine.snapshot()!.stepId).toBe("s2");
   });
 });
@@ -4504,8 +4564,8 @@ describe("PathEngine — previous() runs its guard under status validating", () 
   // previous() set "leaving" before running its guard, so shells that show
   // "Checking…" on validating never showed it for Back.
 
-  it("the status observed while canMovePrevious runs is validating", async () => {
-    let observed: PathStatus | undefined;
+  it("the pending phase observed while canMovePrevious runs is validating", async () => {
+    let observed: PendingNavigation | null | undefined;
     const engine = new PathEngine();
     await engine.start({
       id: "w",
@@ -4514,7 +4574,7 @@ describe("PathEngine — previous() runs its guard under status validating", () 
         {
           id: "s2",
           canMovePrevious: async () => {
-            observed = engine.snapshot()!.status;
+            observed = engine.snapshot()!.pending;
             return true;
           },
         },
@@ -4524,10 +4584,10 @@ describe("PathEngine — previous() runs its guard under status validating", () 
 
     await engine.previous();
 
-    expect(observed).toBe("validating");
+    expect(observed).toEqual({ action: "previous", phase: "validating" });
   });
 
-  it("previous() emits validating, then leaving, then idle — the same sequence as next()", async () => {
+  it("previous() emits validating, then leaving, then entering, then commits — the same sequence as next()", async () => {
     const engine = new PathEngine();
     await engine.start({
       id: "w",
@@ -4535,13 +4595,13 @@ describe("PathEngine — previous() runs its guard under status validating", () 
     });
     await engine.next();
 
-    const statuses: PathStatus[] = [];
+    const phases: Array<string | null> = [];
     engine.subscribe((e) => {
-      if (e.type === "stateChanged" && e.cause === "previous") statuses.push(e.snapshot.status);
+      if (e.type === "stateChanged" && e.cause === "previous") phases.push(e.snapshot.pending?.phase ?? null);
     });
     await engine.previous();
 
-    expect(statuses).toEqual(["validating", "leaving", "idle"]);
+    expect(phases).toEqual(["validating", "leaving", "entering", null]);
   });
 
   it("previous() emits validating even when the step has no guard, mirroring next()", async () => {
@@ -4549,16 +4609,16 @@ describe("PathEngine — previous() runs its guard under status validating", () 
     await engine.start(twoStepPath("w"));
     await engine.next();
 
-    const statuses: PathStatus[] = [];
+    const phases: Array<string | null> = [];
     engine.subscribe((e) => {
-      if (e.type === "stateChanged" && e.cause === "previous") statuses.push(e.snapshot.status);
+      if (e.type === "stateChanged" && e.cause === "previous") phases.push(e.snapshot.pending?.phase ?? null);
     });
     await engine.previous();
 
-    expect(statuses).toEqual(["validating", "leaving", "idle"]);
+    expect(phases).toEqual(["validating", "leaving", "entering", null]);
   });
 
-  it("a blocked canMovePrevious returns to idle from validating without ever entering leaving", async () => {
+  it("a blocked canMovePrevious settles from validating without ever entering leaving", async () => {
     const engine = new PathEngine();
     await engine.start({
       id: "w",
@@ -4569,13 +4629,13 @@ describe("PathEngine — previous() runs its guard under status validating", () 
     });
     await engine.next();
 
-    const statuses: PathStatus[] = [];
+    const phases: Array<string | null> = [];
     engine.subscribe((e) => {
-      if (e.type === "stateChanged" && e.cause === "previous") statuses.push(e.snapshot.status);
+      if (e.type === "stateChanged" && e.cause === "previous") phases.push(e.snapshot.pending?.phase ?? null);
     });
     await engine.previous();
 
-    expect(statuses).toEqual(["validating", "idle"]);
+    expect(phases).toEqual(["validating", null]);
     expect(engine.snapshot()!.stepId).toBe("s2");
     expect(engine.snapshot()!.blockingError).toBe("locked");
   });
@@ -4662,8 +4722,10 @@ describe("PathEngine — stateChanged cause reflects the method that triggered i
     fail = false;
     await engine.retry();
 
+    // retry() re-issues the whole next(): every phase it re-runs, and the commit, say "retry".
     expect(engine.snapshot()!.status).toBe("idle");
-    expect(causesOf(events)).toEqual(["retry"]);
+    expect(engine.snapshot()!.stepId).toBe("s2");
+    expect(causesOf(events)).toEqual(["retry", "retry", "retry", "retry"]);
   });
 
   it("retry() after an onLeave failure emits cause 'retry' for every phase it re-runs", async () => {
@@ -4736,12 +4798,12 @@ describe("PathEngine — subscriber errors do not escape into engine state", () 
     });
     const received: string[] = [];
     engine.subscribe((e) => {
-      received.push(e.type === "stateChanged" ? e.snapshot.status : e.type);
+      received.push(e.type === "stateChanged" ? (e.snapshot.pending?.phase ?? e.snapshot.status) : e.type);
     });
 
     await engine.next();
 
-    expect(received).toEqual(["validating", "leaving", "idle"]);
+    expect(received).toEqual(["validating", "leaving", "entering", "idle"]);
     errorSpy.mockRestore();
   });
 
@@ -4915,10 +4977,10 @@ describe("PathEngine — suspend() only acts on a settled engine", () => {
 
     const nav = engine.next();
     await tick();
-    expect(engine.snapshot()?.status).toBe("leaving");
+    expect(engine.snapshot()?.pending).toEqual({ action: "next", phase: "leaving" });
 
     await engine.suspend();
-    expect(engine.snapshot()?.status).toBe("leaving"); // not reset to idle
+    expect(engine.snapshot()?.pending).toEqual({ action: "next", phase: "leaving" }); // not cleared
     expect(events.filter((e) => e.type === "suspended")).toHaveLength(0);
 
     await nav;
@@ -5054,7 +5116,7 @@ describe("PathEngine — start()/restart() during an in-flight navigation", () =
 
     const stale = engine.next();
     await tick();
-    expect(engine.snapshot()?.status).toBe("entering");
+    expect(engine.snapshot()?.pending).toEqual({ action: "next", phase: "entering" });
 
     // Restart onto a path whose first step fails to enter.
     slowEnter = false;
@@ -5090,7 +5152,7 @@ describe("PathEngine — start()/restart() during an in-flight navigation", () =
 
     const stale = engine.next();
     await tick();
-    expect(engine.snapshot()?.status).toBe("completing");
+    expect(engine.snapshot()?.pending).toEqual({ action: "next", phase: "completing" });
     await engine.restart();
 
     await stale;
@@ -5517,7 +5579,7 @@ describe("PathEngine — data keys that collide with object internals", () => {
 });
 
 describe("matchesStrategy — onNext covers the return from a sub-path", () => {
-  const settled = { status: "idle" } as unknown as PathSnapshot;
+  const settled = { status: "idle", pending: null } as unknown as PathSnapshot;
   const resumed: PathEvent = {
     type: "resumed",
     resumedPathId: "parent",

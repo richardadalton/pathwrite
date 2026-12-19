@@ -86,6 +86,8 @@ interface Observation {
   source: "push" | "pull";
   where: string;
   snapshot: PathSnapshot | null;
+  /** A pull taken while the engine was already building a snapshot (see `building`). */
+  nested?: boolean;
 }
 
 const tick = () => Promise.resolve();
@@ -231,11 +233,19 @@ async function runScenario(s: Scenario) {
   let observations: Observation[] = [];
   let lastPushed: PathSnapshot | null | undefined;
   let inFlight = false;
+  // How many snapshot() calls are on the stack. snapshot() evaluates the
+  // current step's guards and fieldErrors, so a callback can run *inside* the
+  // engine building a snapshot — including the one a commit announces. A look
+  // taken there is part of that snapshot, not an outside observer watching a
+  // navigation in flight, so the position checks below do not apply to it.
+  let building = 0;
 
   const observe = (where: string) => {
     if (!engine) return;
+    const nested = building > 0;
     const snapshot = engine.snapshot();
-    observations.push({ source: "pull", where, snapshot });
+    observations.push({ source: "pull", where, snapshot, nested });
+    if (nested) return;
     if (inFlight) reached.midFlightPulls++;
     // I1: a pulled snapshot equals the last pushed one.
     if (lastPushed !== undefined && !isDeepStrictEqual(snapshot, lastPushed)) {
@@ -248,6 +258,17 @@ async function runScenario(s: Scenario) {
 
   const { root, sub } = buildPaths(s, observe);
   engine = new PathEngine();
+  const buildSnapshot = engine.snapshot.bind(engine);
+  // An own property shadows the prototype method, so the engine's internal
+  // this.snapshot() calls are counted too.
+  engine.snapshot = () => {
+    building++;
+    try {
+      return buildSnapshot();
+    } finally {
+      building--;
+    }
+  };
   engine.subscribe((event) => {
     if (event.type !== "stateChanged" && event.type !== "resumed") return;
     lastPushed = event.snapshot;
@@ -281,17 +302,22 @@ async function runScenario(s: Scenario) {
     const after = engine.snapshot();
     observations.forEach(checkStatus);
 
-    // I1, second half: until the navigation commits, nothing observed shows a
-    // position other than the one it started from. Every pull happens inside
-    // a callback the navigation is awaiting, so all of them precede the
-    // commit; only the final push may show where the navigation landed.
+    // I1, second half: the position changes once, at the commit, and nothing
+    // observed shows any other. The commit is the action's last push. Before
+    // it, every observation shows where the navigation started; from it on,
+    // every one shows where it landed. (A guard started by snapshot() can
+    // resume after its first await, once the commit has gone out, so pulls do
+    // come after the last push.) Pulls nested inside a snapshot() being built
+    // belong to that snapshot, which is checked as the push it becomes.
     const lastPush = observations.map((o) => o.source).lastIndexOf("push");
     observations.forEach((o, i) => {
-      if (i === lastPush) return;
-      if (!isDeepStrictEqual(position(o.snapshot), position(before))) {
+      if (o.nested) return;
+      const expected = i < lastPush ? before : after;
+      if (!isDeepStrictEqual(position(o.snapshot), position(expected))) {
         violations.push(
-          `I1 during ${action.kind} at ${o.source} ${o.where}: shows ${JSON.stringify(position(o.snapshot))}, ` +
-            `committed position is ${JSON.stringify(position(before))}`
+          `I1 during ${action.kind} at ${o.source} ${o.where} ` +
+            `(${i < lastPush ? "before" : "at or after"} the commit): ` +
+            `shows ${JSON.stringify(position(o.snapshot))}, expected ${JSON.stringify(position(expected))}`
         );
       }
     });
@@ -315,9 +341,10 @@ async function runScenario(s: Scenario) {
 
 describe("committed snapshot invariants (workstream 1)", () => {
   beforeEach(() => {
-    // Generated steps include async shouldSkip, which the engine warns about
-    // once per engine. That warning is expected; anything else is not.
-    captureExpectedConsole(["has an async shouldSkip"]);
+    // Generated steps include async shouldSkip and async guards, which the
+    // engine warns about when a snapshot cannot evaluate them synchronously.
+    // Those warnings are expected; anything else is not.
+    captureExpectedConsole(["has an async shouldSkip", "Async guard detected on step"]);
   });
 
   // One property per invariant, so each is shown to fail on its own rather
