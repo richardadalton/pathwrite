@@ -317,6 +317,14 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
   // and offers a resume into a path whose onComplete has already run. Cleared
   // when a new path starts, so completionBehaviour "reset" persists again.
   let finished = false;
+  // Bumped on every completion. A save waits in the queue tagged with the
+  // session it was requested in, and one requested before completion never
+  // runs after it. That covers two cases: with the path finished it would
+  // write the finished path again after `completed`; and with
+  // completionBehaviour "reset" the new session's save request was folded
+  // into it (`saveQueued`), so it ran *ahead of* the completion delete,
+  // wrote the new session, and the delete then wiped it.
+  let session = 0;
 
   /** Runs `op` after every previously queued operation, whether they succeeded or not. */
   const enqueue = (op: () => Promise<void>): Promise<void> => {
@@ -330,7 +338,9 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
     if (finished) return queue;
     if (saveQueued) return queue;
     saveQueued = true;
+    const requestedIn = session;
     return enqueue(async () => {
+      if (requestedIn !== session) return; // requested before a completion
       saveQueued = false;
       changedSinceSave = false;
       const state = engine.exportState();
@@ -417,6 +427,8 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
         // landed after it and overwrote it, so the next session resumed the
         // final step and Next ran onComplete a second time.
         finished = true;
+        session++;
+        saveQueued = false;
         changedSinceSave = false;
         const exported = engine.exportState();
         const finalState: SerializedPathState = {
@@ -452,6 +464,8 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
       }
       changedSinceSave = false;
       finished = true;
+      session++;
+      saveQueued = false;
       performDelete(event);
       return;
     }

@@ -926,6 +926,62 @@ class SlowDeleteStore {
   }
 }
 
+describe("persistence — a save queued before completion does not run after it", () => {
+  // A save requested before the path completed, still waiting behind a slow
+  // one, used to run after `completed` and write the finished path once more
+  // before the delete. Harmless at rest, but a write of a finished path all
+  // the same, and the kind P4 forbids.
+  it("only the delete follows completion", async () => {
+    const threeSteps: PathDefinition = { id: "p", steps: [{ id: "s1" }, { id: "s2" }, { id: "s3" }] };
+    const store = new SlowStore();
+    const obs = persistence({ store, key: "k", strategy: "onNext" });
+    const engine = new PathEngine({ observers: [obs] });
+    await engine.start(threeSteps);
+    await engine.next(); // save of s2, in flight
+    await engine.next(); // save of s3, queued behind it
+    await engine.next(); // completes: the delete is queued last
+    while (store.inFlight) {
+      store.release();
+      await flush();
+    }
+    await obs.flush();
+    expect(store.saved.map((s) => s.currentStepIndex)).toEqual([1]);
+  });
+});
+
+/** Holds every operation until released, and records the order they land in. */
+class GatedStore {
+  records = new Map<string, SerializedPathState>();
+  completed: string[] = [];
+  private gates: Array<() => void> = [];
+  private hold<T>(kind: string, op: () => T): Promise<T> {
+    return new Promise<T>((resolve) =>
+      this.gates.push(() => {
+        this.completed.push(kind);
+        resolve(op());
+      })
+    );
+  }
+  save(key: string, state: SerializedPathState) {
+    return this.hold("save", () => void this.records.set(key, JSON.parse(JSON.stringify(state))));
+  }
+  load(key: string) {
+    return Promise.resolve(this.records.get(key) ?? null);
+  }
+  delete(key: string) {
+    return this.hold("delete", () => void this.records.delete(key));
+  }
+  /** Releases operations one at a time, in order, until none is waiting. */
+  async releaseAll() {
+    for (let i = 0; i < 50; i++) {
+      await flush();
+      const next = this.gates.shift();
+      if (!next) return;
+      next();
+    }
+  }
+}
+
 describe("persistence — a completion delete never outlives the next session", () => {
   const resetting: PathDefinition = {
     id: "kiosk",
@@ -952,6 +1008,26 @@ describe("persistence — a completion delete never outlives the next session", 
 
     expect(store.completed.slice(-2)).toEqual(["delete", "save"]);
     expect(store.records.has("k")).toBe(true);
+    expect(store.records.get("k")?.currentStepIndex).toBe(0);
+    expect(store.records.get("k")?._status).toBe("idle");
+  });
+
+  // Found by the generated properties (P3). A save already waiting in the
+  // queue when the path completed sat *ahead* of the completion delete, and
+  // the new session's save request was folded into it: it wrote the new
+  // session, the delete then wiped it, and nothing was left to save it again.
+  it("a save waiting at completion does not swallow the new session's save", async () => {
+    const store = new GatedStore();
+    const obs = persistence({ store, key: "k", strategy: "onEveryChange" });
+    const engine = new PathEngine({ observers: [obs] });
+    await engine.start(resetting); // save of a, held
+    await engine.next(); // → b: a save requested, waiting behind it
+    await engine.next(); // completes → delete → restart → the new session's save
+    await store.releaseAll();
+    await obs.flush();
+    await store.releaseAll();
+
+    expect(store.completed.at(-1)).toBe("save");
     expect(store.records.get("k")?.currentStepIndex).toBe(0);
     expect(store.records.get("k")?._status).toBe("idle");
   });
