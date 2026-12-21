@@ -159,7 +159,7 @@ The `phase` tells you which operation failed. `errorPhaseMessage(phase)` from `@
 Two methods handle recovery:
 
 - **`retry()`** re-issues the navigation that failed (`error.action`) from the start, guard and `onLeave` included. It increments `retryCount` on each call, which lets you escalate from "Try again" to "Come back later" after repeated failures.
-- **`suspend()`** clears the error without retrying. It emits a `"suspended"` event, which your application can use to dismiss the wizard UI. Use this for flows where the user can choose to save their progress and return later.
+- **`suspend()`** clears the error without retrying. It emits `stateChanged` with the cleared snapshot, so the shell drops its error panel, then a `"suspended"` event, which your application can use to dismiss the wizard UI. Use this for flows where the user can choose to save their progress and return later.
 
 Here is a retry UI pattern you can drop into any headless step:
 

@@ -917,11 +917,17 @@ export class PathEngine<TData extends PathData = PathData> {
   }
 
   /**
-   * Drops the active path and the entire sub-path stack without firing
-   * lifecycle hooks or emitting `cancelled`, and clears every piece of
-   * transient state so a fresh top-level path can start. Shared by `start()`
-   * and `restart()`. A navigation still in flight sees the generation change
-   * and drops its draft.
+   * Clears every piece of transient state so a fresh top-level path can
+   * start, without firing lifecycle hooks or emitting `cancelled`. Shared by
+   * `start()` and `restart()`. A navigation still in flight sees the
+   * generation change and drops its draft.
+   *
+   * A path that is already active stays committed, and on screen, until the
+   * new path's first step is found: that can take an async `shouldSkip`, and
+   * dropping the old path first would leave a window in which `snapshot()`
+   * returns `null` with no event to say so. Instead the start is announced at
+   * once as pending, over the old path, as any other navigation is. The new
+   * path replaces it in `_startRoot`.
    */
   private teardownForStart(): void {
     this._generation++;
@@ -933,8 +939,11 @@ export class PathEngine<TData extends PathData = PathData> {
     this._error = null;
     this._failed = null;
     this._retryCount = 0;
-    this.activePath = null;
-    this.pathStack.length = 0;
+    if (this.activePath) {
+      this._busy = true;
+      this._pending = { action: "start", phase: "entering" };
+      this.emitStateChanged("start");
+    }
   }
 
   /**
@@ -1052,7 +1061,8 @@ export class PathEngine<TData extends PathData = PathData> {
   /**
    * Pauses the path with intent to return. Preserves all state and data.
    *
-   * - Clears any active error state
+   * - Clears any active error state, and emits `stateChanged` with cause
+   *   `"suspend"` so observers see the cleared snapshot
    * - Emits a `suspended` event that the application can listen for to dismiss
    *   the wizard UI (close a modal, navigate away, etc.)
    * - The engine remains in its current state — call `start()` / `restoreOrStart()`
@@ -1076,6 +1086,11 @@ export class PathEngine<TData extends PathData = PathData> {
     this._error = null;
     this._failed = null;
     this._status = "idle";
+    // Clearing the error changes the snapshot, so announce it like any other
+    // change before signalling the app to dismiss the UI. `suspended` carries
+    // no snapshot, and an adapter that refreshed only on stateChanged kept
+    // showing the error.
+    if (active) this.emitStateChanged("suspend");
     this.emit({ type: "suspended", pathId, data });
     return Promise.resolve();
   }
@@ -1380,12 +1395,19 @@ export class PathEngine<TData extends PathData = PathData> {
     this._busy = true;
     const gen = this._generation;
     const active = PathEngine.newActivePath(path, initialData);
+    /** The new path replaces whatever was on screen, and the stack under it. */
+    const install = () => {
+      this.activePath = active;
+      this.pathStack.length = 0;
+    };
     try {
       await this.skipSteps(active, 1);
     } catch (err) {
       if (this.isStale(gen)) return;
       this._busy = false;
-      this.activePath = active;
+      this._pending = null;
+      install();
+      this.emitStateChanged("start");
       this.flushSettled();
       throw err;
     }
@@ -1393,7 +1415,7 @@ export class PathEngine<TData extends PathData = PathData> {
 
     const allSkipped = active.currentStepIndex >= path.steps.length;
     if (allSkipped) active.currentStepIndex = this.lastVisibleIndex(active);
-    this.activePath = active;
+    install();
     this._busy = false;
 
     if (allSkipped) return this._navigate("start", "completing", "start", (d) => this.completeOp(d));

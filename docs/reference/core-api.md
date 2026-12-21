@@ -249,7 +249,7 @@ Each value names the public method that triggered the `stateChanged` event. `"co
 | `stateChanged` | After every navigation, `setData`, `resetStep`, or `validate` call. Fires once per `pending.phase` while a navigation is in flight, and again when it commits or fails. | `cause: StateChangeCause`, `snapshot: PathSnapshot` |
 | `completed` | When the top-level path finishes naturally (user advances past the last step). | `pathId: string`, `data: PathData` (final state) |
 | `cancelled` | When the top-level path is cancelled via `cancel()`. | `pathId: string`, `data: PathData` |
-| `suspended` | When `suspend()` is called on a settled engine. Signals the app to dismiss the UI; the engine's state is left intact. | `pathId: string`, `data: PathData` |
+| `suspended` | When `suspend()` is called on a settled engine, after the `stateChanged` (cause `"suspend"`) that announces the cleared error. Signals the app to dismiss the UI; the engine's state is otherwise left intact. | `pathId: string`, `data: PathData` |
 | `resumed` | When a sub-path **completes** and the parent path is restored. Not emitted for a sub-path cancel. | `resumedPathId: string` (parent path ID), `fromSubPathId: string`, `snapshot: PathSnapshot` |
 
 > Cancelling a sub-path emits neither `cancelled` nor `resumed`: the parent is restored and `stateChanged` fires with cause `"cancel"` (once with `pending: { action: "cancel", phase: "leaving" }` while the sub-path is still showing and `onSubPathCancel` runs, then with the parent committed and `pending: null`). The top-level `cancelled` event is only for the root path being cancelled.
@@ -289,7 +289,7 @@ engine.start(def: PathDefinition<TData>, data?: Partial<TData>): Promise<void>
 
 Start or restart a path. Throws if the definition has no steps. Commits the first step immediately and emits `stateChanged` with cause `"start"` and `pending: { action: "start", phase: "entering" }`, then emits again with `pending: null` once the first step's `onEnter` completes. If that `onEnter` throws, the first step stays committed with the error, and `retry()` re-runs it.
 
-If a path is already active (or completed), calling `start()` replaces it — sub-path stack included — without firing any lifecycle hooks on the old path. It never nests; use `startSubPath()` for that. Safe to call while a hook or guard of the old path is still running: the abandoned navigation never touches the new path. Clears `blockingError`, `hasAttemptedNext`, `hasValidated`, and any pending error / retry.
+If a path is already active (or completed), calling `start()` replaces it — sub-path stack included — without firing any lifecycle hooks on the old path. The old path stays committed, and on screen, until the new path's first step has been found (which may take an async `shouldSkip`): `start()` first emits `stateChanged` over the old path with `pending: { action: "start", phase: "entering" }`, and the snapshot never becomes `null` in between. It never nests; use `startSubPath()` for that. Safe to call while a hook or guard of the old path is still running: the abandoned navigation never touches the new path. Clears `blockingError`, `hasAttemptedNext`, `hasValidated`, and any pending error / retry.
 
 ---
 
@@ -299,7 +299,7 @@ If a path is already active (or completed), calling `start()` replaces it — su
 engine.restart(): Promise<void>
 ```
 
-Tear down any active path without firing lifecycle hooks (`onLeave`, `onCancel`, etc.) and restart from step 1 with the original `initialData` that was passed to the most recent `start()` call. Requires `start()` to have been called at least once. Emits `stateChanged` with cause `"restart"`.
+Tear down any active path without firing lifecycle hooks (`onLeave`, `onCancel`, etc.) and restart from step 1 with the original `initialData` that was passed to the most recent `start()` call. Requires `start()` to have been called at least once. Like `start()` over an active path, it keeps the current path on screen with `pending: { action: "start", phase: "entering" }` until the new first step is found. Its `stateChanged` events carry cause `"start"`.
 
 Use for "Start over" and retry flows. Clears `blockingError`, `hasAttemptedNext`, `hasValidated`, `isDirty`, and any pending error / retry. Like `start()`, it is safe to call while a navigation is in flight.
 
@@ -413,7 +413,7 @@ Push a sub-path on top of the current active path. The parent is paused and pres
 engine.suspend(): Promise<void>
 ```
 
-Pause the path with the intent to return later. Only acts when the engine is settled (no navigation pending, and `status` is `"idle"` or `"error"`); otherwise it resolves without doing anything. It clears `snapshot.error` and any pending retry, sets `status` to `"idle"`, and emits a `suspended` event (`{ type: "suspended", pathId, data }`). All state and data are left intact — nothing is torn down.
+Pause the path with the intent to return later. Only acts when the engine is settled (no navigation pending, and `status` is `"idle"` or `"error"`); otherwise it resolves without doing anything. It clears `snapshot.error` and any pending retry, sets `status` to `"idle"`, emits `stateChanged` with cause `"suspend"` carrying the cleared snapshot, then emits a `suspended` event (`{ type: "suspended", pathId, data }`). All other state and data are left intact — nothing is torn down.
 
 Use it in the "Come back later" escalation once `snapshot.error.retryCount` has crossed your threshold. Listen for `suspended` to dismiss the UI (close the modal, navigate away); a persistence observer keeps the saved state, and `restoreOrStart()` from `@daltonr/pathwrite-store` resumes it when the user returns.
 
