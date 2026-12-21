@@ -1,5 +1,13 @@
 # @daltonr/pathwrite-react-native
 
+## 0.16.1
+
+### Patch Changes
+
+- c7bc532: Every adapter now updates its snapshot on every engine event, not only on `stateChanged`, `resumed`, `completed` and `cancelled`. An event that carries a snapshot is used as is; for any other event (today, `suspended`) the adapter re-reads `engine.snapshot()`. An adapter can no longer stay stale because the engine changed state on an event it didn't listen for, which is how the error panel stayed up after `suspend()` before the core fix in this release. One visible effect: Angular's `state$` (and each adapter's snapshot) now also updates after a `suspended` event.
+- Updated dependencies [bc41fd9]
+  - @daltonr/pathwrite-core@0.16.1
+
 ## 0.16.0
 
 ### Minor Changes
