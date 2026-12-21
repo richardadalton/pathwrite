@@ -82,14 +82,14 @@ export class PathFacade<TData extends PathData = PathData> implements OnDestroy 
 
     this._unsubscribeFromEngine = engine.subscribe((event) => {
       this._events$.next(event);
-      if (event.type === "stateChanged" || event.type === "resumed") {
-        this._state$.next(event.snapshot);
-        this._stateSignal.set(event.snapshot);
-      } else if (event.type === "completed" || event.type === "cancelled") {
-        const snap = engine.snapshot();
-        this._state$.next(snap);
-        this._stateSignal.set(snap);
-      }
+      // Every event updates the snapshot: one that carries a snapshot (stateChanged,
+      // resumed) is the engine's committed state, so it is used as is; for any
+      // other event, now or added later, the engine is re-read. No event is ever
+      // skipped. (Re-reading on every event would re-run the step's guards and
+      // fieldErrors for nothing.)
+      const snap = "snapshot" in event ? event.snapshot : engine.snapshot();
+      this._state$.next(snap);
+      this._stateSignal.set(snap);
     });
   }
 
