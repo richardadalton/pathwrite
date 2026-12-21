@@ -1411,12 +1411,21 @@ export class PathEngine<TData extends PathData = PathData> {
    *
    * A failure drops the draft and records a retry that re-issues the whole
    * navigation, guard and hooks included.
+   *
+   * `cause` labels the events emitted on the way: each phase, and a failure.
+   * `commitCause` labels the commit, and is always the cause of the action
+   * that was first issued. A retried `next()` emits its phases with cause
+   * "retry", but its commit says "next", because moving forward is what
+   * happened. Observers such as `matchesStrategy("onNext")` pick moves by
+   * that cause, and the position of a retried navigation changes only at
+   * its commit.
    */
   private async _navigate(
     action: PendingAction,
     firstPhase: PendingPhase,
     cause: StateChangeCause,
-    op: (draft: Draft, phase: (p: PendingPhase) => void) => Promise<Outcome>
+    op: (draft: Draft, phase: (p: PendingPhase) => void) => Promise<Outcome>,
+    commitCause: StateChangeCause = cause
   ): Promise<void> {
     if (this._busy || this._status === "completed" || !this.activePath) return;
     this._busy = true;
@@ -1431,7 +1440,7 @@ export class PathEngine<TData extends PathData = PathData> {
       this._pending = { action, phase: p };
       this.emitStateChanged(cause);
     };
-    const retry = (c: StateChangeCause) => this._navigate(action, firstPhase, c, op);
+    const retry = (c: StateChangeCause) => this._navigate(action, firstPhase, c, op, commitCause);
 
     phase(firstPhase);
     let outcome: Outcome;
@@ -1443,7 +1452,7 @@ export class PathEngine<TData extends PathData = PathData> {
       return;
     }
     if (this.isStale(gen)) return;
-    await this.commit(draft, outcome, cause);
+    await this.commit(draft, outcome, commitCause);
   }
 
   /** Clones the committed path and the stack under it. Hooks run against the clone. */

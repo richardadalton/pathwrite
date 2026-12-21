@@ -4697,10 +4697,11 @@ describe("PathEngine — stateChanged cause reflects the method that triggered i
     fail = false;
     events.length = 0;
     await engine.retry(); // succeeds
-    expect(causesOf(events)).not.toContain("next");
+    // The phases say "retry"; the commit is the completion, which says "complete".
+    expect(causesOf(events)).toEqual(["retry", "retry", "retry", "retry", "complete"]);
   });
 
-  it("retry() after an onEnter failure emits cause 'retry'", async () => {
+  it("retry() after an onEnter failure emits cause 'retry' for each phase and 'next' for the commit", async () => {
     let fail = true;
     const engine = new PathEngine();
     await engine.start({
@@ -4722,13 +4723,15 @@ describe("PathEngine — stateChanged cause reflects the method that triggered i
     fail = false;
     await engine.retry();
 
-    // retry() re-issues the whole next(): every phase it re-runs, and the commit, say "retry".
+    // retry() re-issues the whole next(). Each phase it re-runs says "retry"; the
+    // commit says "next", because moving forward is what happened, and that is
+    // the cause the onNext persistence strategy saves on.
     expect(engine.snapshot()!.status).toBe("idle");
     expect(engine.snapshot()!.stepId).toBe("s2");
-    expect(causesOf(events)).toEqual(["retry", "retry", "retry", "retry"]);
+    expect(causesOf(events)).toEqual(["retry", "retry", "retry", "next"]);
   });
 
-  it("retry() after an onLeave failure emits cause 'retry' for every phase it re-runs", async () => {
+  it("retry() after an onLeave failure emits cause 'retry' for every phase it re-runs and 'next' for the commit", async () => {
     let fail = true;
     const engine = new PathEngine();
     await engine.start({
@@ -4751,8 +4754,7 @@ describe("PathEngine — stateChanged cause reflects the method that triggered i
     await engine.retry();
 
     expect(engine.snapshot()!.stepId).toBe("s2");
-    expect(causesOf(events).every((c) => c === "retry")).toBe(true);
-    expect(causesOf(events).length).toBeGreaterThan(0);
+    expect(causesOf(events)).toEqual(["retry", "retry", "retry", "next"]);
   });
 });
 
@@ -5625,6 +5627,80 @@ describe("matchesStrategy — onNext covers the return from a sub-path", () => {
     for (const cause of ["setData", "previous", "goToStep", "goToStepChecked", "start", "restart"] as const) {
       expect(matchesStrategy("onNext", { type: "stateChanged", cause, snapshot: settled })).toBe(false);
     }
+  });
+});
+
+// A retried navigation commits only at the retry, so a save observer must
+// recognise the retry's commit as the move it is. Driven end to end through a
+// real engine rather than hand-built events, because the bug is in which
+// cause the engine attaches to that commit.
+describe("matchesStrategy — onNext saves where a retried navigation lands", () => {
+  /** The position of the last event `onNext` would have saved. */
+  function lastOnNextSave(engine: PathEngine): () => string | null {
+    let saved: string | null = null;
+    engine.subscribe((event) => {
+      if (matchesStrategy("onNext", event)) {
+        const s = engine.snapshot();
+        saved = s ? `${s.pathId}/${s.stepId}` : null;
+      }
+    });
+    return () => saved;
+  }
+
+  it("saves the new step after a next() whose onEnter failed succeeds on retry", async () => {
+    let fail = true;
+    const engine = new PathEngine();
+    await engine.start({
+      id: "p",
+      steps: [
+        { id: "s1" },
+        {
+          id: "s2",
+          onEnter: async () => {
+            if (fail) throw new Error("load failed");
+          },
+        },
+      ],
+    });
+    const saved = lastOnNextSave(engine);
+
+    await engine.next();
+    // Precondition: the failure committed nothing, so the user is still on s1.
+    expect(engine.snapshot()!.stepId).toBe("s1");
+    expect(engine.snapshot()!.status).toBe("error");
+
+    fail = false;
+    await engine.retry();
+    expect(engine.snapshot()!.stepId).toBe("s2");
+    expect(saved()).toBe("p/s2");
+  });
+
+  it("saves the parent after a sub-path cancel whose onSubPathCancel failed succeeds on retry", async () => {
+    let fail = true;
+    const engine = new PathEngine();
+    await engine.start({
+      id: "parent",
+      steps: [
+        {
+          id: "p1",
+          onSubPathCancel: async () => {
+            if (fail) throw new Error("cleanup failed");
+          },
+        },
+      ],
+    });
+    await engine.startSubPath({ id: "sub", steps: [{ id: "s1" }] }, {});
+    const saved = lastOnNextSave(engine);
+
+    await engine.cancel();
+    // Precondition: the failure committed nothing, so the user is still in the sub-path.
+    expect(engine.snapshot()!.pathId).toBe("sub");
+    expect(engine.snapshot()!.status).toBe("error");
+
+    fail = false;
+    await engine.retry();
+    expect(engine.snapshot()!.pathId).toBe("parent");
+    expect(saved()).toBe("parent/p1");
   });
 });
 

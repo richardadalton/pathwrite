@@ -240,7 +240,7 @@ type StateChangeCause =
   | "validate";
 ```
 
-Each value names the public method that triggered the `stateChanged` event. `"complete"` is emitted when the path transitions to `status === "completed"` (i.e. `completionBehaviour: "stayOnFinal"`). It fires before the `completed` event so observers can distinguish the "engine is now in completed state" snapshot from subsequent navigation. `"cancel"` is the cause when a sub-path is cancelled and the parent becomes active again. `"retry"` is the cause of every event emitted by a navigation re-run via `retry()`.
+Each value names the public method that triggered the `stateChanged` event. `"complete"` is emitted when the path transitions to `status === "completed"` (i.e. `completionBehaviour: "stayOnFinal"`). It fires before the `completed` event so observers can distinguish the "engine is now in completed state" snapshot from subsequent navigation. `"cancel"` is the cause when a sub-path is cancelled and the parent becomes active again. `"retry"` is the cause of the events a navigation re-run via `retry()` emits while it is in flight, and of a repeat failure. Its commit carries the cause of the action that was originally issued (`"next"`, `"cancel"`, …), because that is the move that happened: observers such as `matchesStrategy("onNext")` pick moves by that cause.
 
 ### Event reference
 
@@ -425,7 +425,7 @@ Use it in the "Come back later" escalation once `snapshot.error.retryCount` has 
 engine.retry(): Promise<void>
 ```
 
-Re-issue the navigation that failed (`snapshot.error.action`) when `snapshot.status === "error"`. Clears `snapshot.error`, increments `retryCount`, and runs the navigation again from the start. A failed navigation committed nothing, so its guard and every hook before the failure run again. For example, a `next()` whose target's `onEnter` threw re-runs `canMoveNext`, `onLeave` and `onEnter`. Hooks with side effects must therefore be idempotent. Events emitted by the re-run carry cause `"retry"`. No-op when there is no pending error or while a navigation is pending.
+Re-issue the navigation that failed (`snapshot.error.action`) when `snapshot.status === "error"`. Clears `snapshot.error`, increments `retryCount`, and runs the navigation again from the start. A failed navigation committed nothing, so its guard and every hook before the failure run again. For example, a `next()` whose target's `onEnter` threw re-runs `canMoveNext`, `onLeave` and `onEnter`. Hooks with side effects must therefore be idempotent. The re-run's phase events, and a repeat failure, carry cause `"retry"`; its commit carries the original action's cause, so a retried `next()` commits with `"next"`. No-op when there is no pending error or while a navigation is pending.
 
 ---
 
