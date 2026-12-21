@@ -14,9 +14,9 @@ As of 0.16.0, all eight packages install from npm and load in a consumer
 project, verified against the registry rather than against a build log. The
 engine's failure paths, serialization and the persistence data-loss paths carry
 invariant and property tests, and the engine has a single meaning of "current"
-(workstream 1). There are 1058 tests in total.
+(workstream 1). There were 1058 tests at that release; `main` now has 1073.
 
-Three classes of defect are now closed:
+Four classes of defect are now closed:
 
 - **Packaging.** `npm run verify:packages` builds every package, packs it,
   installs the tarballs outside the workspace and imports them, checking the
@@ -28,7 +28,11 @@ Three classes of defect are now closed:
   last one pushed, and a failed navigation commits nothing. Both are properties
   over generated navigations, not examples.
 
-Nothing else has changed. Workstreams 2–5 are what remains of the 1.0 gate.
+- **Adapter drift.** Every adapter's snapshot equals the engine's, and every
+  shell renders what the snapshot says, as properties over generated
+  sequences in all six (workstream 2, merged after 0.16.0).
+
+Nothing else has changed. Workstreams 3–5 are what remains of the 1.0 gate.
 
 ---
 
@@ -133,24 +137,37 @@ has end-to-end tests. Per the leading indicators below, the second is the kind
 that counts: the property tests asserted engine state, and nothing asserted what
 an observer saves across a retry. Workstream 4 should cover that space.
 
-### 2. Adapter parity properties
+### 2. Adapter parity properties — done
 
-**Why.** Six adapters, 449 tests, all example-based, zero property
-tests. This is the largest surface with no generated coverage, and it is where
-users actually touch the library. The Solid remount bug and the React staleness
-window both lived here.
+Merged in pull request #3 (not yet released); the plan, decisions and recorded
+results are in `docs/proposals/adapter-parity.md`. Two properties, written once
+in `test-utils/` and run by all six adapters through a small driver each:
 
-**What.** One shared property, written once and imported by all six: *for any
-sequence of engine events, the snapshot the adapter exposes equals
-`engine.snapshot()` at that moment.* Add a second for the shells: *rendering any
-reachable snapshot never throws.* The plan, approved 2026-12-21, is in
-`docs/proposals/adapter-parity.md`. Its first target is a known parity defect:
-no adapter updates on the `suspended` event, so after `suspend()` the adapter
-still shows the error the engine has cleared.
+- **P1, parity** (`test-utils/parity.ts`): the snapshot an adapter exposes
+  deep-equals `engine.snapshot()`. Vue, Solid, Svelte and Angular are checked
+  after every engine event and mid-navigation; React and React Native after
+  each action, which is weaker and says so. Engine swaps are generated, and an
+  event on the old engine must not reach the adapter.
+- **P2, shell safety** (`test-utils/shell-safety.ts`): a mounted `PathShell`
+  logs nothing unexpected, renders exactly the right step content or panel, has
+  Next disabled exactly while pending (checked mid-navigation too), and keeps
+  the step's DOM node while the step does not change.
 
-**Done when** all six adapters run both properties over generated event
-sequences, and each has been proven to fail by deliberately introducing a stale
-read.
+The shared generator (`test-utils/scenarios.ts`) grew `suspend`, `cancel`,
+`restart`, `validate`, `resetStep`, `completionBehaviour` and `swapEngine`, and
+workstream 1's invariants run over it. That found two engine defects before the
+adapter properties existed: `suspend()` changed the snapshot without a
+`stateChanged`, and `start()`/`restart()` over an active path left
+`snapshot()` returning `null`, unannounced, while the new first step's
+`shouldSkip` ran. Both are fixed in core. The adapters now update on every
+engine event rather than a list of four (D6).
+
+Proof: P1 caught three planted stale reads in all six adapters, in 54 of 54
+runs, and fails in all six on the `suspend()` defect without D6. P2 found no
+shell defects in 1,800 scenarios, and caught four planted shell defects in 57
+of 57 runs, including Solid's remount from before `2b27f9e0`. The first P2
+round missed one in React Native because the check accepted either `disabled`
+or `aria-disabled`; it now requires both.
 
 ### 3. Real React Native coverage
 
