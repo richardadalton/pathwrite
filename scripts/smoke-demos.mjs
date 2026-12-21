@@ -6,6 +6,17 @@ import { fileURLToPath } from "node:url";
 const DEFAULT_TIMEOUT_MS = 14000;
 const INTER_RUN_DELAY_MS = 250;
 
+// Demos whose dev server reports ready before it has built anything. Metro
+// (Expo) prints "Waiting on http://..." and bundles only when a device asks,
+// so a demo that cannot bundle would still pass on startup. These run a full
+// bundle instead and pass only if it exits 0.
+const BUNDLE_CHECKS = {
+  "demo:rn": {
+    args: ["run", "-w", "@daltonr/pathwrite-demo-rn-showcase", "smoke"],
+    timeoutMs: 180000,
+  },
+};
+
 const stripAnsi = (text) => text.replace(/\u001b\[[0-9;]*m/g, "");
 const sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
 
@@ -25,8 +36,12 @@ async function getDemoScripts(rootDir) {
 }
 
 function runScript(rootDir, script, timeoutMs) {
+  const bundleCheck = BUNDLE_CHECKS[script];
+  const args = bundleCheck ? bundleCheck.args : ["run", script];
+  const limitMs = bundleCheck ? Math.max(timeoutMs, bundleCheck.timeoutMs) : timeoutMs;
+
   return new Promise((resolveRun) => {
-    const child = spawn("npm", ["run", script], {
+    const child = spawn("npm", args, {
       cwd: rootDir,
       env: { ...process.env, CI: "1" },
       detached: true,
@@ -63,7 +78,7 @@ function runScript(rootDir, script, timeoutMs) {
         url = match[0];
       }
 
-      if (!finished && isReady(clean)) {
+      if (!finished && !bundleCheck && isReady(clean)) {
         finish("PASS", "ready");
       }
       if (!finished && isFailure(clean)) {
@@ -74,10 +89,11 @@ function runScript(rootDir, script, timeoutMs) {
     child.stdout.on("data", onData);
     child.stderr.on("data", onData);
 
-    const timer = setTimeout(() => finish("FAIL", "timeout"), timeoutMs);
+    const timer = setTimeout(() => finish("FAIL", "timeout"), limitMs);
     child.on("exit", (code) => {
       if (!finished) {
-        finish(code === 0 ? "PASS" : "FAIL", `exited ${code}`);
+        const passed = code === 0;
+        finish(passed ? "PASS" : "FAIL", bundleCheck && passed ? "bundled" : `exited ${code}`);
       }
     });
   });
