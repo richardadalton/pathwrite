@@ -103,8 +103,19 @@ export function arbScenario(options: { swapEngine?: boolean } = {}): fc.Arbitrar
 
 export const tick = () => Promise.resolve();
 
-/** Builds the scenario's paths. Every callback records a pull before returning. */
-export function buildPaths(s: Scenario, observe: (where: string) => void) {
+/**
+ * Builds the scenario's paths. Every callback records a pull before returning.
+ *
+ * `pause`, if given, is awaited in every async callback after its first await,
+ * while the navigation that called it is still in flight. A shell property
+ * uses it to let the framework render and inspect the DOM mid-navigation.
+ * Without it the callbacks' timing is exactly as before.
+ */
+export function buildPaths(
+  s: Scenario,
+  observe: (where: string) => void,
+  pause?: (where: string) => Promise<void>
+) {
   const counts = new Map<string, number>();
   const fails = (key: string, b: Behaviour) => {
     const n = (counts.get(key) ?? 0) + 1;
@@ -118,6 +129,7 @@ export function buildPaths(s: Scenario, observe: (where: string) => void) {
           observe(key);
           await tick();
           observe(key);
+          if (pause) await pause(key);
           if (fails(key, b)) throw new Error(`${key} failed`);
           return { [key]: (counts.get(key) ?? 0) as number };
         };
@@ -133,12 +145,14 @@ export function buildPaths(s: Scenario, observe: (where: string) => void) {
       s.canMoveNext = async () => {
         await tick();
         observe(`${key}.canMoveNext`);
+        if (pause) await pause(`${key}.canMoveNext`);
         return true;
       };
     if (spec.guard === "throwOnce")
       s.canMoveNext = async () => {
         await tick();
         observe(`${key}.canMoveNext`);
+        if (pause) await pause(`${key}.canMoveNext`);
         if (fails(`${key}.canMoveNext`, "failOnce")) throw new Error("guard failed");
         return true;
       };
@@ -154,6 +168,7 @@ export function buildPaths(s: Scenario, observe: (where: string) => void) {
         observe(`${key}.shouldSkip`);
         await tick();
         observe(`${key}.shouldSkip`);
+        if (pause) await pause(`${key}.shouldSkip`);
         return false;
       };
     return s;

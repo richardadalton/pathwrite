@@ -32,6 +32,7 @@ export default defineConfig({
       "#test-utils/console": fileURLToPath(new URL("test-utils/console.ts", import.meta.url)),
       "#test-utils/scenarios": fileURLToPath(new URL("test-utils/scenarios.ts", import.meta.url)),
       "#test-utils/parity": fileURLToPath(new URL("test-utils/parity.ts", import.meta.url)),
+      "#test-utils/shell-safety": fileURLToPath(new URL("test-utils/shell-safety.ts", import.meta.url)),
       "@daltonr/pathwrite-core": fileURLToPath(new URL("packages/core/src/index.ts", import.meta.url)),
       "@daltonr/pathwrite-angular/shell": fileURLToPath(
         new URL("packages/angular-adapter/src/shell.ts", import.meta.url)

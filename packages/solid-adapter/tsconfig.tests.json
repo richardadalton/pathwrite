@@ -10,6 +10,7 @@
       "#test-utils/console": ["test-utils/console.ts"],
       "#test-utils/scenarios": ["test-utils/scenarios.ts"],
       "#test-utils/parity": ["test-utils/parity.ts"],
+      "#test-utils/shell-safety": ["test-utils/shell-safety.ts"],
       "@daltonr/pathwrite-core": ["packages/core/src/index.ts"],
       "@daltonr/pathwrite-solid": ["packages/solid-adapter/src/index.tsx"]
     }
