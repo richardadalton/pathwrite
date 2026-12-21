@@ -22,7 +22,8 @@ Eight published packages in total. Demo apps and `apps/shared-workflows/*` are w
 ## Commands
 
 - `npm run build` - Build all packages (order matters: core first, then adapters + store)
-- `npm test` - Run all tests (`vitest run`, then `npm run test:types`)
+- `npm test` - Run all tests (`vitest run`, then `npm run test:native`, then `npm run test:types`)
+- `npm run test:native` - The React Native shell on real React Native: Jest with React Native's preset, over `packages/react-native-adapter/test/**/*.native.test.tsx` (Vitest cannot load React Native's source, and excludes these files)
 - `npm run test:types` - Type checks: `*.test-d.ts` assertions (`tsconfig.typecheck.json`), then `tsc` over every test file (`tsconfig.tests.json`; Solid separately via `packages/solid-adapter/tsconfig.tests.json` for its JSX)
 - `npm run test:watch` - Watch mode
 - `npm run lint` - ESLint over `packages/**/*.{ts,tsx}` (typescript-eslint recommended; `no-explicit-any` is an error in `packages/*/src`, a warning in tests)
@@ -39,7 +40,7 @@ CI (`.github/workflows/ci.yml`) runs `npm ci`, `npm run build`, `npm run lint &&
 
 ## Test structure
 
-Tests live in `packages/*/test/**/*.test.ts`. Vitest config at root `vitest.config.mts`. Tests run against source (not dist) via path aliases.
+Tests live in `packages/*/test/**/*.test.ts`. Vitest config at root `vitest.config.mts`. Tests run against source (not dist) via path aliases. The exception is `*.native.test.tsx` in the React Native adapter, run by Jest (`packages/react-native-adapter/jest.config.cjs`) on real React Native; every other React Native test renders through the DOM stub in `test/__mocks__/react-native.ts`, whose header lists where it differs from React Native.
 
 ## Build
 

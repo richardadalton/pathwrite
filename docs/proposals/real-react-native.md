@@ -83,6 +83,38 @@ The bare-string plant matters most, because the stub cannot catch it. If neither
 
 ---
 
+### Results (recorded 2026-12-21)
+
+**Tooling.** The suite runs under Jest 29.7 with React Native's preset, `react-test-renderer` 18.3.1 and `@testing-library/react-native` 13.3.3, as `npm run test:native`, inside `npm test`. It takes about 2.5 seconds. One trap, now guarded: Jest treats any `__mocks__/react-native.ts` under its roots as a mock of the real module, so the first run quietly rendered the stub's `<div>`s again. The config ignores that folder, and a guard test fails if the rendered tree holds DOM elements instead of React Native's host components; with the folder not ignored, it does.
+
+**Finding: the progress bar and step dots were not accessibility elements.** Their `View`s carried `accessibilityRole="progressbar"`, an `accessibilityValue` and labels such as "Step 1 of 2, current", but none was `accessible`, and React Native applies those props only to an accessibility element. VoiceOver would have read the dots as "1", "2" and never announced the bar. The stub turned the props into `role` and `aria-label` attributes on any element, so its tests passed. Fixed in the shell (`634c3289`, react-native patch changeset), and the stub now maps them only on accessibility elements, as React Native does. With the shell fix undone, two stub tests and two real tests fail.
+
+**Differences between the stub and React Native**, now listed at the top of the stub:
+
+| Difference | Handled by |
+|---|---|
+| Accessibility props applied to any element | stub fixed to match React Native |
+| A bare string outside `<Text>` renders in the DOM and throws on React Native | checked by the real suite only; with one planted in the footer, all 63 stub tests still pass |
+| `ActivityIndicator` renders nothing | checked by the real suite |
+| `Platform.OS` is always `"ios"` | recorded: React Native's preset is iOS too, so no suite covers Android |
+| Announcements are not modelled | recorded, and raised below |
+| `Pressable` as a DOM `<button>` | agrees: `disabled` blocks a press in both |
+| Layout and styles | recorded as harmless |
+
+**Not fixed, for a decision.** The error panel and the validation summary carry `accessibilityRole="alert"` and an `accessibilityLiveRegion`. A live region is Android-only, and the alert role sits on a container that is not an accessibility element (making it one would hide its buttons from VoiceOver). So on iOS nothing is announced when either appears. The usual fix is to call `AccessibilityInfo.announceForAccessibility` when they appear. That is new behaviour, which neither suite can check, so it is left as a decision rather than made here.
+
+**Planted reds**, each in the shell, against the real suite, reverted afterwards. All five were caught:
+
+| Planted defect | Failing tests |
+|---|---|
+| Next not disabled while pending | the disabled and busy test (a second press does nothing either way, because the engine ignores a `next()` while one is pending) |
+| Next without `accessibilityRole` | 10 |
+| Next without `accessibilityState.busy` | the disabled and busy test |
+| A bare string in the footer | 15 (every test that reaches a footer) |
+| The wrong step's content | 6 |
+
+The suite is examples, not generated, so one round is conclusive.
+
 ## Order of work
 
 1. **Tooling.** Add the three dev dependencies, `jest.config.js` and `babel.config.js` in `packages/react-native-adapter`, and one smoke test that renders `PathShell` on real React Native and presses Next. Record the Jest start-up time (D3).

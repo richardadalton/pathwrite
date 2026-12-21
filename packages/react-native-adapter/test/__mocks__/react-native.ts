@@ -7,6 +7,25 @@
  * becomes `data-testid`, `Pressable`'s `disabled` / `onPress` become the
  * button's `disabled` / `onClick`. Layout, styling and keyboard behaviour are
  * not modelled.
+ *
+ * Where it differs from React Native. Checked against the real runtime by
+ * path-shell.native.test.tsx (Jest, React Native's preset); see
+ * docs/proposals/real-react-native.md.
+ *
+ * - Text: a bare string outside `<Text>` renders here, and throws on React
+ *   Native. Only the real suite checks this.
+ * - ActivityIndicator renders nothing, so the busy spinner is never seen here.
+ * - Platform.OS is always "ios", as it is under React Native's Jest preset:
+ *   no suite exercises an Android branch.
+ * - Accessibility props become ARIA attributes, and only on accessibility
+ *   elements, as React Native applies them (see domProps). Announcements are
+ *   not modelled by either suite: `accessibilityLiveRegion` is Android-only,
+ *   and nothing here or in the real suite shows what VoiceOver announces
+ *   when a panel appears.
+ * - Pressable is a <button>: `disabled` blocks a click as it blocks a real
+ *   press. The two agree on every shell test that presses.
+ * - StyleSheet returns styles unchanged, and View, ScrollView and
+ *   KeyboardAvoidingView are <div>s: layout is not modelled.
  */
 
 import { createElement } from "react";
