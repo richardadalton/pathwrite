@@ -898,3 +898,53 @@ describe("PathShell (Solid) — late engine prop", () => {
     expect(container.textContent).toContain("Content B");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Busy while a navigation is in flight (workstream 1): the shell reads
+// snapshot.pending, because status stays "idle" until the navigation commits.
+// ---------------------------------------------------------------------------
+
+describe("PathShell (Solid) — busy while a navigation is in flight", () => {
+  it("disables Next and shows it loading until the navigation commits", async () => {
+    let release!: () => void;
+    const held: PathDefinition = {
+      id: "held",
+      steps: [
+        {
+          id: "a",
+          title: "A",
+          onLeave: () =>
+            new Promise<void>((r) => {
+              release = r;
+            }),
+        },
+        { id: "b", title: "B" },
+      ],
+    };
+
+    dispose = render(
+      () => (
+        <PathShell
+          path={held}
+          steps={{ "held:a": () => <div>Content a</div>, "held:b": () => <div>Content b</div> }}
+        />
+      ),
+      container
+    );
+    await tick();
+    const next = () => container.querySelector(".pw-shell__btn--next") as HTMLButtonElement;
+    expect(next().disabled).toBe(false);
+
+    next().click();
+    await tick();
+    expect(next().disabled).toBe(true);
+    expect(next().classList.contains("pw-shell__btn--loading")).toBe(true);
+    expect(container.textContent).toContain("Content a");
+
+    release();
+    await tick();
+    expect(container.textContent).toContain("Content b");
+    expect(next().disabled).toBe(false);
+    expect(next().classList.contains("pw-shell__btn--loading")).toBe(false);
+  });
+});

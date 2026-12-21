@@ -915,3 +915,48 @@ describe("PathShell (Vue) — step slot keys", () => {
     wrapper.unmount();
   });
 });
+
+// ---------------------------------------------------------------------------
+// Busy while a navigation is in flight (workstream 1): the shell reads
+// snapshot.pending, because status stays "idle" until the navigation commits.
+// ---------------------------------------------------------------------------
+
+describe("PathShell — busy while a navigation is in flight", () => {
+  it("disables Next and shows it loading until the navigation commits", async () => {
+    let release!: () => void;
+    const held: PathDefinition = {
+      id: "held",
+      steps: [
+        {
+          id: "a",
+          title: "A",
+          onLeave: () =>
+            new Promise<void>((r) => {
+              release = r;
+            }),
+        },
+        { id: "b", title: "B" },
+      ],
+    };
+
+    const wrapper = mount(PathShell, {
+      props: { path: held },
+      slots: { "held:a": () => h("div", "Content a"), "held:b": () => h("div", "Content b") },
+    });
+    await settled();
+    const next = () => wrapper.find(".pw-shell__btn--next");
+    expect(next().attributes("disabled")).toBeUndefined();
+
+    await next().trigger("click");
+    await settled();
+    expect(next().attributes("disabled")).toBeDefined();
+    expect(next().classes()).toContain("pw-shell__btn--loading");
+    expect(wrapper.text()).toContain("Content a");
+
+    release();
+    await settled();
+    expect(wrapper.text()).toContain("Content b");
+    expect(next().attributes("disabled")).toBeUndefined();
+    expect(next().classes()).not.toContain("pw-shell__btn--loading");
+  });
+});

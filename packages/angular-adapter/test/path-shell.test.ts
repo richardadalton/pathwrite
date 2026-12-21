@@ -537,3 +537,65 @@ describe("PathShell (Angular) — validation and warning row stability", () => {
     expect(after[0]).toBe(before[0]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Busy while a navigation is in flight (workstream 1): the shell reads
+// snapshot.pending, because status stays "idle" until the navigation commits.
+// ---------------------------------------------------------------------------
+
+describe("PathShell (Angular) — busy while a navigation is in flight", () => {
+  it("disables Next and shows it loading until the navigation commits", async () => {
+    let release!: () => void;
+    const held: PathDefinition = {
+      id: "held",
+      steps: [
+        {
+          id: "a",
+          title: "A",
+          onLeave: () =>
+            new Promise<void>((r) => {
+              release = r;
+            }),
+        },
+        { id: "b", title: "B" },
+      ],
+    };
+
+    @Component({
+      standalone: true,
+      imports: [PathShellComponent, PathStepDirective],
+      template: `
+        <pw-shell [path]="path">
+          <ng-template pwStep="held:a"><div class="step-a">A</div></ng-template>
+          <ng-template pwStep="held:b"><div class="step-b">B</div></ng-template>
+        </pw-shell>
+      `,
+    })
+    class Host {
+      path = held;
+    }
+    const fixture = TestBed.createComponent(Host);
+    const el: HTMLElement = fixture.nativeElement;
+    const settle = async () => {
+      fixture.detectChanges();
+      await tick();
+      await tick();
+      fixture.detectChanges();
+    };
+    await settle();
+    const next = () => el.querySelector(".pw-shell__btn--next") as HTMLButtonElement;
+    expect(next().disabled).toBe(false);
+
+    next().click();
+    await settle();
+    expect(next().disabled).toBe(true);
+    expect(next().classList.contains("pw-shell__btn--loading")).toBe(true);
+    expect(el.querySelector(".step-a")).not.toBeNull();
+
+    release();
+    await settle();
+    expect(el.querySelector(".step-b")).not.toBeNull();
+    expect(next().disabled).toBe(false);
+    expect(next().classList.contains("pw-shell__btn--loading")).toBe(false);
+  });
+});

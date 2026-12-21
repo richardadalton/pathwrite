@@ -393,10 +393,15 @@ export const PathShell: Component<PathShellProps> = (props) => {
           if (stored.stepIndex > 0) restoreStepId = stored.stepId as string;
         }
       }
-      const p = start(props.path, startData);
-      if (restoreStepId) {
-        p.then(() => goToStep(restoreStepId!));
-      }
+      // start() resets the engine's validated flag, and validate() is a no-op
+      // while the first step's navigation is pending, so a validateWhen that
+      // is already true at mount is re-applied once the path (and any
+      // restore jump) has settled.
+      Promise.resolve(start(props.path, startData))
+        .then(() => (restoreStepId ? goToStep(restoreStepId) : undefined))
+        .then(() => {
+          if (props.validateWhen) validate();
+        });
     }
   });
 
@@ -734,7 +739,7 @@ function SolidFooter(props: {
   layout: "wizard" | "form";
 }) {
   const isFormMode = () => props.layout === "form";
-  const isLoading = () => props.snapshot.status !== "idle";
+  const isLoading = () => props.snapshot.pending !== null;
   const submitLabel = () =>
     isLoading() && props.loadingLabel
       ? props.loadingLabel

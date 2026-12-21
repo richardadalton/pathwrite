@@ -844,12 +844,12 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
               <View style={styles.footerLeft}>
                 {isFormMode && !hideCancel && (
                   <Pressable
-                    style={[styles.btn, styles.btnCancel, snapshot.status !== "idle" && styles.btnDisabled]}
+                    style={[styles.btn, styles.btnCancel, snapshot.pending !== null && styles.btnDisabled]}
                     onPress={cancel}
-                    disabled={snapshot.status !== "idle"}
+                    disabled={snapshot.pending !== null}
                     accessibilityRole="button"
                     accessibilityLabel={cancelLabel}
-                    accessibilityState={{ disabled: snapshot.status !== "idle" }}
+                    accessibilityState={{ disabled: snapshot.pending !== null }}
                   >
                     <Text style={styles.btnCancelText}>{cancelLabel}</Text>
                   </Pressable>
@@ -859,14 +859,14 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
                     style={[
                       styles.btn,
                       styles.btnBack,
-                      (snapshot.status !== "idle" || !snapshot.canMovePrevious) && styles.btnDisabled,
+                      (snapshot.pending !== null || !snapshot.canMovePrevious) && styles.btnDisabled,
                     ]}
                     onPress={previous}
-                    disabled={snapshot.status !== "idle" || !snapshot.canMovePrevious}
+                    disabled={snapshot.pending !== null || !snapshot.canMovePrevious}
                     accessibilityRole="button"
                     accessibilityLabel={backLabel}
                     accessibilityState={{
-                      disabled: snapshot.status !== "idle" || !snapshot.canMovePrevious,
+                      disabled: snapshot.pending !== null || !snapshot.canMovePrevious,
                     }}
                   >
                     <Text style={styles.btnBackText}>← {backLabel}</Text>
@@ -876,12 +876,12 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
               <View style={styles.footerRight}>
                 {!isFormMode && !hideCancel && (
                   <Pressable
-                    style={[styles.btn, styles.btnCancel, snapshot.status !== "idle" && styles.btnDisabled]}
+                    style={[styles.btn, styles.btnCancel, snapshot.pending !== null && styles.btnDisabled]}
                     onPress={cancel}
-                    disabled={snapshot.status !== "idle"}
+                    disabled={snapshot.pending !== null}
                     accessibilityRole="button"
                     accessibilityLabel={cancelLabel}
-                    accessibilityState={{ disabled: snapshot.status !== "idle" }}
+                    accessibilityState={{ disabled: snapshot.pending !== null }}
                   >
                     <Text style={styles.btnCancelText}>{cancelLabel}</Text>
                   </Pressable>
@@ -890,28 +890,28 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
                     the step attempted so the validation summary / blocking
                     reason can appear ("punish late"). Same as the other shells. */}
                 <Pressable
-                  style={[styles.btn, styles.btnPrimary, snapshot.status !== "idle" && styles.btnDisabled]}
+                  style={[styles.btn, styles.btnPrimary, snapshot.pending !== null && styles.btnDisabled]}
                   onPress={next}
-                  disabled={snapshot.status !== "idle"}
+                  disabled={snapshot.pending !== null}
                   accessibilityRole="button"
                   // While busy the visible text is replaced by a spinner, so the
                   // button needs a label of its own or there is nothing to
                   // announce. `busy` is what makes a screen reader say so.
                   accessibilityLabel={
-                    snapshot.status !== "idle"
+                    snapshot.pending !== null
                       ? (loadingLabel ?? "Working, please wait")
                       : snapshot.isLastStep
                         ? completeLabel
                         : nextLabel
                   }
                   accessibilityState={{
-                    disabled: snapshot.status !== "idle",
-                    busy: snapshot.status !== "idle",
+                    disabled: snapshot.pending !== null,
+                    busy: snapshot.pending !== null,
                   }}
                 >
-                  {snapshot.status !== "idle" && loadingLabel ? (
+                  {snapshot.pending !== null && loadingLabel ? (
                     <Text style={styles.btnPrimaryText}>{loadingLabel}</Text>
-                  ) : snapshot.status !== "idle" ? (
+                  ) : snapshot.pending !== null ? (
                     <ActivityIndicator size="small" color="#ffffff" />
                   ) : (
                     <Text style={styles.btnPrimaryText}>

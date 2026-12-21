@@ -1107,7 +1107,7 @@ function defaultFooter(
           {
             type: "button",
             className: "pw-shell__btn pw-shell__btn--cancel",
-            disabled: snapshot.status !== "idle",
+            disabled: snapshot.pending !== null,
             onClick: actions.cancel,
           },
           labels.cancelLabel
@@ -1120,7 +1120,7 @@ function defaultFooter(
           {
             type: "button",
             className: "pw-shell__btn pw-shell__btn--back",
-            disabled: snapshot.status !== "idle" || !snapshot.canMovePrevious,
+            disabled: snapshot.pending !== null || !snapshot.canMovePrevious,
             onClick: actions.previous,
           },
           labels.backLabel
@@ -1137,7 +1137,7 @@ function defaultFooter(
           {
             type: "button",
             className: "pw-shell__btn pw-shell__btn--cancel",
-            disabled: snapshot.status !== "idle",
+            disabled: snapshot.pending !== null,
             onClick: actions.cancel,
           },
           labels.cancelLabel
@@ -1149,12 +1149,12 @@ function defaultFooter(
           type: "button",
           className: cls(
             "pw-shell__btn pw-shell__btn--next",
-            snapshot.status !== "idle" && "pw-shell__btn--loading"
+            snapshot.pending !== null && "pw-shell__btn--loading"
           ),
-          disabled: snapshot.status !== "idle",
+          disabled: snapshot.pending !== null,
           onClick: actions.next,
         },
-        snapshot.status !== "idle" && labels.loadingLabel
+        snapshot.pending !== null && labels.loadingLabel
           ? labels.loadingLabel
           : snapshot.isLastStep
             ? labels.completeLabel
