@@ -10,13 +10,15 @@ covered, because that is the part that costs money.
 
 ## Where we are
 
-As of 0.16.0, all eight packages install from npm and load in a consumer
+As of 0.16.1, all eight packages install from npm and load in a consumer
 project, verified against the registry rather than against a build log. The
 engine's failure paths, serialization and the persistence data-loss paths carry
-invariant and property tests, and the engine has a single meaning of "current"
-(workstream 1). There were 1058 tests at that release; `main` now has 1073.
+invariant and property tests, the engine has a single meaning of "current"
+(workstream 1), and every adapter and shell is held to it by properties
+(workstream 2). `main` has 1073 Vitest tests and 17 Jest tests on real React
+Native (workstream 3).
 
-Four classes of defect are now closed:
+Five classes of defect are now closed:
 
 - **Packaging.** `npm run verify:packages` builds every package, packs it,
   installs the tarballs outside the workspace and imports them, checking the
@@ -30,9 +32,13 @@ Four classes of defect are now closed:
 
 - **Adapter drift.** Every adapter's snapshot equals the engine's, and every
   shell renders what the snapshot says, as properties over generated
-  sequences in all six (workstream 2, merged after 0.16.0).
+  sequences in all six (workstream 2, released in 0.16.1).
 
-Nothing else has changed. Workstreams 3–5 are what remains of the 1.0 gate.
+- **Simulated React Native.** The React Native shell is asserted on real
+  React Native primitives, not only on a DOM stub, and the stub's
+  differences are written down (workstream 3, merged after 0.16.1).
+
+Nothing else has changed. Workstreams 4 and 5 are what remains of the 1.0 gate.
 
 ---
 
@@ -139,7 +145,7 @@ an observer saves across a retry. Workstream 4 should cover that space.
 
 ### 2. Adapter parity properties — done
 
-Merged in pull request #3 (not yet released); the plan, decisions and recorded
+Released in 0.16.1 (pull request #3); the plan, decisions and recorded
 results are in `docs/proposals/adapter-parity.md`. Two properties, written once
 in `test-utils/` and run by all six adapters through a small driver each:
 
@@ -169,24 +175,32 @@ of 57 runs, including Solid's remount from before `2b27f9e0`. The first P2
 round missed one in React Native because the check accepted either `disabled`
 or `aria-disabled`; it now requires both.
 
-### 3. Real React Native coverage
+### 3. Real React Native coverage — done
 
-**Why.** Every React Native shell test runs against a hand-written stub in
-`test/__mocks__/react-native.ts`. No real React Native code is exercised
-anywhere. An entire published adapter is covered only by simulation, and the
-accessibility work added in 0.15.0 is asserted through an approximate ARIA
-mapping rather than the platform APIs.
+Merged in pull request #4 (not yet released); the plan, decisions and recorded
+results are in `docs/proposals/real-react-native.md`. Vitest cannot load React
+Native's Flow source, so `*.native.test.tsx` in the React Native adapter runs
+under Jest with React Native's own preset and `@testing-library/react-native`
+13, as `npm run test:native`, inside `npm test`. The stub and its 63 tests stay.
 
-**What.** Add `@testing-library/react-native` alongside the stub. Keep the stub
-for fast unit work; add one real-runtime suite covering the shell's navigation,
-disabled states and accessibility props.
+Seventeen tests drive the shell on real React Native by pressing: navigation,
+sub-paths, `StepChoice`, disabled and busy states, the busy spinner,
+validation, and accessibility. Every one also checks that no string is
+rendered outside `<Text>`, which the stub cannot see: with one planted in the
+footer, all 63 stub tests still pass. Five planted shell defects were all
+caught. The stub's header lists where it differs from React Native.
 
-The plan, approved 2026-12-21, is in `docs/proposals/real-react-native.md`. Vitest cannot
-load React Native's Flow source, so it proposes a second runner, Jest with React
-Native's own preset, for this one suite.
+It found one defect the stub had hidden: the progress bar and step dots were
+not accessibility elements, so their role, value and labels were ignored and
+VoiceOver would have read the dots as bare numbers. Fixed in the shell, and the
+stub now applies accessibility props only where React Native does.
 
-**Done when** the shell's core behaviour is asserted against real RN primitives
-at least once, and the stub's divergence from them is documented.
+**Open: announcements on iOS.** Nothing announces the error panel or the
+validation summary when they appear on iOS: their live region is
+Android-only, and their alert role sits on a container that is not an
+accessibility element. The fix is `AccessibilityInfo.announceForAccessibility`
+when they appear, which neither suite can check. Not part of the 1.0 gate
+unless decided otherwise.
 
 ### 4. Store properties over the real space
 
