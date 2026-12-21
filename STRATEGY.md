@@ -10,15 +10,16 @@ covered, because that is the part that costs money.
 
 ## Where we are
 
-As of 0.16.1, all eight packages install from npm and load in a consumer
+As of 0.16.2, all eight packages install from npm and load in a consumer
 project, verified against the registry rather than against a build log. The
-engine's failure paths, serialization and the persistence data-loss paths carry
-invariant and property tests, the engine has a single meaning of "current"
-(workstream 1), and every adapter and shell is held to it by properties
-(workstream 2). `main` has 1073 Vitest tests and 17 Jest tests on real React
+engine's failure paths and serialization carry invariant and property tests,
+the engine has a single meaning of "current" (workstream 1), every adapter and
+shell is held to it by properties (workstream 2), and persistence is held to
+its guarantees by properties over generated strategy, timing and faults
+(workstream 4). `main` has 1081 Vitest tests and 17 Jest tests on real React
 Native (workstream 3).
 
-Five classes of defect are now closed:
+Six classes of defect are now closed:
 
 - **Packaging.** `npm run verify:packages` builds every package, packs it,
   installs the tarballs outside the workspace and imports them, checking the
@@ -36,9 +37,15 @@ Five classes of defect are now closed:
 
 - **Simulated React Native.** The React Native shell is asserted on real
   React Native primitives, not only on a DOM stub, and the stub's
-  differences are written down (workstream 3, merged after 0.16.1).
+  differences are written down (workstream 3, released in 0.16.2).
 
-Nothing else has changed. Workstreams 4 and 5 are what remains of the 1.0 gate.
+- **Persistence ordering.** One store operation at a time, saves in order,
+  the settled state stored, a finished path never resumed and a transient
+  fault never destroying a record, as properties over generated strategy,
+  debounce, command sequence and store latency and faults, and over all
+  three built-in stores (workstream 4, not yet released).
+
+Nothing else has changed. Workstream 5 is what remains of the 1.0 gate.
 
 ---
 
@@ -202,7 +209,31 @@ accessibility element. The fix is `AccessibilityInfo.announceForAccessibility`
 when they appear, which neither suite can check. Not part of the 1.0 gate
 unless decided otherwise.
 
-### 4. Store properties over the real space
+### 4. Store properties over the real space — done
+
+On the `store-properties` branch, not yet merged; the plan, decisions and
+recorded results are in `docs/proposals/store-properties.md`. Five
+properties (one operation at a time, in order, settled state stored, a
+finished path stays finished, a transient fault deletes nothing) run 2000
+times over a probe store with generated delays and faults on a fake clock,
+and 200 times each over `LocalStorageStore`, `AsyncStorageStore` and
+`HttpStore`. Eleven planted defects were each caught in 5 of 5 runs; a
+twelfth turned out to be equivalent code.
+
+It found three defects, all fixed as store patches. Under `onComplete`, a
+`flush()` in flight at completion overwrote the audit record, so the next
+session resumed the finished path and submitted twice. After a failed save,
+`flush()` wrote nothing. And with `completionBehaviour: "reset"`, a save
+queued at completion swallowed the new session's save, which the completion
+delete then wiped.
+
+**Open: two persistence behaviours nobody has decided.** A failed
+`onComplete` audit write leaves an earlier `flush()` record that can be
+resumed, and a top-level `cancel()` leaves the saved record, so the next
+session resumes a cancelled path. Neither is part of the 1.0 gate unless
+decided otherwise.
+
+The original plan, for reference:
 
 **Why.** The persistence invariants added in 0.15.0 are scenario-driven: the
 same three-step path and one store every time. The real space is strategy ×
@@ -353,4 +384,5 @@ Watch these rather than the test count:
 - **Defects found by the artifact gate versus by users.** Every one it catches is
   one that used to reach npm.
 - **Surfaces with zero generated coverage.** None since workstream 2: every
-  adapter and shell runs P1 and P2. Keep it at zero.
+  adapter and shell runs P1 and P2, and since workstream 4 persistence runs
+  its own five. Keep it at zero.

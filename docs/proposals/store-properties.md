@@ -102,6 +102,56 @@ And the two findings, unfixed, must fail P1/P4 and P3 respectively, with a shrun
 
 ---
 
+### Results (recorded 2026-12-21)
+
+**The suite.** `packages/store/test/persistence.properties.test.ts`, over a harness in `persistence-harness.ts`. Each run generates the configuration, up to 25 commands (each either awaited or not), per-operation store delays and faults on one fake clock, and a second session that restores from the same store (plain, after a transient load fault, or after an unusable one). P3 is checked when each `flush()` resolves, not only at rest: checked only after the clock ran out, a `flush()` that resolved before its write landed was covered by the debounce timer firing later. 2000 runs over the probe store take about a second; 200 runs each over `LocalStorageStore`, `AsyncStorageStore` and `HttpStore` (D2), whose second-session load faults come from their own backends: a `getItem` that throws, a 503 from `fetch`, a stored value that is not JSON.
+
+**Run count (D6).** 2000, not 500: two planted defects (rows 6 and 12 below) were caught in 3 of 5 runs at 500 and 5 of 5 at 2000.
+
+**Fixed.** Each fix has its own commit, example test (shown failing first) and store patch changeset:
+
+1. **Finding 1** (D4): the `onComplete` audit record goes through the queue and sets the `finished` latch.
+2. **Finding 2** (D5): a failed save marks its state unsaved again, so the next `flush()` writes it.
+3. **Finding 3, found by P3:** with `completionBehaviour: "reset"`, a save waiting in the queue at completion sat ahead of the completion delete, and the new session's save request was merged into it. It wrote the new session, the delete wiped it, and `flush()` then had nothing to write. This is the bug class 0.15.0 fixed, by another route. Completion now starts a new session for the queue: a save requested before it is skipped, and later requests queue behind the delete. That also settles D3: the queued-save write after completion no longer happens.
+
+**Order of work changed:** the fixes came before the planted reds, not after them, because a planted defect can only be shown caught against a property that otherwise passes.
+
+**What the properties allow, and why.** None of these is a defect in the observer, but each needed saying:
+
+- After `dispose()`, which stops persistence by contract, the observer never sees a completion, so P4 does not apply.
+- If the completion delete fails *and* the tombstone after it fails, the final step's record stays, and there is nothing further to try.
+- If a save already in flight when `flush()` is called fails, `flush()` resolves without retrying it. The failure is reported through `onSaveError`, and the next `flush()` writes it.
+
+**Open, for a decision:**
+
+- **A failed `onComplete` audit save leaves an earlier `flush()` record.** If an app called `flush()` mid-path under `onComplete` and the audit write then fails, the mid-path record stays and is resumable. Deleting the record when the audit write fails would close it, at the cost of the audit record. The properties treat it like the double failure above.
+- **A top-level `cancel()` leaves the saved record.** The observer does nothing on `cancelled`, so the next session resumes the path the user cancelled. Nothing in the docs says whether that is intended.
+
+**Planted reds**, in `packages/store/src/index.ts`, each run 5 times at the default 2000 runs, reverted afterwards:
+
+| # | Planted defect | Caught | First violation |
+|---|---|---|---|
+| 1 | no queue: every operation runs at once | 5/5 | P1 |
+| 2 | export taken when the save is requested | 5/5 | P3 |
+| 3 | collapse flag cleared after the save lands, not before it exports | 5/5 | P3 |
+| 4 | `flush()` neither cancels nor replaces a pending debounce | 5/5 | P3 (at `flush()`) |
+| 5 | completion does not disarm the debounce timer | 0/5 | none: equivalent, the latch and the session check already stop that save |
+| 6 | the `finished` latch is never set | 5/5 | P4 |
+| 7 | no tombstone after a failed completion delete | 5/5 | P4 |
+| 8 | `restoreOrStart` deletes on any load error (before 0.15.0) | 5/5 | P5 |
+| 9 | a new start does not clear the `finished` latch | 5/5 | P3 |
+| 10 | finding 1 unfixed | 5/5 | P1, P4 |
+| 11 | finding 2 unfixed | 5/5 | P3 |
+| 12 | finding 3 unfixed | 5/5 | P4 |
+
+Against the built-in stores: `LocalStorageStore` and `AsyncStorageStore` reporting a backend fault as `UnusableStateError`, and `HttpStore` doing so for a 503, each fail P5.
+
+**Reached**, in one default run: 333 completions, 82 sub-path returns, 206 failed saves, 64 completions with a save in flight, 566 runs whose debounce fired a save, 1603 second sessions, 327 transient load faults over a stored record. The suite fails if any of these is zero; with the completion counter disabled, it does.
+
+**Kept as examples (D7).** The five fixed scenarios stay as plain tests rather than fast-check `examples`: they use their own store and states a generated run cannot express, such as a record seeded with version 999. The example groups in `index.test.ts` that the properties now cover each say which ones.
+
+---
+
 ## Order of work
 
 1. **The probe store and the generator**, with the coverage counters, and P1–P5 against the probe store. Confirm findings 1 and 2 fail with readable shrinks.
