@@ -1034,6 +1034,27 @@ describe("persistence — flush() and dispose()", () => {
     expect(store.saved).toHaveLength(1);
   });
 
+  // A failed save is not a save: flush() must still write what it lost.
+  // Without this, a 503 on one step left the store a step behind the engine,
+  // and the flush() an app runs on beforeunload wrote nothing.
+  it("flush() writes again after a save failed", async () => {
+    const store = new SlowStore();
+    const obs = persistence({ store, key: "k", strategy: "onNext", onSaveError: () => {} });
+    const engine = new PathEngine({ observers: [obs] });
+    await engine.start(twoSteps);
+    await engine.next(); // the save of step b is in flight
+    store.failNext = true;
+    store.release(); // ... and fails
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.saved).toHaveLength(0);
+
+    const flushed = obs.flush(); // e.g. beforeunload, once the network is back
+    await vi.advanceTimersByTimeAsync(0);
+    store.release();
+    await flushed;
+    expect(store.saved.map((s) => s.currentStepIndex)).toEqual([1]);
+  });
+
   it("flush() before any event resolves without saving", async () => {
     const store = new MemoryStore();
     const obs = persistence({ store, key: "k" });

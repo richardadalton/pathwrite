@@ -339,6 +339,11 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
         await options.store.save(options.key, state);
         options.onSaveSuccess?.();
       } catch (error) {
+        // A failed save is not a save: what it carried is still unsaved, so
+        // the next flush() (or strategy event) writes it again. Clearing the
+        // flag for good left the store a step behind the engine after a 503,
+        // and the flush() an app runs on beforeunload wrote nothing.
+        changedSinceSave = true;
         const err = error instanceof Error ? error : new Error(String(error));
         options.onSaveError?.(err);
       }
