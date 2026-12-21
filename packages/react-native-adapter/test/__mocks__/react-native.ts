@@ -48,7 +48,7 @@ const noop = (..._args: any[]) => null;
  * suite, path-shell.native.test.tsx). `accessibilityLiveRegion` applies to any
  * view, so it is always mapped.
  */
-const domProps = (props: any, accessibleByDefault = false) => {
+const domProps = (props: Parameters<typeof a11yProps>[0], accessibleByDefault = false) => {
   const element = props.accessible ?? accessibleByDefault;
   return {
     "data-testid": props.testID,
