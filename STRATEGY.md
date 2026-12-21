@@ -10,7 +10,7 @@ covered, because that is the part that costs money.
 
 ## Where we are
 
-As of 0.16.2, all eight packages install from npm and load in a consumer
+As of 0.16.3, all eight packages install from npm and load in a consumer
 project, verified against the registry rather than against a build log. The
 engine's failure paths and serialization carry invariant and property tests,
 the engine has a single meaning of "current" (workstream 1), every adapter and
@@ -43,7 +43,7 @@ Six classes of defect are now closed:
   the settled state stored, a finished path never resumed and a transient
   fault never destroying a record, as properties over generated strategy,
   debounce, command sequence and store latency and faults, and over all
-  three built-in stores (workstream 4, not yet released).
+  three built-in stores (workstream 4, released in 0.16.3).
 
 Nothing else has changed. Workstream 5 is what remains of the 1.0 gate.
 
@@ -211,9 +211,8 @@ unless decided otherwise.
 
 ### 4. Store properties over the real space — done
 
-Merged in PR #5, unreleased (three store patches are pending as
-changesets); the plan, decisions and recorded results are in
-`docs/proposals/store-properties.md`. Five
+Released in 0.16.3 (pull request #5); the plan, decisions and recorded
+results are in `docs/proposals/store-properties.md`. Five
 properties (one operation at a time, in order, settled state stored, a
 finished path stays finished, a transient fault deletes nothing) run 2000
 times over a probe store with generated delays and faults on a fake clock,
