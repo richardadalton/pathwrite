@@ -119,11 +119,12 @@ export function usePath<TData extends PathData = PathData>(
   const _snapshot = shallowRef<PathSnapshot<TData> | null>(engine.snapshot());
 
   const onEngineEvent = (event: PathEvent<TData>): void => {
-    if (event.type === "stateChanged" || event.type === "resumed") {
-      _snapshot.value = event.snapshot;
-    } else if (event.type === "completed" || event.type === "cancelled") {
-      _snapshot.value = engine.snapshot();
-    }
+    // Every event updates the snapshot: one that carries a snapshot (stateChanged,
+    // resumed) is the engine's committed state, so it is used as is; for any
+    // other event, now or added later, the engine is re-read. No event is ever
+    // skipped. (Re-reading on every event would re-run the step's guards and
+    // fieldErrors for nothing.)
+    _snapshot.value = "snapshot" in event ? event.snapshot : engine.snapshot();
     options?.onEvent?.(event);
   };
   let unsubscribe = engine.subscribe(onEngineEvent);

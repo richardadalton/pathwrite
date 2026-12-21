@@ -120,6 +120,44 @@ Per `STRATEGY.md`, each adapter's properties must be shown to catch a stale read
 
 ---
 
+### Results for P1 (recorded 2026-12-21)
+
+**Natural red.** The `suspended` defect was fixed in the engine (`bc41fd99`) before P1 existed: the extended generator found it first through workstream 1's I1. So P1 never failed on it naturally. The equivalent was run instead: with the engine's `stateChanged` for `suspend()` removed again, P1 fails in all six adapters on the code from before D6, and passes in all six after D6 (`c7bc5322`).
+
+**Planted reds.** Each defect below was planted in each adapter on its own, P1 was run at its default 500 runs, and the file was restored afterwards. All 18 were caught in each of three rounds (54 of 54).
+
+| Planted defect | How it was planted | Typical shrunk counterexample |
+|---|---|---|
+| Ignore `resumed` | keep the current snapshot when a `resumed` event arrives | `startSubPath`, `next` (the sub-path finishes) |
+| Seed from the first engine only | drop the re-seed on swap (React: seed only while unseeded; Angular: re-read only while the facade's snapshot is null) | `next`, `swapEngine` |
+| Keep the old engine's subscription | drop the unsubscribe on swap (React: the subscription's cleanup does nothing) | `swapEngine`, then any action that emits |
+
+The 500-run default comes from this step: at 100 runs, "ignore `resumed`" in Vue was caught in only 7 of 10 runs.
+
+### Results for P2 (recorded 2026-12-21)
+
+**Findings.** None. P2 passed in all six shells at its default 30 runs, and in a search of 300 runs per shell (1,800 scenarios). Every shell already rendered the right content, showed the right panel and kept Next disabled exactly while pending, including mid-navigation.
+
+**Planted reds.** Each defect below was planted in each shell on its own and P2 was run at 30 runs. All 19 were caught in each of three rounds (57 of 57).
+
+| Planted defect | Shells | What catches it |
+|---|---|---|
+| Step key ignores `formId` | all six | a `StepChoice` step shows no content |
+| Step key is the bare step id, without `pathId` | all six | no step shows content |
+| Next disabled on `status !== "idle"` instead of `pending !== null` | all six | Next is enabled mid-navigation |
+| Step render tracked on the snapshot (the code before `2b27f9e0`) | Solid | the step's DOM node is replaced on an event that leaves the step unchanged |
+
+The first round missed the Next defect in React Native, because the check accepted either the button's `disabled` or its `aria-disabled`, and only `disabled` had been planted. The check now requires both to match `pending`: a button announced as disabled that still takes presses is a defect too.
+
+The proposal's "sub-path step that shares an id with its parent's" cannot occur in generated paths, whose root and sub-path ids never overlap (`r…`, `s…`). The bare-id plant covers the same lookup.
+
+**How the harness differs from the plan.**
+
+- **Mid-navigation checks.** The generated hooks take an optional `pause`, awaited after their first await. P2's pause lets the framework render and checks the DOM while the navigation is still pending; core and P1 do not pass one, so their timing is unchanged. Pauses from async guards that `snapshot()` starts and never awaits are ignored outside the harness's own actions.
+- **React without `act()`.** `act()` holds renders until its scope ends, which hides the DOM mid-navigation, and flushing inside it overlaps `act()` calls. The React and React Native drivers turn the act environment off and wait for React's scheduler, as an app does.
+- **Reaching completion.** Random sequences rarely finish a path. After the generated actions, the harness makes up to 12 more `next` calls (`retry` from an error), and every property run also includes one fixed scenario that completes (`COMPLETING_SCENARIO`), so the completion panel is checked on every run. Every reached counter must be non-zero.
+- **Timeout.** P2 tests get a timeout scaled to their run count (`shellTimeout()`), since vitest's 5 seconds is too short at 300 runs.
+
 ## Order of work
 
 On a branch, as one pull request: the natural red would fail CI on `main`.

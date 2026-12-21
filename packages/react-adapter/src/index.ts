@@ -175,11 +175,12 @@ export function usePath<TData extends PathData = PathData>(
   const subscribe = useCallback(
     (callback: () => void) =>
       engine.subscribe((event) => {
-        if (event.type === "stateChanged" || event.type === "resumed") {
-          snapshotRef.current = event.snapshot;
-        } else if (event.type === "completed" || event.type === "cancelled") {
-          snapshotRef.current = engine.snapshot();
-        }
+        // Every event updates the snapshot: one that carries a snapshot (stateChanged,
+        // resumed) is the engine's committed state, so it is used as is; for any
+        // other event, now or added later, the engine is re-read. No event is ever
+        // skipped. (Re-reading on every event would re-run the step's guards and
+        // fieldErrors for nothing.)
+        snapshotRef.current = "snapshot" in event ? event.snapshot : engine.snapshot();
         onEventRef.current?.(event);
         callback();
       }),

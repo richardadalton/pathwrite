@@ -4997,6 +4997,38 @@ describe("PathEngine — suspend() only acts on a settled engine", () => {
     await engine.suspend();
     expect(events.filter((e) => e.type === "suspended")).toHaveLength(1);
   });
+
+  it("suspends from error: announces the cleared snapshot with stateChanged before suspended", async () => {
+    const engine = new PathEngine();
+    await engine.start({
+      id: "p",
+      steps: [
+        {
+          id: "a",
+          onLeave: () => {
+            throw new Error("boom");
+          },
+        },
+        { id: "b" },
+      ],
+    });
+    await engine.next();
+    expect(engine.snapshot()!.status).toBe("error");
+
+    const events: PathEvent[] = [];
+    engine.subscribe((e) => events.push(e));
+    await engine.suspend();
+
+    expect(events.map((e) => (e.type === "stateChanged" ? `stateChanged:${e.cause}` : e.type))).toEqual([
+      "stateChanged:suspend",
+      "suspended",
+    ]);
+    // What was announced is what a pull returns: the error is gone.
+    const announced = (events[0] as Extract<PathEvent, { type: "stateChanged" }>).snapshot;
+    expect(announced.status).toBe("idle");
+    expect(announced.error).toBeNull();
+    expect(engine.snapshot()).toEqual(announced);
+  });
 });
 
 describe("PathEngine — start()/restart() during an in-flight navigation", () => {
@@ -5219,6 +5251,71 @@ describe("PathEngine — start()/restart() during an in-flight navigation", () =
     expect(engine.snapshot()?.stepId).toBe("a1");
     expect(engine.snapshot()?.stepCount).toBe(3); // a2 not marked skipped on the fresh instance
     spy.mockRestore();
+  });
+});
+
+// A start over an active path keeps that path committed, and on screen, until
+// the new first step is found. Dropping it first left a window in which
+// snapshot() returned null with no event to say so (workstream 2, step 1).
+describe("PathEngine — start()/restart() keep the old path until the new one commits", () => {
+  it("restart() announces itself as pending over the old step, and a pull in shouldSkip agrees", async () => {
+    let release!: () => void;
+    const pulls: (string | null)[] = [];
+    const engine = new PathEngine();
+    const path: PathDefinition = {
+      id: "p",
+      steps: [
+        {
+          id: "a",
+          shouldSkip: async () => {
+            pulls.push(engine.snapshot()?.stepId ?? null);
+            await new Promise<void>((r) => (release = r));
+            return false;
+          },
+        },
+        { id: "b" },
+      ],
+    };
+    const first = engine.start(path);
+    release();
+    await first;
+    await engine.next();
+    expect(engine.snapshot()!.stepId).toBe("b");
+
+    const events: PathEvent[] = [];
+    engine.subscribe((e) => events.push(e));
+    const restarting = engine.restart();
+
+    // The old step is still committed while the new path's shouldSkip runs.
+    expect(pulls.at(-1)).toBe("b");
+    let snap = engine.snapshot()!;
+    expect(snap.stepId).toBe("b");
+    expect(snap.pending).toEqual({ action: "start", phase: "entering" });
+    const announced = events.filter((e) => e.type === "stateChanged");
+    expect(announced).toHaveLength(1);
+    expect((announced[0] as Extract<PathEvent, { type: "stateChanged" }>).snapshot).toEqual(snap);
+
+    release();
+    await restarting;
+    snap = engine.snapshot()!;
+    expect(snap.stepId).toBe("a");
+    expect(snap.pending).toBeNull();
+  });
+
+  it("a first-ever start() announces nothing until its first step commits", async () => {
+    const engine = new PathEngine();
+    const events: PathEvent[] = [];
+    engine.subscribe((e) => events.push(e));
+    let release!: () => void;
+    const started = engine.start({
+      id: "p",
+      steps: [{ id: "a", shouldSkip: () => new Promise<boolean>((r) => (release = () => r(false))) }],
+    });
+    expect(engine.snapshot()).toBeNull();
+    expect(events).toHaveLength(0);
+    release();
+    await started;
+    expect(engine.snapshot()!.stepId).toBe("a");
   });
 });
 
