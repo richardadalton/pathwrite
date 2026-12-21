@@ -3,7 +3,9 @@ import { captureExpectedConsole } from "#test-utils/console";
 import fc from "fast-check";
 import { isDeepStrictEqual } from "node:util";
 import { PathEngine } from "@daltonr/pathwrite-core";
-import type { PathDefinition, PathStep, PathSnapshot, StepChoice } from "@daltonr/pathwrite-core";
+import type { PathSnapshot } from "@daltonr/pathwrite-core";
+import { arbScenario, buildPaths, perform, position } from "#test-utils/scenarios";
+import type { Action, Scenario } from "#test-utils/scenarios";
 
 /**
  * Invariants for workstream 1 (docs/proposals/committed-snapshot.md).
@@ -20,66 +22,21 @@ import type { PathDefinition, PathStep, PathSnapshot, StepChoice } from "@dalton
  * These are written to fail against the engine as it was before workstream 1
  * (which advanced the live step index before onEnter, and left a failed
  * navigation on the new step), and to hold after it.
+ *
+ * The generator lives in test-utils/scenarios.ts, shared with the adapter
+ * parity properties (workstream 2).
  */
 
-type Behaviour = "ok" | "failOnce" | "failAlways";
-type GuardBehaviour = "allow" | "block" | "asyncAllow" | "throwOnce";
-
-interface StepSpec {
-  guard: GuardBehaviour;
-  onLeave: Behaviour | "none";
-  onEnter: Behaviour | "none";
-  skip: "none" | "syncNo" | "asyncNo";
-}
-
-interface Scenario {
-  root: StepSpec[];
-  sub: StepSpec[];
-  choiceAt: number | null;
-  subComplete: Behaviour | "none";
-  subCancel: Behaviour | "none";
-  actions: Action[];
-}
-
-type Action =
-  | { kind: "next" }
-  | { kind: "previous" }
-  | { kind: "goToStep"; pick: number }
-  | { kind: "goToStepChecked"; pick: number }
-  | { kind: "startSubPath" }
-  | { kind: "retry" }
-  | { kind: "setData"; value: number };
-
-const arbBehaviour = fc.constantFrom<Behaviour | "none">("none", "none", "ok", "failOnce", "failAlways");
-const arbStep: fc.Arbitrary<StepSpec> = fc.record({
-  guard: fc.constantFrom<GuardBehaviour>("allow", "allow", "block", "asyncAllow", "throwOnce"),
-  onLeave: arbBehaviour,
-  onEnter: arbBehaviour,
-  skip: fc.constantFrom<StepSpec["skip"]>("none", "none", "syncNo", "asyncNo"),
-});
-const arbAction: fc.Arbitrary<Action> = fc.oneof(
-  { weight: 5, arbitrary: fc.constant({ kind: "next" as const }) },
-  { weight: 2, arbitrary: fc.constant({ kind: "previous" as const }) },
-  { weight: 1, arbitrary: fc.nat(9).map((pick) => ({ kind: "goToStep" as const, pick })) },
-  { weight: 1, arbitrary: fc.nat(9).map((pick) => ({ kind: "goToStepChecked" as const, pick })) },
-  { weight: 2, arbitrary: fc.constant({ kind: "startSubPath" as const }) },
-  { weight: 3, arbitrary: fc.constant({ kind: "retry" as const }) },
-  { weight: 1, arbitrary: fc.nat(99).map((value) => ({ kind: "setData" as const, value })) }
-);
-const arbScenario: fc.Arbitrary<Scenario> = fc
-  .record({
-    root: fc.array(arbStep, { minLength: 2, maxLength: 5 }),
-    sub: fc.array(arbStep, { minLength: 1, maxLength: 3 }),
-    choice: fc.option(fc.nat(4), { nil: null }),
-    subComplete: arbBehaviour,
-    subCancel: arbBehaviour,
-    actions: fc.array(arbAction, { minLength: 1, maxLength: 12 }),
-  })
-  .map(({ choice, root, ...rest }) => ({
-    ...rest,
-    root,
-    choiceAt: choice === null ? null : choice % root.length,
-  }));
+/** Actions that run as a navigation: a draft that commits once, or fails and commits nothing. */
+const NAVIGATIONS = new Set<Action["kind"]>([
+  "next",
+  "previous",
+  "goToStep",
+  "goToStepChecked",
+  "startSubPath",
+  "retry",
+  "cancel",
+]);
 
 /** One observation of the engine: a snapshot it pushed, or one pulled from it. */
 interface Observation {
@@ -89,93 +46,6 @@ interface Observation {
   /** A pull taken while the engine was already building a snapshot (see `building`). */
   nested?: boolean;
 }
-
-const tick = () => Promise.resolve();
-
-/** Builds the scenario's paths. Every callback records a pull before returning. */
-function buildPaths(s: Scenario, observe: (where: string) => void) {
-  const counts = new Map<string, number>();
-  const fails = (key: string, b: Behaviour) => {
-    const n = (counts.get(key) ?? 0) + 1;
-    counts.set(key, n);
-    return b === "failAlways" || (b === "failOnce" && n === 1);
-  };
-  const hook = (key: string, b: Behaviour | "none") =>
-    b === "none"
-      ? undefined
-      : async () => {
-          observe(key);
-          await tick();
-          observe(key);
-          if (fails(key, b)) throw new Error(`${key} failed`);
-          return { [key]: (counts.get(key) ?? 0) as number };
-        };
-
-  const step = (pathId: string, id: string, spec: StepSpec): PathStep => {
-    const key = `${pathId}:${id}`;
-    const s: PathStep = { id };
-    // Guards are also called by snapshot() to compute canMoveNext. A guard
-    // that pulled synchronously would re-enter snapshot(), so pulls in guards
-    // happen only after an await.
-    if (spec.guard === "block") s.canMoveNext = () => ({ allowed: false, reason: "blocked" });
-    if (spec.guard === "asyncAllow")
-      s.canMoveNext = async () => {
-        await tick();
-        observe(`${key}.canMoveNext`);
-        return true;
-      };
-    if (spec.guard === "throwOnce")
-      s.canMoveNext = async () => {
-        await tick();
-        observe(`${key}.canMoveNext`);
-        if (fails(`${key}.canMoveNext`, "failOnce")) throw new Error("guard failed");
-        return true;
-      };
-    s.onLeave = hook(`${key}.onLeave`, spec.onLeave);
-    s.onEnter = hook(`${key}.onEnter`, spec.onEnter);
-    if (spec.skip === "syncNo")
-      s.shouldSkip = () => {
-        observe(`${key}.shouldSkip`);
-        return false;
-      };
-    if (spec.skip === "asyncNo")
-      s.shouldSkip = async () => {
-        observe(`${key}.shouldSkip`);
-        await tick();
-        observe(`${key}.shouldSkip`);
-        return false;
-      };
-    return s;
-  };
-
-  const sub: PathDefinition = { id: "sub", steps: s.sub.map((spec, i) => step("sub", `s${i}`, spec)) };
-  const rootSteps: (PathStep | StepChoice)[] = s.root.map((spec, i) => {
-    const plain = step("root", `r${i}`, spec);
-    plain.onSubPathComplete = hook(`root:r${i}.onSubPathComplete`, s.subComplete);
-    plain.onSubPathCancel = hook(`root:r${i}.onSubPathCancel`, s.subCancel);
-    if (i !== s.choiceAt) return plain;
-    const choice: StepChoice = {
-      id: `r${i}`,
-      select: ({ data }) => ((data.n as number) % 2 === 0 ? `r${i}-even` : `r${i}-odd`),
-      steps: [
-        { ...plain, id: `r${i}-even` },
-        { ...plain, id: `r${i}-odd` },
-      ],
-    };
-    return choice;
-  });
-  return { root: { id: "root", steps: rootSteps } as PathDefinition, sub };
-}
-
-/** Where the user is: what a shell renders from. */
-const position = (s: PathSnapshot | null) =>
-  s && {
-    pathId: s.pathId,
-    stepId: s.stepId,
-    formId: s.formId,
-    stepIndex: s.stepIndex,
-    nestingLevel: s.nestingLevel,
-  };
 
 /**
  * Committed state, for comparing before and after a failed navigation.
@@ -195,37 +65,8 @@ function committed(engine: PathEngine) {
   return { exported, snap };
 }
 
-/** Runs one action, mapping a generated pick onto a real step id. */
-async function perform(engine: PathEngine, sub: PathDefinition, a: Action): Promise<void> {
-  const snap = engine.snapshot();
-  try {
-    switch (a.kind) {
-      case "next":
-        return await engine.next();
-      case "previous":
-        return await engine.previous();
-      case "goToStep":
-      case "goToStepChecked": {
-        if (!snap) return;
-        const ids = snap.steps.map((st) => st.id);
-        const target = ids[a.pick % ids.length];
-        return await (a.kind === "goToStep" ? engine.goToStep(target) : engine.goToStepChecked(target));
-      }
-      case "startSubPath":
-        if (!snap || snap.nestingLevel > 0) return;
-        return await engine.startSubPath(sub, {});
-      case "retry":
-        return await engine.retry();
-      case "setData":
-        return await engine.setData("n", a.value);
-    }
-  } catch {
-    /* a rejected navigation is a legitimate outcome; the invariants are about state */
-  }
-}
-
 /** Counters proving the generator reaches the states the invariants are about. */
-const reached = { midFlightPulls: 0, subPaths: 0, failures: 0, choices: 0 };
+const reached = { midFlightPulls: 0, subPaths: 0, failures: 0, choices: 0, suspends: 0, completions: 0 };
 
 async function runScenario(s: Scenario) {
   const violations: string[] = [];
@@ -269,7 +110,16 @@ async function runScenario(s: Scenario) {
       building--;
     }
   };
+  // Set by the subscriber below, and reset at the start of every action.
+  let completedDuringAction: boolean;
   engine.subscribe((event) => {
+    if (event.type === "completed") completedDuringAction = true;
+    // Two events announce that there is no longer a path, without carrying a
+    // snapshot: a top-level cancel, and a completion that dismisses the path.
+    if (event.type === "cancelled" || (event.type === "completed" && s.completionBehaviour === "dismiss")) {
+      lastPushed = null;
+      return;
+    }
     if (event.type !== "stateChanged" && event.type !== "resumed") return;
     lastPushed = event.snapshot;
     observations.push({ source: "push", where: event.type, snapshot: event.snapshot });
@@ -295,12 +145,29 @@ async function runScenario(s: Scenario) {
     const committedBefore = committed(engine);
     if (action.kind === "startSubPath") reached.subPaths++;
     if (before?.formId) reached.choices++;
+    if (action.kind === "suspend" && before?.status === "error") reached.suspends++;
     observations = [];
+    completedDuringAction = false;
     inFlight = true;
     await perform(engine, sub, action);
     inFlight = false;
+    // I1 at rest: once the action has finished, a pull equals what the engine
+    // last announced. Hooks are the only other observation points, and the
+    // next action pushes before its hooks run, so without this a change made
+    // with no event at all (one that ends an action) would never be compared.
+    observe(`after ${action.kind}`);
     const after = engine.snapshot();
     observations.forEach(checkStatus);
+    if (completedDuringAction) reached.completions++;
+
+    // The single-commit rule below is about one navigation. restart() commits
+    // its first step at once and then again when onEnter finishes (D2 of
+    // workstream 1), and a completion with completionBehaviour "reset" or
+    // "dismiss" commits the completion and then restarts or removes the path.
+    // Those land in more than one place by design; I1's first half (pulled
+    // equals last pushed) still covers them.
+    const singleCommit =
+      action.kind !== "restart" && !(completedDuringAction && s.completionBehaviour !== "stayOnFinal");
 
     // I1, second half: the position changes once, at the commit, and nothing
     // observed shows any other. The commit is the action's last push. Before
@@ -311,7 +178,7 @@ async function runScenario(s: Scenario) {
     // belong to that snapshot, which is checked as the push it becomes.
     const lastPush = observations.map((o) => o.source).lastIndexOf("push");
     observations.forEach((o, i) => {
-      if (o.nested) return;
+      if (o.nested || !singleCommit) return;
       const expected = i < lastPush ? before : after;
       if (!isDeepStrictEqual(position(o.snapshot), position(expected))) {
         violations.push(
@@ -323,7 +190,10 @@ async function runScenario(s: Scenario) {
     });
 
     // I2: a navigation that ends in error commits nothing.
-    const failed = after?.error != null && action.kind !== "setData";
+    // A completion with completionBehaviour "reset" restarts the path, and a
+    // restart's first onEnter failing leaves that first step committed with
+    // the error (D2 of workstream 1), so it is not a navigation that failed.
+    const failed = after?.error != null && NAVIGATIONS.has(action.kind) && singleCommit;
     if (failed) {
       reached.failures++;
       const committedAfter = committed(engine);
@@ -351,7 +221,7 @@ describe("committed snapshot invariants (workstream 1)", () => {
   // than the first to shrink hiding the others.
   const holds = (invariant: "I1" | "I2" | "I3") => async () => {
     await fc.assert(
-      fc.asyncProperty(arbScenario, async (s) => {
+      fc.asyncProperty(arbScenario(), async (s) => {
         const violations = (await runScenario(s)).filter((v) => v.startsWith(invariant));
         expect(violations, violations.slice(0, 5).join("\n")).toEqual([]);
       }),
@@ -370,5 +240,7 @@ describe("committed snapshot invariants (workstream 1)", () => {
     expect(reached.failures).toBeGreaterThan(0);
     expect(reached.subPaths).toBeGreaterThan(0);
     expect(reached.choices).toBeGreaterThan(0);
+    expect(reached.suspends).toBeGreaterThan(0);
+    expect(reached.completions).toBeGreaterThan(0);
   });
 });
