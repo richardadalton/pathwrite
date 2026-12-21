@@ -405,6 +405,14 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
         // than resume it. The engine still holds the finished path for
         // "stayOnFinal" / "reset"; for "dismiss" it is already gone, so the
         // record is synthesised from the event.
+        //
+        // It goes through the queue like every other write, and latches
+        // `finished`. Written directly, it raced a flush() still on the wire
+        // (a visibilitychange handler, an unmount): that older "idle" save
+        // landed after it and overwrote it, so the next session resumed the
+        // final step and Next ran onComplete a second time.
+        finished = true;
+        changedSinceSave = false;
         const exported = engine.exportState();
         const finalState: SerializedPathState = {
           ...(exported ?? {
@@ -417,13 +425,15 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
           data: event.data,
           _status: "completed",
         };
-        options.store
-          .save(options.key, finalState)
-          .then(() => options.onSaveSuccess?.())
-          .catch((error) => {
+        enqueue(async () => {
+          try {
+            await options.store.save(options.key, finalState);
+            options.onSaveSuccess?.();
+          } catch (error) {
             const err = error instanceof Error ? error : new Error(String(error));
             options.onSaveError?.(err);
-          });
+          }
+        });
       }
       return;
     }

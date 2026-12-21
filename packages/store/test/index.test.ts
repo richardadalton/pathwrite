@@ -615,6 +615,38 @@ describe("persistence onComplete — the audit record never resumes a finished p
     expect(s.data).toEqual({ name: "" });
   });
 
+  // The audit record must be the last write. It used to bypass the queue, so a
+  // flush() still on the wire when the path completed (a visibilitychange
+  // handler, an unmount) landed after it and overwrote it with the final step
+  // as "idle": the next session resumed there, and Next ran onComplete again.
+  it("a flush() in flight at completion lands before the audit record, not over it", async () => {
+    let completions = 0;
+    const store = new SlowStore();
+    const obs = persistence({ store, key: "k", strategy: "onComplete" });
+    const engine = new PathEngine({ observers: [obs] });
+    await engine.start({
+      ...twoSteps,
+      onComplete: () => {
+        completions++;
+      },
+    });
+    await engine.next();
+    const flushed = obs.flush(); // a save of step b, on a slow network
+    await engine.next(); // completes
+    expect(completions).toBe(1);
+    expect(store.inFlight, "the audit record started while the flush was on the wire").toBe(1);
+    while (store.inFlight) {
+      store.release();
+      await flush();
+    }
+    await flushed;
+    expect(store.saved.map((s) => s._status)).toEqual(["idle", "completed"]);
+
+    // And once the path is finished, flush() has nothing more to write.
+    await obs.flush();
+    expect(store.saved).toHaveLength(2);
+  });
+
   it("restoreOrStart also starts fresh for a record written by an older version (currentStepIndex: -1)", async () => {
     const store = new MemoryStore();
     store.records.set("k", {
