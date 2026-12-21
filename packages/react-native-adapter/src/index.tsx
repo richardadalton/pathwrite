@@ -81,7 +81,7 @@ export interface UsePathReturn<TData extends PathData = PathData> {
   resetStep: () => Promise<void>;
   /** Tear down any active path (without firing hooks) and immediately restart the root path with the `initialData` from the original `start()`. Takes no arguments. */
   restart: () => Promise<void>;
-  /** Re-runs the operation that set `snapshot.error`. Increments `retryCount` on repeated failure. No-op when there is no pending error. */
+  /** Re-issues the navigation that set `snapshot.error`, from the start (guards and hooks run again). Increments `retryCount` on repeated failure. No-op when there is no pending error. */
   retry: () => Promise<void>;
   /** Pauses the path with intent to return. Emits `suspended`. All state is preserved. */
   suspend: () => Promise<void>;

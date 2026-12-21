@@ -51,7 +51,7 @@ export interface PathShellActions {
   setData: (key: string, value: unknown) => Promise<void>;
   /** Restart the shell's current path with its current `initialData`. */
   restart: () => Promise<void>;
-  /** Re-run the operation that set `snapshot.error`. */
+  /** Re-issue the navigation that set `snapshot.error`, from the start (guards and hooks run again). */
   retry: () => Promise<void>;
   /** Pause with intent to return, preserving all state. Emits `suspended`. */
   suspend: () => Promise<void>;
