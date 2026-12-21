@@ -2203,7 +2203,7 @@ describe("PathEngine — error handling", () => {
     expect(engine.snapshot()!.error?.phase).toBe("completing");
   });
 
-  it("retry() after onSubPathComplete throws re-runs the hook and resumes the parent instead of completing it", async () => {
+  it("retry() after onSubPathComplete throws re-issues the sub-path's final next() and resumes the parent instead of completing it", async () => {
     let hookCalls = 0;
     const onComplete = vi.fn();
     const engine = new PathEngine();
@@ -4379,7 +4379,7 @@ describe("PathEngine — error handling for navigation other than next()", () =>
     expect(snap.stepId).toBe("s1");
   });
 
-  it("previous(): a throwing onEnter on the target sets snapshot.error (phase entering), and retry() re-runs it", async () => {
+  it("previous(): a throwing onEnter on the target sets snapshot.error (phase entering) without leaving the step, and retry() re-issues the previous()", async () => {
     const fail = { current: true };
     let enterCalls = 0;
     const engine = new PathEngine();
@@ -4484,7 +4484,7 @@ describe("PathEngine — error handling for navigation other than next()", () =>
     expect(snap.stepId).toBe("s2");
   });
 
-  it("cancel() of a sub-path: a throwing onSubPathCancel sets snapshot.error and retry() re-runs the hook", async () => {
+  it("cancel() of a sub-path: a throwing onSubPathCancel sets snapshot.error and retry() re-issues the cancel()", async () => {
     const fail = { current: true };
     let hookCalls = 0;
     const engine = new PathEngine();
