@@ -45,8 +45,8 @@ At any moment, the engine can produce a **snapshot** — a read-only, point-in-t
 - a summary of every step with its status (completed / current / upcoming)
 - whether moving forward or backward is currently allowed
 - any validation errors for the current step's fields
-- a copy of all data collected so far
-- the engine's current operational status (idle, entering, leaving, validating, completing)
+- a shallow copy of all data collected so far
+- its status (`idle`, `completed` or `error`), and, while a navigation is in flight, what it is doing (`pending`: the action and its phase, such as validating, leaving or entering)
 
 Snapshots are immutable. The engine produces a new snapshot object every time state changes. Your UI consumes snapshots; it never mutates them.
 

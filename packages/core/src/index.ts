@@ -97,6 +97,13 @@ export interface PathStore {
 export interface PathStepContext<TData extends PathData = PathData> {
   readonly pathId: string;
   readonly stepId: string;
+  /**
+   * A shallow copy of the path data. Return a patch to change it. Nested
+   * objects and arrays are shared with the engine (`Readonly` is top-level
+   * only), so mutating one in place changes committed data at once, and a
+   * navigation that then fails does not undo it. Patch with a new object
+   * instead: `{ address: { ...data.address, city } }`.
+   */
   readonly data: Readonly<TData>;
   /**
    * `true` the first time this step is entered within the current path
@@ -1994,8 +2001,9 @@ export class PathEngine<TData extends PathData = PathData> {
    */
   /**
    * Builds the context handed to every step hook, guard, selector and
-   * validator: a copy of the path data (so a hook cannot mutate engine state
-   * through it) and whether this is the first visit to `stepId`, unless the
+   * validator: a shallow copy of the path data (so a hook cannot replace a
+   * top-level key of engine state through it; nested objects are shared, see
+   * PathStepContext in docs/reference/core-api.md) and whether this is the first visit to `stepId`, unless the
    * caller has already recorded the visit and passes `isFirstEntry` itself.
    */
   private static makeCtx(

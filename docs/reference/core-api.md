@@ -42,7 +42,7 @@ interface PathSnapshot<TData = PathData> { ... }
 | `hasPersistence` | `boolean` | `true` when the engine was constructed with `PathEngineOptions.hasPersistence: true` (`restoreOrStart` from `@daltonr/pathwrite-store` sets it for you). Shells use it to decide whether to promise the user that progress is saved. |
 | `error` | `{ message: string; action: PendingAction; phase: PendingPhase; retryCount: number } \| null` | Details of the most recent failed navigation. Non-null when `status === "error"`. `action` is the navigation that failed and `phase` is where it failed. `retryCount` starts at `0` and increments on each `retry()`. |
 | `formId` | `string \| undefined` | When the current step is a `StepChoice`, this is the ID of the selected inner step variant. `undefined` for regular steps. Use to decide which form component to render. |
-| `data` | `TData` | Copy of the current path data. Mutating this object has no effect on the engine. |
+| `data` | `TData` | A shallow copy of the current path data. Replacing a top-level key has no effect on the engine, but nested objects and arrays are shared with it: mutating one in place changes the engine's data. Use `setData()` with a new object instead. |
 
 ### `PathStatus` values
 
@@ -166,10 +166,12 @@ Every hook's patch is applied only when its navigation commits. A hook may run m
 interface PathStepContext<TData = PathData> {
   readonly pathId: string;
   readonly stepId: string;
-  readonly data: Readonly<TData>;   // a copy — mutate nothing, return a patch instead
+  readonly data: Readonly<TData>;   // a shallow copy — mutate nothing, return a patch instead
   readonly isFirstEntry: boolean;
 }
 ```
+
+`data` is a shallow copy, and it is `Readonly` only at the top level. Nested objects and arrays are the engine's own, so a hook that mutates one in place (`data.address.city = "…"`) changes committed data at once, and a navigation that then fails does not undo it: only top-level keys and returned patches are reverted. Return a patch with a new object (`{ address: { ...data.address, city: "…" } }`) instead.
 
 `isFirstEntry` is `true` the first time a step is entered within the current path instance and `false` on every re-entry (for example after navigating back and forward again). It is reset by `start()` / `restart()` and is always fresh for a newly launched sub-path.
 

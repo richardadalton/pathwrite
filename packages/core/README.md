@@ -86,7 +86,7 @@ Returned by `engine.snapshot()`. All properties are read-only.
 | `stepIndex` | `number` | Zero-based index of the current step among visible (non-skipped) steps. |
 | `stepCount` | `number` | Number of visible steps in the active path (confirmed skips excluded). |
 | `stepTitle` | `string \| undefined` | Optional title defined on the step. |
-| `data` | `TData` | Copy of all path data accumulated so far. Mutating it has no effect on the engine. |
+| `data` | `TData` | A shallow copy of all path data accumulated so far. Replacing a top-level key has no effect on the engine, but nested objects are shared with it: mutating one in place changes the engine's data. |
 | `fieldErrors` | `Record<string, string>` | Map of field ID → error string from the `fieldErrors` hook (empty entries dropped). |
 | `fieldWarnings` | `Record<string, string>` | Map of field ID → warning string from the `fieldWarnings` hook. |
 | `canMoveNext` | `boolean` | Evaluated result of the current step's `canMoveNext` guard. |
