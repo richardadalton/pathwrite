@@ -10,12 +10,13 @@ covered, because that is the part that costs money.
 
 ## Where we are
 
-As of 0.15.0, all eight packages install from npm and load in a consumer
+As of 0.16.0, all eight packages install from npm and load in a consumer
 project, verified against the registry rather than against a build log. The
 engine's failure paths, serialization and the persistence data-loss paths carry
-sixteen invariant and property tests. There are 1048 tests in total.
+invariant and property tests, and the engine has a single meaning of "current"
+(workstream 1). There are 1058 tests in total.
 
-Two classes of defect are now closed:
+Three classes of defect are now closed:
 
 - **Packaging.** `npm run verify:packages` builds every package, packs it,
   installs the tarballs outside the workspace and imports them, checking the
@@ -23,8 +24,11 @@ Two classes of defect are now closed:
   that shipped during 2026 would have failed it.
 - **The specific failure paths found in September.** Each fix is paired with an
   invariant that fails without it.
+- **Torn snapshots.** A snapshot pulled during a navigation always equals the
+  last one pushed, and a failed navigation commits nothing. Both are properties
+  over generated navigations, not examples.
 
-Nothing else has changed. The list below is what remains.
+Nothing else has changed. Workstreams 2–5 are what remains of the 1.0 gate.
 
 ---
 
@@ -89,79 +93,45 @@ These are not aspirational. Each one was earned by a specific failure.
 Ranked by risk multiplied by exposure. Each has a definition of done, because
 "improve testing" is not actionable.
 
-### 1. Committed snapshot and pending navigation
+### 1. Committed snapshot and pending navigation — done
 
-**Why.** The engine has two meanings of "current", and they disagree during a
-navigation. Into a step with an async `onEnter`, the events say
-`a/validating → a/leaving → b/idle`: the old step stays visible until the new
-one is entered. But `engine.snapshot()` pulled mid-flight returns
-`b/entering` with the data `onEnter` has not yet patched. Anything that pulls
-during a navigation — an adapter re-seeding from a late or swapped engine,
-`restoreKey` saving, any event emitted mid-flight — sees a step that was never
-committed.
+Landed in 0.16.0 (pull request #2); the plan and decisions are in
+`docs/proposals/committed-snapshot.md`. `status` holds only settled states
+(`"idle" | "completed" | "error"`), a navigation in flight is described by
+`snapshot.pending` (`{ action, phase } | null`), and every navigation runs
+against a draft that commits atomically or not at all. `engine.settled()`
+resolves once `pending` is `null`. The shells, the store, the docs and the
+demos all read `pending`.
 
-The missing concept already leaks everywhere: the store filters out transient
-statuses before saving, restore accepts only settled states, suspend works only
-on a settled engine, the shells test `status !== "idle"` about 35 times to mean
-"busy", and workstream 5 exists to prove the engine never sticks in a transient
-status. Solid 2 adds a concrete reason: it commits signal writes at a flush and
-coalesces them, so an adapter mirroring a status-per-phase engine cannot promise
-the snapshot it shows equals the engine's at every moment.
+**Decided: a failed navigation reverts, and this is not configurable.** The
+user stays on the step they were on, with the error, and `retry()` re-issues
+the whole action, guard and `onLeave` included. Hooks may therefore re-run, and
+the docs say side-effecting hooks must be idempotent. A setting choosing between
+revert and commit-up-to-the-failure was rejected: it doubles every invariant,
+shell path and store path, it would make a packaged workflow behave differently
+in each app, and an option can be added after 1.0 without breaking anyone but
+not removed. Add one only if a real case needs it.
 
-**What.** Separate what is committed from what is in flight, as Solid 2 does
-with a value and `isPending`:
+**Decided: a retry's commit carries the original action's cause.** Its phase
+events, and a repeat failure, say `"retry"`; the commit says `"next"`,
+`"cancel"` and so on. `matchesStrategy("onNext")` picks moves by cause, and
+under the revert model a retried navigation moves only at its commit.
 
-- The snapshot always describes the last committed state. `status` holds only
-  settled states: `"idle" | "completed" | "error"`.
-- A new `snapshot.pending` describes the navigation in flight:
-  `{ action, phase } | null`, with `phase` one of `validating`, `leaving`,
-  `entering`, `completing`.
-- A navigation commits atomically: the step index, the `onLeave` patch, skipped
-  steps and the `onEnter` patch become visible in a single emit. Pulled and
-  pushed snapshots cannot disagree.
-- `await engine.settled()` resolves once `pending` is `null`, for tests,
-  server rendering and the store.
+The invariants (`packages/core/test/committed-snapshot.properties.test.ts`) were
+written first and recorded red against the old engine: I1, a pulled snapshot
+equals the last pushed one; I2, a failed navigation changes no committed state;
+I3, `status` is only ever settled. Their harness of generated paths with async
+guards, hooks, sub-paths, `StepChoice` and injected failures is the starting
+point for workstreams 2 and 5.
 
-Every shell's busy check becomes `snapshot.pending !== null`, and the store's
-settled filter becomes `pending === null`. It is breaking across the core API,
-every shell and the store, which is why it comes before 1.0.
-
-**Decided: a failed navigation reverts, and this is not configurable.** Today an
-`onEnter` failure leaves the user on the *new* step, with the old step's
-`onLeave` patch already applied, and `retry()` re-runs only `onEnter`. Under
-this workstream nothing commits on failure: the user stays on the step they were
-on, with the error, and `retry()` re-issues the failed action (`pending.action`)
-from the start, guard and `onLeave` included. The per-phase retry closures go.
-
-Rejected, *commit up to the failure*: it leaves the user on a step whose
-`onEnter` never finished, rendering without the data it loads, which is the
-torn state this workstream removes.
-
-Rejected, *a setting choosing between the two*: it doubles every invariant,
-property, shell path and store path; an engine-level setting would make a
-packaged workflow behave differently in each app that runs it; and an option can
-be added after 1.0 without breaking anyone, but not removed. Add one only if a
-real case needs it.
-
-The cost is that hooks may re-run on retry. A pure `onLeave` is unaffected,
-because its patch is applied only on commit. A side-effecting one (a POST that
-succeeds before the next step's `onEnter` fails) runs again, so hooks must be
-idempotent, and the docs must say so.
-
-**Order of work.** Write the invariants before touching the engine: *a pulled
-snapshot always equals the last pushed one*, and *a failed navigation changes
-committed state at all*. The first already
-fails against today's engine (the `b/entering` read above), so it is proven red
-from the start. Then make the change.
-
-**Done when** transient phases exist only in `pending`; both invariants run over
-generated navigations with async guards and hooks; the shells, store and docs
-use `pending`; and the docs state that a failed navigation reverts and that
-hooks may re-run on retry.
-
-This comes first because it changes what workstreams 2 and 5 assert: parity
-compares committed snapshots, and "settles to a non-transient status" becomes
-"settles with `pending === null`".
+The work's own changes introduced two defects, both caught before release. The
+Solid and Svelte shells' `validateWhen` at mount became a no-op, caught by an
+existing test. And a `next()` that succeeded on retry was never saved by
+`onNext`, so a restore would have put the user back a step. The tests did not
+catch that one; it was found while checking a retry-cause inconsistency, and now
+has end-to-end tests. Per the leading indicators below, the second is the kind
+that counts: the property tests asserted engine state, and nothing asserted what
+an observer saves across a retry. Workstream 4 should cover that space.
 
 ### 2. Adapter parity properties
 
@@ -217,9 +187,10 @@ real races, both covered by three example tests.
 **What.** For any interleaving of `next`, `previous`, `goTo`, `start` and
 `restart` issued without awaiting: the engine always settles with `pending`
 null and `status` `idle`, `completed` or `error`, and the last committed
-navigation is never silently lost. (Workstream 1 makes the status half of this
-structural; the settling and the lost-navigation halves still need the
-property.)
+navigation is never silently lost. (Workstream 1 made the status half of this
+structural, since `status` can no longer hold a transient value; the settling
+and the lost-navigation halves still need the property, and can reuse the
+workstream 1 harness.)
 
 **Done when** that property runs over generated interleavings.
 
@@ -272,9 +243,9 @@ proven by linting a planted `any` in each of the eight `src` folders.
 it works. An annotated walk through the engine, the adapters and the samples
 would serve contributors and anyone evaluating whether to depend on it.
 
-**When.** Not before workstream 1 lands. That workstream rewrites navigation,
-status and failure handling in the engine, which is the code most worth
-annotating, and changes every shell's busy logic.
+**When.** Unblocked: workstream 1, which rewrote navigation, status and
+failure handling in the engine and every shell's busy logic, has landed. It
+is not part of the 1.0 gate.
 
 **What.** A PDF generated from the real source, not pasted into it: a build
 script extracts code by marker or line range, interleaves commentary, and
@@ -308,6 +279,11 @@ above are ordered so that each one closes a class rather than a list.
 and build scripts caused more damage this year than any line of engine logic.
 Eight vite configs and one test mock hid two shipped defects between them. They
 deserve the same scrutiny as `src`.
+
+**Keep the demo smoke test honest.** `npm run smoke:demos` starts only the
+demos that have a root `demo:` script, and eight demo apps have none, including
+four of the five web async demos. When a change touches one of those, build and
+type-check it directly, or give it a script.
 
 **Keep the artifact gate honest.** It is the only check that sees what users
 install. When a new packaging requirement appears — a directive, an export
