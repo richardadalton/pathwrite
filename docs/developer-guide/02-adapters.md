@@ -89,7 +89,7 @@ goToStepChecked(stepId, options?)  // jump directly, checking guards first
 setData(key, value)          // update a data field
 resetStep()                  // reset current step data to step-entry state
 restart()                    // cancel and restart with the same definition/data
-retry()                      // re-run the operation that set snapshot.error
+retry()                      // re-issue the navigation that set snapshot.error
 suspend()                    // pause with intent to return
 validate()                   // trigger inline validation without navigating
 ```
@@ -229,7 +229,7 @@ The `renderFooter` prop replaces the entire navigation footer. It receives both 
       )}
       <button
         onClick={actions.next}
-        disabled={snapshot.status !== "idle"}
+        disabled={snapshot.pending !== null}
       >
         {snapshot.isLastStep ? "Submit" : "Continue →"}
       </button>

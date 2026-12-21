@@ -52,7 +52,7 @@ Creates an isolated path engine instance scoped to the calling component. Cleane
 | `setData(key, value)` | `function` | Update a single data value. When `TData` is specified, `key` and `value` are type-checked against your data shape. |
 | `resetStep()` | `function` | Restore the current step's data to what it was when the step was entered. Emits `stateChanged` with cause `"resetStep"`; no hooks run. |
 | `restart()` | `function` | Tear down any active path (without firing hooks) and restart the root path with the `initialData` from the original `start()`. Takes no arguments; throws if nothing has been started. |
-| `retry()` | `function` | Re-run the operation that set `snapshot.error`. Increments `snapshot.error.retryCount` on repeated failure. No-op when there is no pending error. |
+| `retry()` | `function` | Re-issue the navigation that set `snapshot.error`, from the start: its guard and hooks run again. Increments `snapshot.error.retryCount` on repeated failure. No-op when there is no pending error. |
 | `suspend()` | `function` | Pause the path with intent to return. Emits `suspended`; all state and data are preserved. |
 | `validate()` | `function` | Trigger inline validation on all steps without navigating. Sets `snapshot.hasValidated`. |
 

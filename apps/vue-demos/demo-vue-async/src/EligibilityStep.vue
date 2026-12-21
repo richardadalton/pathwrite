@@ -10,7 +10,7 @@ const { snapshot } = usePathContext<ApplicationData>();
 const blockingError = computed(() =>
   snapshot.value?.hasAttemptedNext ? snapshot.value.blockingError : null
 );
-const guardRunning = computed(() => snapshot.value?.status === "validating");
+const guardRunning = computed(() => snapshot.value?.pending?.phase === "validating");
 </script>
 
 <template>
@@ -40,10 +40,10 @@ const guardRunning = computed(() => snapshot.value?.status === "validating");
     <p v-if="!guardRunning" class="hint">
       <strong>What's happening:</strong> <code>canMoveNext</code> is async — it calls
       <code>services.checkEligibility()</code> and the engine awaits the result before deciding whether to
-      advance. While it runs, <code>snapshot.status === "validating"</code>, and the shell shows a CSS spinner
-      on the Next button. If blocked, the guard returns <code>{ allowed: false, reason }</code> and we render
-      <code>snapshot.blockingError</code> here (since <code>validationDisplay="inline"</code> suppresses the
-      shell's own rendering).
+      advance. While it runs, <code>snapshot.pending?.phase === "validating"</code>, and the shell shows a CSS
+      spinner on the Next button. If blocked, the guard returns <code>{ allowed: false, reason }</code> and we
+      render <code>snapshot.blockingError</code> here (since
+      <code>validationDisplay="inline"</code> suppresses the shell's own rendering).
     </p>
   </div>
 </template>

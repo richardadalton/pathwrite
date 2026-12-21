@@ -36,7 +36,7 @@ const contactForm: PathDefinition<ContactData> = {
 
 When you pass this to `PathShell`, the shell detects it is a single-step path at the top nesting level and adapts automatically: the progress header is hidden, and the footer switches to a form layout with the cancel action on the left and the submit button on the right. You can override either behaviour, but the defaults are correct for a form.
 
-The more important benefit is what the engine handles for you: while `onComplete` is running, `snapshot.status` is `"completing"`. Your submit button can disable on that condition without any local state. If `onComplete` throws, `status` becomes `"error"` and `snapshot.error` holds the message — retry is built in. A 30-line contact form gets async submit handling and error recovery with zero extra code.
+The more important benefit is what the engine handles for you: while `onComplete` is running, `snapshot.pending.phase` is `"completing"`. Your submit button can disable on that condition without any local state. If `onComplete` throws, `status` becomes `"error"` and `snapshot.error` holds the message — retry is built in. A 30-line contact form gets async submit handling and error recovery with zero extra code.
 
 ```tsx
 function SubmitButton() {
@@ -44,9 +44,9 @@ function SubmitButton() {
   return (
     <button
       onClick={() => next()}
-      disabled={snapshot.status === "completing"}
+      disabled={snapshot.pending !== null}
     >
-      {snapshot.status === "completing" ? "Sending…" : "Send message"}
+      {snapshot.pending?.phase === "completing" ? "Sending…" : "Send message"}
     </button>
   );
 }
@@ -116,7 +116,7 @@ const checkout: PathDefinition<CheckoutData> = {
 };
 ```
 
-`goToStep("cart")` lets the user jump back from the payment screen without running `canMovePrevious` at every intermediate step. The `"completing"` / `"error"` status cycle on the confirmation screen manages the submit button state without any component-level loading flags. If the payment API returns an error, `status` is `"error"` and the user can retry — the engine does not reset the form data.
+`goToStep("cart")` lets the user jump back from the payment screen without running `canMovePrevious` at every intermediate step. The `pending` / `"error"` cycle on the confirmation screen manages the submit button state without any component-level loading flags. If the payment API returns an error, `status` is `"error"` and the user can retry — the engine does not reset the form data.
 
 ---
 
@@ -192,7 +192,7 @@ function TabBar() {
 }
 ```
 
-`step.status` gives `"current"` for the active tab, `"completed"` for tabs the user has already visited, and `"upcoming"` for those not yet reached — enough to drive active and visited styling with no extra state. The save button calls `next()` on the final tab, which triggers `onComplete`. The engine handles the `"completing"` / `"error"` cycle the same way it does for a wizard.
+`step.status` gives `"current"` for the active tab, `"completed"` for tabs the user has already visited, and `"upcoming"` for those not yet reached — enough to drive active and visited styling with no extra state. The save button calls `next()` on the final tab, which triggers `onComplete`. The engine handles the pending submit and the `"error"` state the same way it does for a wizard.
 
 `hasAttemptedNext` is per-step and persistent — switching back to a tab you previously filled in (and left via `validateOnLeave`) will show its errors immediately. Users can switch freely without being blocked; completion is gated by whether any step has errors when the final `next()` is called.
 

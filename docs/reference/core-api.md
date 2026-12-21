@@ -28,7 +28,8 @@ interface PathSnapshot<TData = PathData> { ... }
 | `isLastStep` | `boolean` | `true` when on the final step. Always `false` when a sub-path is active. |
 | `nestingLevel` | `number` | `0` for a top-level path; increments by 1 for each nested sub-path. |
 | `rootProgress` | `RootProgress \| undefined` | Progress summary of the root (top-level) path. Present only when `nestingLevel > 0`. |
-| `status` | `PathStatus` | Current engine activity. See the status table below. |
+| `status` | `PathStatus` | The engine's settled state: `"idle"`, `"completed"` or `"error"`. See the status table below. |
+| `pending` | `PendingNavigation \| null` | The navigation in flight, as `{ action, phase }`, or `null` when the engine is settled. Every other field describes the last committed state, so during a navigation they still describe the step the user is on. See [`PendingNavigation`](#pendingnavigation). |
 | `canMoveNext` | `boolean` | Synchronous evaluation of the current step's `canMoveNext` guard. `true` if no guard is defined or if the guard is async (optimistic default). |
 | `canMovePrevious` | `boolean` | Synchronous evaluation of the current step's `canMovePrevious` guard. |
 | `fieldErrors` | `Record<string, string>` | Map of field ID to error message for the current step. Empty object when no errors or no `fieldErrors` hook. |
@@ -39,30 +40,46 @@ interface PathSnapshot<TData = PathData> { ... }
 | `hasValidated` | `boolean` | `true` after `validate()` has been called on this engine. Unlike `hasAttemptedNext` it is global — it does not vary by step. Cleared by `start()` / `restart()`. Use `hasAttemptedNext \|\| hasValidated` to gate errors in tabbed shells where every step must reveal its errors at once. |
 | `stepEnteredAt` | `number` | `Date.now()` timestamp when the current step was entered. |
 | `hasPersistence` | `boolean` | `true` when the engine was constructed with `PathEngineOptions.hasPersistence: true` (`restoreOrStart` from `@daltonr/pathwrite-store` sets it for you). Shells use it to decide whether to promise the user that progress is saved. |
-| `error` | `{ message: string; phase: ErrorPhase; retryCount: number } \| null` | Details of the most recent async error. Non-null when `status === "error"`. `retryCount` starts at `0` and increments on each `retry()`. |
+| `error` | `{ message: string; action: PendingAction; phase: PendingPhase; retryCount: number } \| null` | Details of the most recent failed navigation. Non-null when `status === "error"`. `action` is the navigation that failed and `phase` is where it failed. `retryCount` starts at `0` and increments on each `retry()`. |
 | `formId` | `string \| undefined` | When the current step is a `StepChoice`, this is the ID of the selected inner step variant. `undefined` for regular steps. Use to decide which form component to render. |
 | `data` | `TData` | Copy of the current path data. Mutating this object has no effect on the engine. |
 
 ### `PathStatus` values
 
+`status` only ever holds a settled state. A navigation in flight is described by [`pending`](#pendingnavigation), not by `status`.
+
 | Value | Meaning |
 |---|---|
-| `"idle"` | Nothing in progress — navigation buttons should be enabled. |
-| `"entering"` | The `onEnter` hook is running on the new step. |
-| `"leaving"` | The `onLeave` hook is running on the current step. |
-| `"validating"` | A `canMoveNext` or `canMovePrevious` guard is running. |
-| `"completing"` | The `onComplete` callback is running (last step). |
+| `"idle"` | On a step, waiting for user input. A navigation may still be pending: check `pending` before enabling navigation buttons. |
 | `"completed"` | The path has finished and `completionBehaviour` is `"stayOnFinal"` (the default). The engine remains active: `snapshot()` returns a non-null snapshot with all steps marked completed, `progress === 1`, and `canMoveNext === false`. `PathShell` renders the completion panel. Call `engine.restart()` to start a new run. |
-| `"error"` | An async operation threw — `snapshot.error` has details. |
+| `"error"` | A navigation failed and committed nothing. `snapshot.error` has details. |
 
-### `ErrorPhase`
+### `PendingNavigation`
 
 ```typescript
-type ErrorPhase = Exclude<PathStatus, "idle" | "error">;
-// "entering" | "validating" | "leaving" | "completing" | "completed"
+interface PendingNavigation {
+  action: PendingAction;
+  phase: PendingPhase;
+}
+
+type PendingAction =
+  "start" | "startSubPath" | "next" | "previous" | "goToStep" | "goToStepChecked" | "cancel";
+
+type PendingPhase = "validating" | "leaving" | "entering" | "completing";
 ```
 
-The type of `snapshot.error.phase` — the status the engine was in when the operation threw. Pass it to [`errorPhaseMessage()`](#errorphasemessagephase) for a fallback message.
+| Phase | Running |
+|---|---|
+| `"validating"` | `canMoveNext` / `canMovePrevious` |
+| `"leaving"` | `onLeave`, or a parent step's `onSubPathCancel` |
+| `"entering"` | `shouldSkip` and `onEnter` of the step being entered |
+| `"completing"` | `onComplete`, or a parent step's `onSubPathComplete` |
+
+A navigation runs against a private draft and **commits atomically**: the new position, skipped steps and every hook's patch become visible in a single `stateChanged`, `resumed` or `completed` event, with `pending: null`. Each phase change also emits `stateChanged`, with the committed state plus the current `pending`. A snapshot pulled with `snapshot()` mid-flight always equals the last one emitted.
+
+If a guard or hook throws, the draft is dropped: committed state is unchanged, `status` becomes `"error"`, and `snapshot.error` records the `action` and the `phase` it failed in. The one exception is the root `start()` / `restart()`, which commits the first step immediately with `pending: { action: "start", phase: "entering" }`. There is no earlier state to keep on screen, so a failed first `onEnter` leaves that step showing the error.
+
+`PendingPhase` is also the type of `snapshot.error.phase`. Pass it to [`errorPhaseMessage()`](#errorphasemessagephase) for a fallback message.
 
 ### `StepSummary`
 
@@ -106,7 +123,7 @@ Available as `snapshot.rootProgress` when `nestingLevel > 0`. Always reflects th
 | `id` | `string` | required | Unique identifier for this path. Appears in events, serialized state, and sub-path callbacks. |
 | `title` | `string` | — | Optional display title for the path. Not read by the engine; available to shells and your own UI. |
 | `steps` | `(PathStep<TData> \| StepChoice<TData>)[]` | required | Ordered array of step definitions. A [`StepChoice`](#stepchoice) slot picks one of several inner steps at entry time. |
-| `onComplete` | `(data: TData) => void \| Promise<void>` | — | Called when the top-level path completes (user advances past the last step). Can be async — the engine sets `status` to `"completing"` while it runs. Not called for sub-paths; see `onSubPathComplete` on the parent step. |
+| `onComplete` | `(data: TData) => void \| Promise<void>` | — | Called when the top-level path completes (user advances past the last step). Can be async — `pending.phase` is `"completing"` while it runs. Not called for sub-paths; see `onSubPathComplete` on the parent step. |
 | `onCancel` | `(data: TData) => void \| Promise<void>` | — | Called when the top-level path is cancelled via `cancel()`. Not called for sub-paths; see `onSubPathCancel` on the parent step. |
 | `completionBehaviour` | `"stayOnFinal" \| "dismiss" \| "reset"` | `"stayOnFinal"` | Controls engine state after completion. See below. |
 
@@ -134,12 +151,14 @@ Available as `snapshot.rootProgress` when `nestingLevel > 0`. Always reflects th
 | `canMovePrevious` | `(ctx) => GuardResult \| Promise<GuardResult>` | Guard run by `previous()` (and by `goToStepChecked()` when moving backward). Defaults to allowed. |
 | `fieldErrors` | `(ctx) => FieldErrors` | Returns field ID → error message for the step. Evaluated synchronously on every snapshot (an async function is treated as `{}`). Surfaces as `snapshot.fieldErrors` with `undefined` values dropped. Use the key `"_"` for form-level messages. |
 | `fieldWarnings` | `(ctx) => FieldErrors` | Same shape as `fieldErrors`, but purely advisory — never affects `canMoveNext`. Surfaces as `snapshot.fieldWarnings`. |
-| `onEnter` | `(ctx) => Partial<TData> \| void \| Promise<…>` | Runs when the step is entered (`status === "entering"`). Return a patch to merge into the data. Use `ctx.isFirstEntry` to avoid overwriting data on re-entry. |
-| `onLeave` | `(ctx) => Partial<TData> \| void \| Promise<…>` | Runs after the guard passes and before the next step is entered (`status === "leaving"`). Return a patch to merge into the data. |
+| `onEnter` | `(ctx) => Partial<TData> \| void \| Promise<…>` | Runs when the step is entered (`pending.phase === "entering"`). Return a patch to merge into the data. Use `ctx.isFirstEntry` to avoid overwriting data on re-entry. |
+| `onLeave` | `(ctx) => Partial<TData> \| void \| Promise<…>` | Runs after the guard passes and before the next step is entered (`pending.phase === "leaving"`). Return a patch to merge into the data. |
 | `onSubPathComplete` | `(subPathId, subPathData, ctx, meta?) => Partial<TData> \| void \| Promise<…>` | Runs on the parent step when a sub-path launched from it completes. Receives the sub-path's ID and final data, the parent's context, and the `meta` passed to `startSubPath()`. Return a patch for the parent's data. |
 | `onSubPathCancel` | `(subPathId, subPathData, ctx, meta?) => Partial<TData> \| void \| Promise<…>` | Runs on the parent step when a sub-path launched from it is cancelled (`cancel()`, or `previous()` on its first step). Same arguments as `onSubPathComplete`, with the sub-path's data at the time of cancellation. |
 
-Hooks and guards that throw put the engine into `status === "error"` with `snapshot.error.phase` set to the phase that was running; see [`retry()`](#retry).
+Hooks and guards that throw put the engine into `status === "error"` with `snapshot.error.phase` set to the phase that was running, and nothing the navigation did is committed; see [`retry()`](#retry).
+
+Every hook's patch is applied only when its navigation commits. A hook may run more than once for one navigation, because [`retry()`](#retry) re-issues the whole navigation after a failure. So hooks with side effects, such as a POST in `onLeave`, must be idempotent.
 
 ### `PathStepContext`
 
@@ -227,13 +246,13 @@ Each value names the public method that triggered the `stateChanged` event. `"co
 
 | Event type | When fired | Payload |
 |---|---|---|
-| `stateChanged` | After every navigation, `setData`, `resetStep`, or `validate` call. May fire multiple times per operation as `snapshot.status` transitions through phases. | `cause: StateChangeCause`, `snapshot: PathSnapshot` |
+| `stateChanged` | After every navigation, `setData`, `resetStep`, or `validate` call. Fires once per `pending.phase` while a navigation is in flight, and again when it commits or fails. | `cause: StateChangeCause`, `snapshot: PathSnapshot` |
 | `completed` | When the top-level path finishes naturally (user advances past the last step). | `pathId: string`, `data: PathData` (final state) |
 | `cancelled` | When the top-level path is cancelled via `cancel()`. | `pathId: string`, `data: PathData` |
 | `suspended` | When `suspend()` is called on a settled engine. Signals the app to dismiss the UI; the engine's state is left intact. | `pathId: string`, `data: PathData` |
 | `resumed` | When a sub-path **completes** and the parent path is restored. Not emitted for a sub-path cancel. | `resumedPathId: string` (parent path ID), `fromSubPathId: string`, `snapshot: PathSnapshot` |
 
-> Cancelling a sub-path emits neither `cancelled` nor `resumed`: the parent is restored and `stateChanged` fires with cause `"cancel"` (once with `status: "leaving"` while `onSubPathCancel` runs, then with `status: "idle"`). The top-level `cancelled` event is only for the root path being cancelled.
+> Cancelling a sub-path emits neither `cancelled` nor `resumed`: the parent is restored and `stateChanged` fires with cause `"cancel"` (once with `pending: { action: "cancel", phase: "leaving" }` while the sub-path is still showing and `onSubPathCancel` runs, then with the parent committed and `pending: null`). The top-level `cancelled` event is only for the root path being cancelled.
 
 ---
 
@@ -268,7 +287,7 @@ Set `hasPersistence: true` when a `PathStore` is attached and will save progress
 engine.start(def: PathDefinition<TData>, data?: Partial<TData>): Promise<void>
 ```
 
-Start or restart a path. Throws if the definition has no steps. Emits `stateChanged` with cause `"start"` once `onEnter` completes on the first step.
+Start or restart a path. Throws if the definition has no steps. Commits the first step immediately and emits `stateChanged` with cause `"start"` and `pending: { action: "start", phase: "entering" }`, then emits again with `pending: null` once the first step's `onEnter` completes. If that `onEnter` throws, the first step stays committed with the error, and `retry()` re-runs it.
 
 If a path is already active (or completed), calling `start()` replaces it — sub-path stack included — without firing any lifecycle hooks on the old path. It never nests; use `startSubPath()` for that. Safe to call while a hook or guard of the old path is still running: the abandoned navigation never touches the new path. Clears `blockingError`, `hasAttemptedNext`, `hasValidated`, and any pending error / retry.
 
@@ -294,9 +313,11 @@ engine.next(): Promise<void>
 
 Advance one step forward. Marks the current step as attempted (`hasAttemptedNext`), runs `canMoveNext` on the current step, then `onLeave` and `onEnter`. If called on the last step (and `canMoveNext` allows), the path completes and emits `completed`.
 
-If `status !== "idle"` when called, the call is dropped immediately (concurrent navigation is debounced automatically). Calling it while `status === "error"` clears the error and starts a fresh navigation.
+If a navigation is pending (`pending !== null`) or the path has completed, the call is dropped immediately (concurrent navigation is debounced automatically). Calling it while `status === "error"` clears the error and starts a fresh navigation.
 
-If a guard or hook throws, the promise still resolves: the engine sets `snapshot.error`, moves to `status === "error"`, and stores the failed phase so [`retry()`](#retry) can re-run it. `previous()`, `goToStep()`, `goToStepChecked()`, and a sub-path `cancel()` all follow this same error / retry model.
+The step, the `onLeave` patch and the `onEnter` patch all commit together once `onEnter` finishes. Until then the snapshot keeps showing the current step, with `pending` set.
+
+If a guard or hook throws, the promise still resolves: nothing is committed, so the user stays on the current step, the engine sets `snapshot.error` and moves to `status === "error"`, and [`retry()`](#retry) can re-issue the navigation. `previous()`, `goToStep()`, `goToStepChecked()`, and a sub-path `cancel()` all follow this same error / retry model.
 
 ---
 
@@ -306,7 +327,7 @@ If a guard or hook throws, the promise still resolves: the engine sets `snapshot
 engine.previous(): Promise<void>
 ```
 
-Go back one step. Runs `canMovePrevious` under `status === "validating"`, then `onLeave` (`"leaving"`) and `onEnter` (`"entering"`) — the same phase contract as `next()`. A guard returning `{ allowed: false, reason }` sets `blockingError` and leaves the engine idle on the current step. No-op (silently returns) when already on the first step of a top-level path. Cancels a sub-path when called on the sub-path's first step, restoring the parent (see `cancel()`).
+Go back one step. Runs `canMovePrevious` (`pending.phase === "validating"`), then `onLeave` (`"leaving"`) and `onEnter` (`"entering"`) — the same phase and commit contract as `next()`. A guard returning `{ allowed: false, reason }` sets `blockingError` and leaves the engine idle on the current step. No-op (silently returns) when already on the first step of a top-level path. Cancels a sub-path when called on the sub-path's first step, restoring the parent (see `cancel()`).
 
 ---
 
@@ -316,11 +337,11 @@ Go back one step. Runs `canMovePrevious` under `status === "validating"`, then `
 engine.cancel(): Promise<void>
 ```
 
-Cancel the active path or sub-path. Only acts when the engine is settled (`"idle"` or `"error"`); otherwise the call is dropped.
+Cancel the active path or sub-path. Only acts when no navigation is pending and the path has not completed; otherwise the call is dropped.
 
 For a top-level path: clears the engine (`snapshot()` becomes `null`), emits `cancelled`, then awaits `onCancel` if defined.
 
-For a sub-path: pops it and restores the parent, emitting `stateChanged` with cause `"cancel"` — first with `status: "leaving"` while the parent step's `onSubPathCancel` runs, then with `status: "idle"`. No `cancelled` or `resumed` event is emitted. If `onSubPathCancel` throws, the engine enters `status === "error"` on the parent step and `retry()` re-runs the hook.
+For a sub-path: a navigation that pops it and restores the parent, emitting `stateChanged` with cause `"cancel"`. It emits first with `pending: { action: "cancel", phase: "leaving" }` while the sub-path is still showing and the parent step's `onSubPathCancel` runs, then once the parent is committed. No `cancelled` or `resumed` event is emitted. If `onSubPathCancel` throws, nothing is committed: the user stays in the sub-path with `status === "error"`, and `retry()` re-issues the cancel.
 
 ---
 
@@ -382,7 +403,7 @@ engine.startSubPath(
 ): Promise<void>
 ```
 
-Push a sub-path on top of the current active path. The parent is paused and preserved on the stack. Throws if no path is active; dropped (like any navigation) unless `status === "idle"`, so it cannot be launched from inside a hook such as `onEnter`. The optional `meta` object is passed back unchanged to `onSubPathComplete` and `onSubPathCancel` on the parent step.
+Push a sub-path on top of the current active path. The parent is paused and preserved on the stack. Throws if no path is active; dropped (like any navigation) while a navigation is pending, so it cannot be launched from inside a hook such as `onEnter`. The parent stays on screen, with `pending: { action: "startSubPath", phase: "entering" }`, until the sub-path's first `onEnter` finishes and the sub-path commits. If that `onEnter` throws, the sub-path is never pushed and the parent step shows the error. The optional `meta` object is passed back unchanged to `onSubPathComplete` and `onSubPathCancel` on the parent step.
 
 ---
 
@@ -392,7 +413,7 @@ Push a sub-path on top of the current active path. The parent is paused and pres
 engine.suspend(): Promise<void>
 ```
 
-Pause the path with the intent to return later. Only acts when the engine is settled (`status` is `"idle"` or `"error"`); otherwise it resolves without doing anything. It clears `snapshot.error` and any pending retry, sets `status` to `"idle"`, and emits a `suspended` event (`{ type: "suspended", pathId, data }`). All state and data are left intact — nothing is torn down.
+Pause the path with the intent to return later. Only acts when the engine is settled (no navigation pending, and `status` is `"idle"` or `"error"`); otherwise it resolves without doing anything. It clears `snapshot.error` and any pending retry, sets `status` to `"idle"`, and emits a `suspended` event (`{ type: "suspended", pathId, data }`). All state and data are left intact — nothing is torn down.
 
 Use it in the "Come back later" escalation once `snapshot.error.retryCount` has crossed your threshold. Listen for `suspended` to dismiss the UI (close the modal, navigate away); a persistence observer keeps the saved state, and `restoreOrStart()` from `@daltonr/pathwrite-store` resumes it when the user returns.
 
@@ -404,7 +425,17 @@ Use it in the "Come back later" escalation once `snapshot.error.retryCount` has 
 engine.retry(): Promise<void>
 ```
 
-Retry the last failed async operation when `snapshot.status === "error"`. Clears `snapshot.error`, increments `retryCount`, and re-runs only the phase that failed (the entry hook, the guard, the leave hook, `onComplete`, or `onSubPathCancel`). Events emitted by the re-run carry cause `"retry"`. No-op when there is no pending error.
+Re-issue the navigation that failed (`snapshot.error.action`) when `snapshot.status === "error"`. Clears `snapshot.error`, increments `retryCount`, and runs the navigation again from the start. A failed navigation committed nothing, so its guard and every hook before the failure run again. For example, a `next()` whose target's `onEnter` threw re-runs `canMoveNext`, `onLeave` and `onEnter`. Hooks with side effects must therefore be idempotent. Events emitted by the re-run carry cause `"retry"`. No-op when there is no pending error or while a navigation is pending.
+
+---
+
+#### `settled()`
+
+```typescript
+engine.settled(): Promise<PathSnapshot<TData> | null>
+```
+
+Resolves with the snapshot once no navigation is in flight (`snapshot.pending === null`). Resolves immediately when the engine is already settled. Useful in tests, during server rendering, and for persistence that must not capture a half-finished navigation.
 
 ---
 
@@ -414,7 +445,7 @@ Retry the last failed async operation when `snapshot.status === "error"`. Clears
 engine.validate(): void
 ```
 
-Mark the engine as validation-attempted without navigating. Sets `snapshot.hasValidated` to `true` and emits `stateChanged` with cause `"validate"`. Only acts when a path is active and the engine is settled (`"idle"` or `"error"`). Intended for an outer shell to reveal every inner step's errors at once (for example when the outer Next is clicked over a tabbed inner shell). Cleared by `start()` / `restart()`.
+Mark the engine as validation-attempted without navigating. Sets `snapshot.hasValidated` to `true` and emits `stateChanged` with cause `"validate"`. Only acts when a path is active and the engine is settled (no navigation pending, and `status` is `"idle"` or `"error"`). Intended for an outer shell to reveal every inner step's errors at once (for example when the outer Next is clicked over a tabbed inner shell). Cleared by `start()` / `restart()`.
 
 ---
 
@@ -477,7 +508,7 @@ PathEngine.fromState<TData>(
 ): PathEngine<TData>
 ```
 
-Reconstruct a working engine from serialized state. The engine is already positioned on the correct step — no `start()` call is needed. Throws if `state.version` is unsupported or if a path ID in the state (active path or any stack entry) is missing from `pathDefinitions`. Only settled statuses survive a restore: a state exported mid-navigation comes back as `"idle"`, `"completed"` is kept, and `"error"` is dropped (the retry closure is not serializable). Pass the same `observers` you would use on a fresh engine:
+Reconstruct a working engine from serialized state. The engine is already positioned on the correct step — no `start()` call is needed. Throws if `state.version` is unsupported or if a path ID in the state (active path or any stack entry) is missing from `pathDefinitions`. `exportState()` reads committed state only, so a state exported mid-navigation describes the step the user was on, not the one being entered. `"completed"` is kept and `"error"` is dropped (the failed navigation cannot be serialized for retry). States saved by older versions may carry a transient `_status` such as `"entering"`; it comes back as `"idle"`. Pass the same `observers` you would use on a fresh engine:
 
 ```typescript
 import { persistence } from "@daltonr/pathwrite-store";
@@ -640,10 +671,10 @@ The `ObserverStrategy` values and when `matchesStrategy` returns `true` for each
 ### `errorPhaseMessage(phase)`
 
 ```typescript
-function errorPhaseMessage(phase: string): string
+function errorPhaseMessage(phase: PendingPhase): string
 ```
 
-Converts an `error.phase` value (`ErrorPhase`) from `snapshot.error` into a human-readable fallback message. Used by `PathShell` to populate the error panel when no custom message is provided.
+Converts an `error.phase` value (`PendingPhase`) from `snapshot.error` into a human-readable fallback message. Used by `PathShell` to populate the error panel when no custom message is provided.
 
 | Phase | Message |
 |---|---|

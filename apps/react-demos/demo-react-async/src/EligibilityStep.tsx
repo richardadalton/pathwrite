@@ -5,8 +5,8 @@ export function EligibilityStep() {
   const { snapshot } = usePathContext<ApplicationData>();
   const snap = snapshot!;
 
-  // status === "validating" means canMoveNext is currently running.
-  const guardRunning = snap.status === "validating";
+  // pending?.phase === "validating" means canMoveNext is currently running.
+  const guardRunning = snap.pending?.phase === "validating";
   // blockingError is set when canMoveNext returns { allowed: false, reason }.
   // We render it here because the shell uses validationDisplay="inline".
   const blockingError = snap.hasAttemptedNext ? snap.blockingError : null;
@@ -43,8 +43,8 @@ export function EligibilityStep() {
         <p className="hint">
           <strong>What's happening:</strong> <code>canMoveNext</code> is async — it calls{" "}
           <code>services.checkEligibility()</code> and the engine awaits the result before deciding whether to
-          advance. While it runs, <code>snapshot.status === "validating"</code>, and the shell shows a CSS
-          spinner on the Next button. If blocked, the guard returns{" "}
+          advance. While it runs, <code>snapshot.pending?.phase === "validating"</code>, and the shell shows a
+          CSS spinner on the Next button. If blocked, the guard returns{" "}
           <code>{"{ allowed: false, reason }"}</code> and the shell renders{" "}
           <code>snapshot.blockingError</code> automatically.
         </p>

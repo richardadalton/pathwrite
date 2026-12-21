@@ -61,7 +61,7 @@ const snapshot = engine.snapshot();
 | `setData` | `(key, value) => Promise<void>` | Update a single data field; emits `stateChanged`. |
 | `resetStep` | `() => Promise<void>` | Revert data to what it was when the current step was entered. |
 | `startSubPath` | `(definition, data?, meta?) => Promise<void>` | Push a nested sub-path onto the stack. |
-| `retry` | `() => Promise<void>` | Re-run the operation that failed when `status === "error"`. |
+| `retry` | `() => Promise<void>` | Re-issue the navigation that failed when `status === "error"`, from the start. |
 | `suspend` | `() => Promise<void>` | Clear any error and emit `suspended`, leaving state intact for a later restore. |
 | `validate` | `() => void` | Set `snapshot.hasValidated` so every step can reveal its errors at once. |
 | `exportState` | `() => SerializedPathState \| null` | Return a plain JSON-serialisable snapshot of all engine state. |
@@ -93,12 +93,13 @@ Returned by `engine.snapshot()`. All properties are read-only.
 | `canMovePrevious` | `boolean` | Evaluated result of the current step's `canMovePrevious` guard. |
 | `isFirstStep` | `boolean` | `true` when `stepIndex === 0`. |
 | `isLastStep` | `boolean` | `true` when on the final step of a top-level path (always `false` inside a sub-path). |
-| `status` | `PathStatus` | Current engine state. Key values: `"idle"` (ready to navigate), `"completing"` (running `onComplete`), `"completed"` (path finished, engine still active with `stayOnFinal`), `"error"` (async operation failed). |
+| `status` | `PathStatus` | The settled state: `"idle"` (on a step), `"completed"` (path finished, engine still active with `stayOnFinal`) or `"error"` (a navigation failed and committed nothing). |
+| `pending` | `{ action; phase } \| null` | The navigation in flight, or `null` when settled. `phase` is `"validating"`, `"leaving"`, `"entering"` or `"completing"`. Every other field shows the last committed state until the navigation commits. Disable navigation while `pending !== null`. |
 | `blockingError` | `string \| null` | Reason string from a guard that returned `{ allowed: false, reason }`; `null` when there is none. |
 | `progress` | `number` | Completion fraction in the range `[0, 1]` (`1` for a single-step path). |
 | `isDirty` | `boolean` | `true` if any data field has changed since entering the current step. |
 | `hasAttemptedNext` | `boolean` | `true` once `next()` has been called on the current step; remembered per step until `start()` / `restart()`. |
-| `error` | `{ message; phase; retryCount } \| null` | Details of the failed operation when `status === "error"`. |
+| `error` | `{ message; action; phase; retryCount } \| null` | Details of the failed navigation when `status === "error"`. |
 
 ## defineServices
 

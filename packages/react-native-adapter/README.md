@@ -133,7 +133,7 @@ The API is identical to `@daltonr/pathwrite-react`. `usePath` creates an engine 
 | `resetStep()` | function | Restore the current step's data to what it was when the step was entered. Emits `stateChanged` with cause `"resetStep"`; no hooks run. |
 | `startSubPath(definition, data?, meta?)` | function | Push a sub-path. |
 | `restart()` | function | Tear down any active path (without firing hooks) and restart the root path with the `initialData` from the original `start()`. Takes no arguments; throws if nothing has been started. |
-| `retry()` | function | Re-run the operation that set `snapshot.error`. Increments `snapshot.error.retryCount` on repeated failure. No-op when there is no pending error. |
+| `retry()` | function | Re-issue the navigation that set `snapshot.error`, from the start: its guard and hooks run again. Increments `snapshot.error.retryCount` on repeated failure. No-op when there is no pending error. |
 | `suspend()` | function | Pause the path with intent to return. Emits `suspended`; all state and data are preserved. |
 | `validate()` | function | Set `snapshot.hasValidated` without navigating. Triggers all inline field errors simultaneously. Used to validate all tabs in a nested shell at once. |
 
@@ -172,7 +172,7 @@ All returned callbacks are referentially stable.
 | `restoreKey` | `string` | — | When set, the shell automatically saves its full state (data + active step) into the nearest outer `PathShell`'s data under this key on every change, and restores from it on remount. No-op on a top-level shell. The stored value also carries the inner engine's serialized state, so a remount restores in place: no `onEnter` / `onLeave` re-run, attempted / visited state kept. |
 | `services` | `unknown` | — | Arbitrary services object available to step components via `usePathContext<TData, TServices>().services`. |
 
-The default footer's Next/Complete button is never disabled because `canMoveNext` is false — only while the engine is busy (`status !== "idle"`). Tapping it on an invalid step runs `next()`, which marks the step as attempted and surfaces `fieldErrors` without navigating.
+The default footer's Next/Complete button is never disabled because `canMoveNext` is false — only while a navigation is pending (`pending !== null`). Tapping it on an invalid step runs `next()`, which marks the step as attempted and surfaces `fieldErrors` without navigating.
 
 `PathEngine` is re-exported from this package as a **type only**; import the class from `@daltonr/pathwrite-core` when you need to construct one.
 

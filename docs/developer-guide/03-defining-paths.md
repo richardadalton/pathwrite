@@ -33,7 +33,7 @@ The type parameter `<OnboardingData>` is the shape of the data object the engine
 
 **`id`** must be unique within your application. It appears in serialized state, analytics events, and sub-path callbacks, so choose something stable and descriptive.
 
-**`onComplete`** fires when the user reaches the end of the last step and calls `next()`. It receives the final accumulated data object. This is where you would call an API, navigate the router, or dispatch to your application's state manager. It can be async; the engine sets `snapshot.status` to `"completing"` while it runs.
+**`onComplete`** fires when the user reaches the end of the last step and calls `next()`. It receives the final accumulated data object. This is where you would call an API, navigate the router, or dispatch to your application's state manager. It can be async; `snapshot.pending.phase` is `"completing"` while it runs.
 
 **`onCancel`** fires when the path is cancelled via `engine.cancel()` (the shell's Cancel button calls this). It receives the data as it stood at the moment of cancellation. Pressing Back on the first step of a top-level path does *not* cancel it — `previous()` is a no-op there. (Back on the first step of a *sub-path* does cancel the sub-path and return to the parent, but that fires the parent step's `onSubPathCancel`, not this callback.)
 
@@ -166,7 +166,7 @@ The `reason` string is surfaced on `snapshot.blockingError`, which the default s
 )}
 ```
 
-`canMoveNext` can be async — the engine awaits it and sets `snapshot.status` to `"validating"` while it runs. Async guards and their UX implications are covered in Chapter 5.
+`canMoveNext` can be async — the engine awaits it, and `snapshot.pending.phase` is `"validating"` while it runs. Async guards and their UX implications are covered in Chapter 5.
 
 ### `shouldSkip` — dynamic step exclusion
 
@@ -218,7 +218,7 @@ These hooks fire as the user moves through the path. They are for side effects a
 }
 ```
 
-Both hooks can be async. The engine sets `snapshot.status` to `"entering"` or `"leaving"` while they run.
+Both hooks can be async. While they run, `snapshot.pending.phase` is `"entering"` or `"leaving"`, and the snapshot keeps showing the step the user is leaving. Their patches are applied together when the navigation commits, so a step never appears without the data its `onEnter` loads. If either hook throws, neither patch is applied and the user stays where they were. A retry runs both hooks again, so a hook with side effects (an API write, say) must be safe to repeat.
 
 ---
 
@@ -300,7 +300,7 @@ const checkoutPath: PathDefinition<CheckoutData> = {
 };
 ```
 
-If `onComplete` throws, the engine sets `snapshot.status` to `"error"` and populates `snapshot.error`. The shell renders an error state with a retry option; your definition's `onComplete` will be called again when the user retries.
+If `onComplete` throws, the engine sets `snapshot.status` to `"error"` and populates `snapshot.error`, and the user stays on the final step. The shell renders an error state with a retry option. A retry re-issues the whole `next()`: the last step's `canMoveNext` and `onLeave` run again, then `onComplete`. So make `onComplete` safe to repeat, for example by sending an idempotency key with the submission.
 
 ---
 

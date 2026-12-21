@@ -11,7 +11,7 @@ export default function EligibilityStep() {
   // Render it here because the shell uses validationDisplay="inline".
   const blockingError = createMemo(() => (snap().hasAttemptedNext ? snap().blockingError : null));
 
-  const guardRunning = createMemo(() => snap().status === "validating");
+  const guardRunning = createMemo(() => snap().pending?.phase === "validating");
 
   return (
     <Show when={ctx.snapshot()}>
@@ -46,8 +46,8 @@ export default function EligibilityStep() {
           <p class="hint">
             <strong>What's happening:</strong> <code>canMoveNext</code> is async — it calls{" "}
             <code>services.checkEligibility()</code> and the engine awaits the result before deciding whether
-            to advance. While it runs, <code>snapshot.status === "validating"</code>, and the shell shows a
-            CSS spinner on the Next button. If blocked, the guard returns{" "}
+            to advance. While it runs, <code>snapshot.pending?.phase === "validating"</code>, and the shell
+            shows a CSS spinner on the Next button. If blocked, the guard returns{" "}
             <code>{"{ allowed: false, reason }"}</code> and <code>snapshot.blockingError</code> is set.
           </p>
         </Show>

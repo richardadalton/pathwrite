@@ -80,7 +80,7 @@ Providing `PathFacade` in `providers: [PathFacade]` at the root `AppModule` or a
 | `goToStep(stepId)` | Jump directly to a step by ID. Calls `onLeave`/`onEnter`; bypasses guards and `shouldSkip`. |
 | `goToStepChecked(stepId)` | Jump to a step by ID, checking the current step's guard first. |
 | `resetStep()` | Restore the current step's data to what it was when the step was entered. Emits `stateChanged` with cause `"resetStep"`; no hooks run. |
-| `retry()` | Re-run the operation that set `snapshot().error`. Increments `retryCount` on repeated failure. No-op when there is no pending error. |
+| `retry()` | Re-issue the navigation that set `snapshot().error`, from the start: its guard and hooks run again. Increments `retryCount` on repeated failure. No-op when there is no pending error. |
 | `suspend()` | Pause the path with intent to return. Emits `suspended`; all state and data are preserved. |
 | `validate()` | Trigger inline validation on all steps without navigating. Sets `snapshot().hasValidated`. |
 | `adoptEngine(engine)` | Adopt an externally-managed `PathEngine` (e.g. from `restoreOrStart()`). The facade immediately reflects the engine's current state and forwards all subsequent events. |
@@ -141,7 +141,7 @@ export class DetailsStepComponent {
 | `resetStep()` | `Promise<void>` | Restore the current step's data to what it was when the step was entered. No hooks run. |
 | `goToStep(stepId, options?)` | `Promise<void>` | Jump to a step by ID (no guard check). |
 | `goToStepChecked(stepId, options?)` | `Promise<void>` | Jump to a step by ID (guard-checked). |
-| `retry()` | `Promise<void>` | Re-run the operation that set `snapshot().error`. |
+| `retry()` | `Promise<void>` | Re-issue the navigation that set `snapshot().error`, from the start: its guard and hooks run again. |
 | `suspend()` | `Promise<void>` | Pause with intent to return, preserving all state. Emits `suspended`. |
 | `validate()` | `void` | Mark the engine validated so every step shows inline errors without navigating. |
 | `services` | `TServices` | Services object passed to the nearest `<pw-shell>` via `[services]`. |
@@ -388,10 +388,10 @@ import {
       </ng-template>
 
       <ng-template pwShellFooter let-s let-actions="actions">
-        <button (click)="actions.previous()" [disabled]="s.isFirstStep || s.status !== 'idle'">
+        <button (click)="actions.previous()" [disabled]="s.isFirstStep || s.pending !== null">
           Back
         </button>
-        <button (click)="actions.next()" [disabled]="!s.canMoveNext || s.status !== 'idle'">
+        <button (click)="actions.next()" [disabled]="!s.canMoveNext || s.pending !== null">
           {{ s.isLastStep ? 'Submit' : 'Continue' }}
         </button>
       </ng-template>

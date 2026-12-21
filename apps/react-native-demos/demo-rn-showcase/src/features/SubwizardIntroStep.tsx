@@ -15,9 +15,9 @@ export function SubwizardIntroStep() {
         the sub-wizard completes or is cancelled.
       </Text>
       <TouchableOpacity
-        style={[styles.btn, snapshot.status !== "idle" && styles.btnDisabled]}
+        style={[styles.btn, snapshot.pending !== null && styles.btnDisabled]}
         onPress={() => startSubPath(subPath, {})}
-        disabled={snapshot.status !== "idle"}
+        disabled={snapshot.pending !== null}
         activeOpacity={0.8}
       >
         <Text style={styles.btnText}>Launch sub-wizard →</Text>

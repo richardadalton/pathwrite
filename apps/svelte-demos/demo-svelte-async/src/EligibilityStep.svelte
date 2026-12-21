@@ -7,7 +7,7 @@
   // validationDisplay="inline" suppresses the shell's blockingError rendering —
   // we render it here instead.
   let blockingError = $derived(ctx.snapshot?.hasAttemptedNext ? ctx.snapshot.blockingError : null);
-  let guardRunning = $derived(ctx.snapshot?.status === "validating");
+  let guardRunning = $derived(ctx.snapshot?.pending?.phase === "validating");
 </script>
 
 {#if ctx.snapshot}
@@ -40,8 +40,8 @@
       <p class="hint">
         <strong>What's happening:</strong> <code>canMoveNext</code> is async — it calls
         <code>services.checkEligibility()</code> and the engine awaits the result before deciding whether to
-        advance. While it runs, <code>snapshot.status === "validating"</code>, and the shell shows a CSS
-        spinner on the Next button. If blocked, we render
+        advance. While it runs, <code>snapshot.pending?.phase === "validating"</code>, and the shell shows a
+        CSS spinner on the Next button. If blocked, we render
         <code>snapshot.blockingError</code> here (since <code>validationDisplay="inline"</code>
         suppresses the shell's own rendering).
       </p>

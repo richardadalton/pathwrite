@@ -113,7 +113,7 @@ export class MyWizardComponent { }
 | `goToStepChecked(stepId)` | Jump to a step by ID, checking the current step's guard first. |
 | `setData(key, value)` | Update a single data field. Type-safe when `TData` is specified. |
 | `resetStep()` | Restore the current step's data to what it was when the step was entered. Emits `stateChanged` with cause `"resetStep"`; no hooks run. |
-| `retry()` | Re-run the operation that set `snapshot().error`. Increments `retryCount` on repeated failure. No-op when there is no pending error. |
+| `retry()` | Re-issue the navigation that set `snapshot().error`, from the start: its guard and hooks run again. Increments `retryCount` on repeated failure. No-op when there is no pending error. |
 | `suspend()` | Pause the path with intent to return. Emits `suspended`; all state and data are preserved. |
 | `startSubPath(definition, data?, meta?)` | Push a sub-path. `meta` is returned to `onSubPathComplete`/`onSubPathCancel`. |
 | `adoptEngine(engine)` | Adopt an externally-managed `PathEngine` (e.g. from `restoreOrStart()`). |
@@ -165,8 +165,8 @@ Use `pwShellHeader` and `pwShellFooter` templates (`PathShellHeaderDirective`, `
     <p>Step {{ s.stepIndex + 1 }} of {{ s.stepCount }} — {{ s.stepTitle }}</p>
   </ng-template>
   <ng-template pwShellFooter let-s let-actions="actions">
-    <button (click)="actions.previous()" [disabled]="s.isFirstStep || s.status !== 'idle'">Back</button>
-    <button (click)="actions.next()" [disabled]="s.status !== 'idle'">{{ s.isLastStep ? 'Submit' : 'Continue' }}</button>
+    <button (click)="actions.previous()" [disabled]="s.isFirstStep || s.pending !== null">Back</button>
+    <button (click)="actions.next()" [disabled]="s.pending !== null">{{ s.isLastStep ? 'Submit' : 'Continue' }}</button>
   </ng-template>
   <ng-template pwStep="job-application:details"><app-details-step /></ng-template>
 </pw-shell>

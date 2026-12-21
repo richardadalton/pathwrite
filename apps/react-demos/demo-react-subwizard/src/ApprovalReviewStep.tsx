@@ -50,7 +50,7 @@ export function ApprovalReviewStep() {
                 <button
                   type="button"
                   className="btn-review"
-                  disabled={snap.status !== "idle"}
+                  disabled={snap.pending !== null}
                   onClick={() => launchReview(approver.id, approver.name)}
                 >
                   Review →

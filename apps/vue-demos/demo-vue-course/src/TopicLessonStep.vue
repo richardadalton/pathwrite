@@ -52,7 +52,7 @@ async function openDrilldown() {
       <button
         type="button"
         class="btn-secondary"
-        :disabled="snapshot?.status !== 'idle'"
+        :disabled="snapshot?.pending !== null"
         @click="openDrilldown"
       >
         Open Drilldown

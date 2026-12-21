@@ -70,7 +70,7 @@ const allDone = computed(
             <button
               type="button"
               class="btn-review"
-              :disabled="snapshot?.status !== 'idle'"
+              :disabled="snapshot?.pending !== null"
               @click="launchReview(approver.id, approver.name)"
             >
               Review →

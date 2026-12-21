@@ -66,11 +66,11 @@ When `next()` is called, the engine follows a precise sequence. Understanding th
 
 If the guard returns `{ allowed: false, reason }`, the engine updates the snapshot with the reason surfaced as `blockingError`, marks this step as attempted (`hasAttemptedNext` becomes `true`), and stops. No hooks fire. The user stays on the current step.
 
-If the guard is async, the engine enters `"validating"` status while it waits. Navigation controls should be disabled during this time. The full async flow is covered in Chapter 5.
+If the guard is async, `snapshot.pending` reports `{ action: "next", phase: "validating" }` while it waits. Navigation controls should be disabled during this time. The full async flow is covered in Chapter 5.
 
 **2. `onLeave` fires on the departing step.**
 
-The hook can return a partial data patch, which the engine merges into the path data. The user is still considered to be on the departing step at this point. Throwing from `onLeave` will set `status` to `"error"`.
+The hook can return a partial data patch. The engine holds the patch until the navigation commits in step 5. The user is still on the departing step at this point. Throwing from `onLeave` sets `status` to `"error"` and commits nothing.
 
 **3. `shouldSkip` is evaluated on each candidate next step.**
 
@@ -80,45 +80,51 @@ The engine walks forward through the step array, calling `shouldSkip` on each st
 
 Like `onLeave`, `onEnter` can return a data patch. It receives a `PathStepContext` with `isFirstEntry: true` on the first visit, which lets you distinguish initial setup from back-navigation re-entry.
 
-**5. A new snapshot is emitted.**
+**5. The navigation commits.**
 
-The engine emits a `stateChanged` event with `cause: "next"`. Any subscribed framework adapter (the `usePath()` hook, the Angular `PathFacade`, etc.) picks this up and re-renders.
+Until now the snapshot has kept showing the departing step, with `snapshot.pending` describing the navigation's progress. Now the new step, the skipped steps and both hooks' patches become visible together, `pending` returns to `null`, and the engine emits a `stateChanged` event with `cause: "next"`. Any subscribed framework adapter (the `usePath()` hook, the Angular `PathFacade`, etc.) picks this up and re-renders. If any stage threw, none of this happens: the user stays where they were, with `status: "error"`.
 
 This sequence applies in both directions for `previous()`, with `canMovePrevious` substituted for `canMoveNext` and the step array walked backward.
 
 ---
 
-## Status transitions
+## Status and pending navigation
 
-The `snapshot.status` property tells you what the engine is doing right now. It has more values than you might expect:
+Two snapshot fields describe what the engine is doing. `snapshot.status` holds only settled states:
 
 | Status | Meaning |
 |---|---|
 | `"idle"` | On a step, waiting for user input |
-| `"entering"` | The `onEnter` hook is running |
-| `"validating"` | A `canMoveNext` or `canMovePrevious` guard is running |
-| `"leaving"` | The `onLeave` hook is running |
-| `"completing"` | The path's `onComplete` callback is running |
-| `"error"` | An async operation threw — see `snapshot.error` |
+| `"completed"` | The path finished and stays on its final step (`completionBehaviour: "stayOnFinal"`) |
+| `"error"` | A navigation failed and committed nothing — see `snapshot.error` |
 
-For most navigation UI, the practical rule is: disable controls whenever `status !== "idle"`. The engine does not queue navigation calls — if a call arrives while the engine is busy, it returns immediately without effect. Keeping buttons disabled prevents users from triggering this case.
+`snapshot.pending` describes a navigation in flight, or is `null` when nothing is running. It names the action and the phase it is in:
+
+| `pending.phase` | Running |
+|---|---|
+| `"validating"` | A `canMoveNext` or `canMovePrevious` guard |
+| `"leaving"` | `onLeave`, or a parent step's `onSubPathCancel` |
+| `"entering"` | `shouldSkip` and `onEnter` of the step being entered |
+| `"completing"` | `onComplete`, or a parent step's `onSubPathComplete` |
+
+For most navigation UI, the practical rule is: disable controls whenever `pending !== null`. The engine does not queue navigation calls — if a call arrives while a navigation is pending, it returns immediately without effect. Keeping buttons disabled prevents users from triggering this case.
 
 ```tsx
 <button
   onClick={() => next()}
-  disabled={snapshot.status !== "idle" || !snapshot.canMoveNext}
+  disabled={snapshot.pending !== null || !snapshot.canMoveNext}
 >
   Next
 </button>
 <button
   onClick={() => previous()}
-  disabled={snapshot.status !== "idle" || !snapshot.canMovePrevious}
+  disabled={snapshot.pending !== null || !snapshot.canMovePrevious}
 >
   Back
 </button>
 ```
 
-The `"validating"` status is the async guard state. During it, the engine is waiting for a `canMoveNext` promise to resolve. Chapter 5 covers how to handle this in the UI.
+A `"validating"` phase is the async guard state: the engine is waiting for a `canMoveNext` promise to resolve. Chapter 5 covers how to handle this in the UI.
 
 ---
 
