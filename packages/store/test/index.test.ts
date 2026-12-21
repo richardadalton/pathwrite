@@ -466,6 +466,8 @@ class SlowStore {
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
+// Generated too: P2 and P3 in persistence.properties.test.ts. Keep both: the
+// examples say what happens; the properties say it holds everywhere.
 describe("persistence — no change is lost behind a slow save", () => {
   const threeSteps: PathDefinition = { id: "p", steps: [{ id: "s1" }, { id: "s2" }, { id: "s3" }] };
 
@@ -557,6 +559,8 @@ class MemoryStore {
   }
 }
 
+// Generated too: P1 and P4 in persistence.properties.test.ts. Keep both: the
+// examples say what happens; the properties say it holds everywhere.
 describe("persistence onComplete — the audit record never resumes a finished path", () => {
   const twoSteps: PathDefinition = { id: "audit", steps: [{ id: "a" }, { id: "b" }] };
 
@@ -674,6 +678,8 @@ describe("persistence onComplete — the audit record never resumes a finished p
 // restoreOrStart falls back to a fresh start on corrupt / stale state (S3)
 // ---------------------------------------------------------------------------
 
+// Generated too: P5 in persistence.properties.test.ts. Keep both: the
+// examples say what happens; the properties say it holds everywhere.
 describe("restoreOrStart — an unusable record never stops the app starting", () => {
   const path: PathDefinition = { id: "p", steps: [{ id: "a" }, { id: "b" }] };
   const good: SerializedPathState = {
@@ -825,6 +831,8 @@ describe("HttpStore — every HeadersInit form reaches the request", () => {
 // onNext saves when a sub-path returns to its parent (review finding S5)
 // ---------------------------------------------------------------------------
 
+// Generated too: P3 in persistence.properties.test.ts. Keep both: the
+// examples say what happens; the properties say it holds everywhere.
 describe("persistence onNext — returning from a sub-path is persisted", () => {
   const parent: PathDefinition = {
     id: "parent",
@@ -926,6 +934,8 @@ class SlowDeleteStore {
   }
 }
 
+// Generated too: P4 in persistence.properties.test.ts. Keep both: the
+// examples say what happens; the properties say it holds everywhere.
 describe("persistence — a save queued before completion does not run after it", () => {
   // A save requested before the path completed, still waiting behind a slow
   // one, used to run after `completed` and write the finished path once more
@@ -982,6 +992,8 @@ class GatedStore {
   }
 }
 
+// Generated too: P1 and P3 in persistence.properties.test.ts. Keep both: the
+// examples say what happens; the properties say it holds everywhere.
 describe("persistence — a completion delete never outlives the next session", () => {
   const resetting: PathDefinition = {
     id: "kiosk",
@@ -1054,6 +1066,8 @@ describe("persistence — a completion delete never outlives the next session", 
 // persistence().flush() / dispose() (review: debounce timer outlives the host)
 // ---------------------------------------------------------------------------
 
+// Generated too: P3 in persistence.properties.test.ts. Keep both: the
+// examples say what happens; the properties say it holds everywhere.
 describe("persistence — flush() and dispose()", () => {
   const twoSteps: PathDefinition = { id: "p", steps: [{ id: "a" }, { id: "b" }] };
   beforeEach(() => {
