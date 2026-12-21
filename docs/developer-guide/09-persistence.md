@@ -272,7 +272,7 @@ When a path completes, the `persistence` observer automatically calls `store.del
 
 ### Flushing and disposing
 
-`persistence()` returns the observer with two extra methods. `flush()` saves right now — cancelling any pending debounce window — and resolves once every queued store operation has landed; call it from a `beforeunload` or `visibilitychange` handler, or before the host component unmounts, so a debounced save is never lost. `dispose()` cancels a pending debounce window and makes the observer ignore every later event, so a timer never outlives the component that created it.
+`persistence()` returns the observer with two extra methods. `flush()` saves right now — cancelling any pending debounce window — and resolves once every queued store operation has landed; call it from a `beforeunload` or `visibilitychange` handler, or before the host component unmounts, so a debounced save is never lost. A save that failed is not counted as saved, so the next `flush()` writes that state again; and once the path has completed, `flush()` writes nothing, so it never brings back the record of a finished path. `dispose()` cancels a pending debounce window and makes the observer ignore every later event, so a timer never outlives the component that created it.
 
 ```typescript
 const saver = persistence({ store, key, strategy: "onEveryChange", debounceMs: 500 });

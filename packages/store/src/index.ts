@@ -317,6 +317,14 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
   // and offers a resume into a path whose onComplete has already run. Cleared
   // when a new path starts, so completionBehaviour "reset" persists again.
   let finished = false;
+  // Bumped on every completion. A save waits in the queue tagged with the
+  // session it was requested in, and one requested before completion never
+  // runs after it. That covers two cases: with the path finished it would
+  // write the finished path again after `completed`; and with
+  // completionBehaviour "reset" the new session's save request was folded
+  // into it (`saveQueued`), so it ran *ahead of* the completion delete,
+  // wrote the new session, and the delete then wiped it.
+  let session = 0;
 
   /** Runs `op` after every previously queued operation, whether they succeeded or not. */
   const enqueue = (op: () => Promise<void>): Promise<void> => {
@@ -330,7 +338,9 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
     if (finished) return queue;
     if (saveQueued) return queue;
     saveQueued = true;
+    const requestedIn = session;
     return enqueue(async () => {
+      if (requestedIn !== session) return; // requested before a completion
       saveQueued = false;
       changedSinceSave = false;
       const state = engine.exportState();
@@ -339,6 +349,11 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
         await options.store.save(options.key, state);
         options.onSaveSuccess?.();
       } catch (error) {
+        // A failed save is not a save: what it carried is still unsaved, so
+        // the next flush() (or strategy event) writes it again. Clearing the
+        // flag for good left the store a step behind the engine after a 503,
+        // and the flush() an app runs on beforeunload wrote nothing.
+        changedSinceSave = true;
         const err = error instanceof Error ? error : new Error(String(error));
         options.onSaveError?.(err);
       }
@@ -405,6 +420,16 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
         // than resume it. The engine still holds the finished path for
         // "stayOnFinal" / "reset"; for "dismiss" it is already gone, so the
         // record is synthesised from the event.
+        //
+        // It goes through the queue like every other write, and latches
+        // `finished`. Written directly, it raced a flush() still on the wire
+        // (a visibilitychange handler, an unmount): that older "idle" save
+        // landed after it and overwrote it, so the next session resumed the
+        // final step and Next ran onComplete a second time.
+        finished = true;
+        session++;
+        saveQueued = false;
+        changedSinceSave = false;
         const exported = engine.exportState();
         const finalState: SerializedPathState = {
           ...(exported ?? {
@@ -417,13 +442,15 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
           data: event.data,
           _status: "completed",
         };
-        options.store
-          .save(options.key, finalState)
-          .then(() => options.onSaveSuccess?.())
-          .catch((error) => {
+        enqueue(async () => {
+          try {
+            await options.store.save(options.key, finalState);
+            options.onSaveSuccess?.();
+          } catch (error) {
             const err = error instanceof Error ? error : new Error(String(error));
             options.onSaveError?.(err);
-          });
+          }
+        });
       }
       return;
     }
@@ -437,6 +464,8 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
       }
       changedSinceSave = false;
       finished = true;
+      session++;
+      saveQueued = false;
       performDelete(event);
       return;
     }

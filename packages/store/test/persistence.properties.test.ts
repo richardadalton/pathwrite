@@ -1,23 +1,177 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import fc from "fast-check";
 import { PathEngine } from "@daltonr/pathwrite-core";
 import type { PathDefinition, PathStore, SerializedPathState } from "@daltonr/pathwrite-core";
-import { persistence, restoreOrStart } from "../src/index";
+import { AsyncStorageStore, HttpStore, LocalStorageStore, persistence, restoreOrStart } from "../src/index";
 import { captureExpectedConsole } from "#test-utils/console";
+import { propertyRuns } from "#test-utils/parity";
+import { arbRun, emptyReached, MemoryStore, runCase } from "./persistence-harness";
+import type { Target } from "./persistence-harness";
 
-// The tombstone test forces the completion delete to fail, which the observer
-// reports with console.warn. Expected here; anything else still fails.
+// Failing completion deletes are reported with console.warn, and the generated
+// runs fail them on purpose. Expected here; anything else still fails.
 beforeEach(() => {
-  captureExpectedConsole(["Failed to delete saved state after completion"]);
+  captureExpectedConsole([
+    "Failed to delete saved state after completion",
+    "Failed to mark saved state completed after a failed delete",
+    // The generated paths may have an async guard; the engine says so once.
+    "Async guard detected",
+  ]);
 });
 
 /**
- * Invariants for persistence.
+ * Properties of persistence, generated over strategy x debounce x completion
+ * behaviour x command sequence x store latency and faults
+ * (docs/proposals/store-properties.md). Each run is checked for:
  *
- * Named "invariants" rather than "properties": these state guarantees but drive
- * them with fixed scenarios, not generated ones. Generating over the real space
- * — strategy x debounce x event sequence x store latency — is the stronger
- * version and is not done here.
+ * - P1. One store operation at a time, for a key.
+ * - P2. Saves land in order: none carries older state than the one before.
+ * - P3. What the engine settled on is stored at rest: after flush(), exactly;
+ *       without it, at least as recent as the last event the strategy saves on.
+ * - P4. A finished path stays finished: nothing resumable is written after
+ *       completion, and the next session neither resumes it nor submits again.
+ * - P5. A load that failed without reading the record never deletes it.
  *
+ * The fixed scenarios further down came first, as invariants driven by one
+ * scenario each, and stay as readable examples.
+ */
+describe("persistence properties over generated runs", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("P1-P5 hold over the probe store", async () => {
+    const reached = emptyReached();
+    await fc.assert(
+      fc.asyncProperty(arbRun, async (run) => {
+        const inner = new MemoryStore();
+        const violations = await runCase(
+          run,
+          { inner, peek: async () => inner.records.get("k") ?? null },
+          reached
+        );
+        if (violations.length) throw new Error(violations.slice(0, 5).join("\n"));
+      }),
+      // 2000, not the 500 D6 proposed: two planted defects (the finished
+      // latch never set, and a save queued before completion still running)
+      // were caught in 3 of 5 runs at 500 and 5 of 5 at 2000, which takes
+      // about a second.
+      { numRuns: propertyRuns(2000) }
+    );
+    // A property that never reaches the state it is about verifies nothing.
+    for (const [name, count] of Object.entries(reached))
+      expect(count, `no generated run reached: ${name}`).toBeGreaterThan(0);
+  }, 120_000);
+
+  // The probe stands in for any store. These check the built-in ones keep the
+  // contract it assumes (D2): each round-trips state exactly, and its own
+  // load failures are told apart (a fault in its backend leaves the record;
+  // a stored value that is not JSON may be cleared).
+  it.each([
+    ["LocalStorageStore", localStorageTarget],
+    ["AsyncStorageStore", asyncStorageTarget],
+    ["HttpStore", httpTarget],
+  ] as const)(
+    "P1-P5 hold over %s",
+    async (_name, makeTarget) => {
+      const reached = emptyReached();
+      await fc.assert(
+        fc.asyncProperty(arbRun, async (run) => {
+          const violations = await runCase(run, makeTarget(), reached);
+          if (violations.length) throw new Error(violations.slice(0, 5).join("\n"));
+        }),
+        { numRuns: propertyRuns(200) }
+      );
+      expect(reached.completions, "no generated run reached a completion").toBeGreaterThan(0);
+      expect(reached.transientLoads, "no generated run reached a transient load fault").toBeGreaterThan(0);
+    },
+    120_000
+  );
+});
+
+/** One stored record in a string backend, as the built-in stores keep it. */
+function peekOnly(backend: Map<string, string>) {
+  return async () => {
+    const raw = [...backend.values()][0];
+    return raw === undefined ? null : (JSON.parse(raw) as SerializedPathState);
+  };
+}
+
+function corrupt(backend: Map<string, string>) {
+  for (const k of backend.keys()) backend.set(k, "{not json");
+}
+
+function localStorageTarget(): Target {
+  const backend = new Map<string, string>();
+  let unavailable = false;
+  const inner = new LocalStorageStore({
+    storage: {
+      getItem: (k) => {
+        if (unavailable) throw new Error("SecurityError: The operation is insecure.");
+        return backend.get(k) ?? null;
+      },
+      setItem: (k, v) => void backend.set(k, v),
+      removeItem: (k) => void backend.delete(k),
+    },
+  });
+  return {
+    inner,
+    peek: peekOnly(backend),
+    breakLoad: (kind) => (kind === "transient" ? (unavailable = true) : corrupt(backend)),
+  };
+}
+
+function asyncStorageTarget(): Target {
+  const backend = new Map<string, string>();
+  let unavailable = false;
+  const inner = new AsyncStorageStore({
+    storage: {
+      getItem: async (k) => {
+        if (unavailable) throw new Error("AsyncStorage: database is locked");
+        return backend.get(k) ?? null;
+      },
+      setItem: async (k, v) => void backend.set(k, v),
+      removeItem: async (k) => void backend.delete(k),
+    },
+  });
+  return {
+    inner,
+    peek: peekOnly(backend),
+    breakLoad: (kind) => (kind === "transient" ? (unavailable = true) : corrupt(backend)),
+  };
+}
+
+/** HttpStore over a fake server holding one string body per URL. */
+function httpTarget(): Target {
+  const backend = new Map<string, string>();
+  let unavailable = false;
+  const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    if (method === "PUT") {
+      backend.set(url, String(init?.body));
+      return new Response(null, { status: 204 });
+    }
+    if (method === "DELETE") {
+      const had = backend.delete(url);
+      return new Response(null, { status: had ? 200 : 404 });
+    }
+    if (unavailable) return new Response(null, { status: 503, statusText: "Service Unavailable" });
+    const body = backend.get(url);
+    return body === undefined ? new Response(null, { status: 404 }) : new Response(body, { status: 200 });
+  }) as typeof fetch;
+  const inner = new HttpStore({ baseUrl: "https://api.example.test", fetch: fakeFetch });
+  return {
+    inner,
+    peek: peekOnly(backend),
+    breakLoad: (kind) => (kind === "transient" ? (unavailable = true) : corrupt(backend)),
+  };
+}
+
+/*
  * This package had no property or invariant tests. Its existing suite is
  * example-based, and in at least one case an example encoded a defect as
  * correct: the test for a failing `load` asserts that the record is deleted,

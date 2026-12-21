@@ -466,6 +466,8 @@ class SlowStore {
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
+// Generated too: P2 and P3 in persistence.properties.test.ts. Keep both: the
+// examples say what happens; the properties say it holds everywhere.
 describe("persistence — no change is lost behind a slow save", () => {
   const threeSteps: PathDefinition = { id: "p", steps: [{ id: "s1" }, { id: "s2" }, { id: "s3" }] };
 
@@ -557,6 +559,8 @@ class MemoryStore {
   }
 }
 
+// Generated too: P1 and P4 in persistence.properties.test.ts. Keep both: the
+// examples say what happens; the properties say it holds everywhere.
 describe("persistence onComplete — the audit record never resumes a finished path", () => {
   const twoSteps: PathDefinition = { id: "audit", steps: [{ id: "a" }, { id: "b" }] };
 
@@ -615,6 +619,38 @@ describe("persistence onComplete — the audit record never resumes a finished p
     expect(s.data).toEqual({ name: "" });
   });
 
+  // The audit record must be the last write. It used to bypass the queue, so a
+  // flush() still on the wire when the path completed (a visibilitychange
+  // handler, an unmount) landed after it and overwrote it with the final step
+  // as "idle": the next session resumed there, and Next ran onComplete again.
+  it("a flush() in flight at completion lands before the audit record, not over it", async () => {
+    let completions = 0;
+    const store = new SlowStore();
+    const obs = persistence({ store, key: "k", strategy: "onComplete" });
+    const engine = new PathEngine({ observers: [obs] });
+    await engine.start({
+      ...twoSteps,
+      onComplete: () => {
+        completions++;
+      },
+    });
+    await engine.next();
+    const flushed = obs.flush(); // a save of step b, on a slow network
+    await engine.next(); // completes
+    expect(completions).toBe(1);
+    expect(store.inFlight, "the audit record started while the flush was on the wire").toBe(1);
+    while (store.inFlight) {
+      store.release();
+      await flush();
+    }
+    await flushed;
+    expect(store.saved.map((s) => s._status)).toEqual(["idle", "completed"]);
+
+    // And once the path is finished, flush() has nothing more to write.
+    await obs.flush();
+    expect(store.saved).toHaveLength(2);
+  });
+
   it("restoreOrStart also starts fresh for a record written by an older version (currentStepIndex: -1)", async () => {
     const store = new MemoryStore();
     store.records.set("k", {
@@ -642,6 +678,8 @@ describe("persistence onComplete — the audit record never resumes a finished p
 // restoreOrStart falls back to a fresh start on corrupt / stale state (S3)
 // ---------------------------------------------------------------------------
 
+// Generated too: P5 in persistence.properties.test.ts. Keep both: the
+// examples say what happens; the properties say it holds everywhere.
 describe("restoreOrStart — an unusable record never stops the app starting", () => {
   const path: PathDefinition = { id: "p", steps: [{ id: "a" }, { id: "b" }] };
   const good: SerializedPathState = {
@@ -793,6 +831,8 @@ describe("HttpStore — every HeadersInit form reaches the request", () => {
 // onNext saves when a sub-path returns to its parent (review finding S5)
 // ---------------------------------------------------------------------------
 
+// Generated too: P3 in persistence.properties.test.ts. Keep both: the
+// examples say what happens; the properties say it holds everywhere.
 describe("persistence onNext — returning from a sub-path is persisted", () => {
   const parent: PathDefinition = {
     id: "parent",
@@ -894,6 +934,66 @@ class SlowDeleteStore {
   }
 }
 
+// Generated too: P4 in persistence.properties.test.ts. Keep both: the
+// examples say what happens; the properties say it holds everywhere.
+describe("persistence — a save queued before completion does not run after it", () => {
+  // A save requested before the path completed, still waiting behind a slow
+  // one, used to run after `completed` and write the finished path once more
+  // before the delete. Harmless at rest, but a write of a finished path all
+  // the same, and the kind P4 forbids.
+  it("only the delete follows completion", async () => {
+    const threeSteps: PathDefinition = { id: "p", steps: [{ id: "s1" }, { id: "s2" }, { id: "s3" }] };
+    const store = new SlowStore();
+    const obs = persistence({ store, key: "k", strategy: "onNext" });
+    const engine = new PathEngine({ observers: [obs] });
+    await engine.start(threeSteps);
+    await engine.next(); // save of s2, in flight
+    await engine.next(); // save of s3, queued behind it
+    await engine.next(); // completes: the delete is queued last
+    while (store.inFlight) {
+      store.release();
+      await flush();
+    }
+    await obs.flush();
+    expect(store.saved.map((s) => s.currentStepIndex)).toEqual([1]);
+  });
+});
+
+/** Holds every operation until released, and records the order they land in. */
+class GatedStore {
+  records = new Map<string, SerializedPathState>();
+  completed: string[] = [];
+  private gates: Array<() => void> = [];
+  private hold<T>(kind: string, op: () => T): Promise<T> {
+    return new Promise<T>((resolve) =>
+      this.gates.push(() => {
+        this.completed.push(kind);
+        resolve(op());
+      })
+    );
+  }
+  save(key: string, state: SerializedPathState) {
+    return this.hold("save", () => void this.records.set(key, JSON.parse(JSON.stringify(state))));
+  }
+  load(key: string) {
+    return Promise.resolve(this.records.get(key) ?? null);
+  }
+  delete(key: string) {
+    return this.hold("delete", () => void this.records.delete(key));
+  }
+  /** Releases operations one at a time, in order, until none is waiting. */
+  async releaseAll() {
+    for (let i = 0; i < 50; i++) {
+      await flush();
+      const next = this.gates.shift();
+      if (!next) return;
+      next();
+    }
+  }
+}
+
+// Generated too: P1 and P3 in persistence.properties.test.ts. Keep both: the
+// examples say what happens; the properties say it holds everywhere.
 describe("persistence — a completion delete never outlives the next session", () => {
   const resetting: PathDefinition = {
     id: "kiosk",
@@ -924,6 +1024,26 @@ describe("persistence — a completion delete never outlives the next session", 
     expect(store.records.get("k")?._status).toBe("idle");
   });
 
+  // Found by the generated properties (P3). A save already waiting in the
+  // queue when the path completed sat *ahead* of the completion delete, and
+  // the new session's save request was folded into it: it wrote the new
+  // session, the delete then wiped it, and nothing was left to save it again.
+  it("a save waiting at completion does not swallow the new session's save", async () => {
+    const store = new GatedStore();
+    const obs = persistence({ store, key: "k", strategy: "onEveryChange" });
+    const engine = new PathEngine({ observers: [obs] });
+    await engine.start(resetting); // save of a, held
+    await engine.next(); // → b: a save requested, waiting behind it
+    await engine.next(); // completes → delete → restart → the new session's save
+    await store.releaseAll();
+    await obs.flush();
+    await store.releaseAll();
+
+    expect(store.completed.at(-1)).toBe("save");
+    expect(store.records.get("k")?.currentStepIndex).toBe(0);
+    expect(store.records.get("k")?._status).toBe("idle");
+  });
+
   it("with onNext the first next() of the new session also lands after the delete", async () => {
     const store = new SlowDeleteStore();
     const engine = new PathEngine({ observers: [persistence({ store, key: "k", strategy: "onNext" })] });
@@ -946,6 +1066,8 @@ describe("persistence — a completion delete never outlives the next session", 
 // persistence().flush() / dispose() (review: debounce timer outlives the host)
 // ---------------------------------------------------------------------------
 
+// Generated too: P3 in persistence.properties.test.ts. Keep both: the
+// examples say what happens; the properties say it holds everywhere.
 describe("persistence — flush() and dispose()", () => {
   const twoSteps: PathDefinition = { id: "p", steps: [{ id: "a" }, { id: "b" }] };
   beforeEach(() => {
@@ -1000,6 +1122,27 @@ describe("persistence — flush() and dispose()", () => {
     await p;
     expect(flushed).toBe(true);
     expect(store.saved).toHaveLength(1);
+  });
+
+  // A failed save is not a save: flush() must still write what it lost.
+  // Without this, a 503 on one step left the store a step behind the engine,
+  // and the flush() an app runs on beforeunload wrote nothing.
+  it("flush() writes again after a save failed", async () => {
+    const store = new SlowStore();
+    const obs = persistence({ store, key: "k", strategy: "onNext", onSaveError: () => {} });
+    const engine = new PathEngine({ observers: [obs] });
+    await engine.start(twoSteps);
+    await engine.next(); // the save of step b is in flight
+    store.failNext = true;
+    store.release(); // ... and fails
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.saved).toHaveLength(0);
+
+    const flushed = obs.flush(); // e.g. beforeunload, once the network is back
+    await vi.advanceTimersByTimeAsync(0);
+    store.release();
+    await flushed;
+    expect(store.saved.map((s) => s.currentStepIndex)).toEqual([1]);
   });
 
   it("flush() before any event resolves without saving", async () => {
