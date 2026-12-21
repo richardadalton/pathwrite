@@ -617,6 +617,10 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
               step.status === "completed" && styles.dotCompleted,
               step.status === "current" && styles.dotCurrent,
             ]}
+            // accessible: React Native applies the label only to an
+            // accessibility element; a plain View's label is ignored and its
+            // child ("1") is read instead.
+            accessible
             accessibilityLabel={stepDotLabel(i, snap.steps.length, step.status)}
           >
             <Text style={[styles.dotLabel, step.status === "upcoming" && styles.dotLabelUpcoming]}>
@@ -632,6 +636,8 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
       })()}
       <View
         style={styles.track}
+        // As with the dots: without accessible, the role and value apply to nothing.
+        accessible
         accessibilityRole="progressbar"
         accessibilityValue={{
           now: Math.round(snap.progress * 100),
@@ -657,6 +663,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
               step.status === "completed" && styles.dotCompleted,
               step.status === "current" && styles.dotCurrent,
             ]}
+            accessible
             accessibilityLabel={stepDotLabel(i, root.steps.length, step.status)}
           >
             <Text style={[styles.dotLabel, step.status === "upcoming" && styles.dotLabelUpcoming]}>
