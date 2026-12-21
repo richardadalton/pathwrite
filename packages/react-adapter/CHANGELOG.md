@@ -1,5 +1,11 @@
 # @daltonr/pathwrite-react
 
+## 0.16.2
+
+### Patch Changes
+
+- @daltonr/pathwrite-core@0.16.2
+
 ## 0.16.1
 
 ### Patch Changes
