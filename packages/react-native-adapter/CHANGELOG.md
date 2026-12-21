@@ -1,5 +1,11 @@
 # @daltonr/pathwrite-react-native
 
+## 0.16.3
+
+### Patch Changes
+
+- @daltonr/pathwrite-core@0.16.3
+
 ## 0.16.2
 
 ### Patch Changes

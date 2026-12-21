@@ -1,5 +1,14 @@
 # @daltonr/pathwrite-store
 
+## 0.16.3
+
+### Patch Changes
+
+- 29b7cd2: **`flush()` writes again after a failed save.** A save that failed (a 503, a dropped connection) was counted as saved, so the next `flush()` (the one an app runs on `beforeunload`) wrote nothing. The store stayed a step behind the engine, and the user lost that step on reload. A failed save now leaves its state marked unsaved, so the next `flush()` or strategy event writes it.
+- 294dd81: **A finished path is no longer resumed, and submitted twice, under the `onComplete` strategy.** The audit record written on completion bypassed the queue that orders every other store operation. A `flush()` still in flight when the path completed (from a `visibilitychange` handler or an unmount) landed after the audit record and overwrote it with the final step as `idle`, so the next session resumed there and pressing Next ran `onComplete` a second time. The audit record now waits its turn behind earlier writes, and `flush()` after completion writes nothing.
+- e974622: **A save requested before a path completed no longer runs after it.** With `completionBehaviour: "reset"`, a save still waiting in the queue when the path completed sat ahead of the completion delete, and the new session's save request was merged into it. It wrote the new session, then the delete wiped it, and nothing saved the new session again. With the path finished it also wrote the finished path once more after `completed`. A save now runs only if no completion happened since it was requested; later requests queue behind the delete.
+  - @daltonr/pathwrite-core@0.16.3
+
 ## 0.16.2
 
 ### Patch Changes
