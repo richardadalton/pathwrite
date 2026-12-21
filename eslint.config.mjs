@@ -41,5 +41,10 @@ export default tseslint.config(
     rules: {
       "@typescript-eslint/no-explicit-any": "warn",
     },
+  },
+  {
+    // CommonJS tool config (React Native's Jest and Babel config).
+    files: ["packages/**/*.cjs"],
+    languageOptions: { sourceType: "commonjs", globals: globals.node },
   }
 );

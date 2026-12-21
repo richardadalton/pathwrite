@@ -23,6 +23,8 @@ export default defineConfig({
       // published engine's test suite must not depend on unpublished demos.
       "apps/demo-path-tests/test/**/*.test.ts",
     ],
+    // The real-React-Native suite runs under Jest (packages/react-native-adapter/jest.config.cjs).
+    exclude: ["**/node_modules/**", "**/*.native.test.tsx"],
   },
   resolve: {
     alias: {
