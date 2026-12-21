@@ -88,7 +88,7 @@ export interface UsePathReturn<TData extends PathData = PathData> {
    * Use for "Start over" / retry flows without remounting the component.
    */
   restart: () => Promise<void>;
-  /** Re-runs the operation that set `snapshot().error`. Increments `retryCount` on repeated failure. No-op when there is no pending error. */
+  /** Re-issues the navigation that set `snapshot().error`, from the start (guards and hooks run again). Increments `retryCount` on repeated failure. No-op when there is no pending error. */
   retry: () => Promise<void>;
   /** Pauses the path with intent to return. Emits `suspended`. All state is preserved. */
   suspend: () => Promise<void>;
@@ -393,10 +393,15 @@ export const PathShell: Component<PathShellProps> = (props) => {
           if (stored.stepIndex > 0) restoreStepId = stored.stepId as string;
         }
       }
-      const p = start(props.path, startData);
-      if (restoreStepId) {
-        p.then(() => goToStep(restoreStepId!));
-      }
+      // start() resets the engine's validated flag, and validate() is a no-op
+      // while the first step's navigation is pending, so a validateWhen that
+      // is already true at mount is re-applied once the path (and any
+      // restore jump) has settled.
+      Promise.resolve(start(props.path, startData))
+        .then(() => (restoreStepId ? goToStep(restoreStepId) : undefined))
+        .then(() => {
+          if (props.validateWhen) validate();
+        });
     }
   });
 
@@ -734,7 +739,7 @@ function SolidFooter(props: {
   layout: "wizard" | "form";
 }) {
   const isFormMode = () => props.layout === "form";
-  const isLoading = () => props.snapshot.status !== "idle";
+  const isLoading = () => props.snapshot.pending !== null;
   const submitLabel = () =>
     isLoading() && props.loadingLabel
       ? props.loadingLabel

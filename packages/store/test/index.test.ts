@@ -182,7 +182,8 @@ describe("persistence", () => {
     return {
       type: "stateChanged" as const,
       cause,
-      snapshot: { status: busy ? "validating" : "idle" } as any,
+      // A navigation in flight is described by pending; status stays settled.
+      snapshot: { status: "idle", pending: busy ? { action: cause, phase: "validating" } : null } as any,
     };
   }
 
@@ -190,7 +191,7 @@ describe("persistence", () => {
     type: "resumed" as const,
     resumedPathId: "parent",
     fromSubPathId: "sub",
-    snapshot: { status: "idle" } as any,
+    snapshot: { status: "idle", pending: null } as any,
   };
 
   const completed = { type: "completed" as const, pathId: "simple", data: {} };
@@ -221,6 +222,13 @@ describe("persistence", () => {
     obs(stateChanged("setData"), fakeEngine());
     await vi.runAllTimersAsync();
     expect(mockFetch.mock.calls.filter((c) => c[1]?.method === "PUT")).toHaveLength(1);
+  });
+
+  it("does NOT save on mid-navigation stateChanged (onEveryChange)", async () => {
+    const obs = persistence({ store, key: "w", strategy: "onEveryChange" });
+    obs(stateChanged("next", true), fakeEngine());
+    await vi.runAllTimersAsync();
+    expect(mockFetch.mock.calls.filter((c) => c[1]?.method === "PUT")).toHaveLength(0);
   });
 
   it("saves on resumed event (onEveryChange)", async () => {

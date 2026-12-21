@@ -991,3 +991,50 @@ describe("PathShell — restoreKey remount fidelity", () => {
     expect(enterB).toHaveBeenCalledTimes(1);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Busy while a navigation is in flight (workstream 1): the shell reads
+// snapshot.pending, because status stays "idle" until the navigation commits.
+// ---------------------------------------------------------------------------
+
+describe("PathShell — busy while a navigation is in flight", () => {
+  it("disables Next and shows it loading until the navigation commits", async () => {
+    let release!: () => void;
+    const held: PathDefinition = {
+      id: "held",
+      steps: [
+        {
+          id: "a",
+          title: "A",
+          onLeave: () =>
+            new Promise<void>((r) => {
+              release = r;
+            }),
+        },
+        { id: "b", title: "B" },
+      ],
+    };
+
+    const { container } = await act(async () =>
+      renderShell({
+        path: held,
+        steps: {
+          "held:a": createElement("div", null, "Content a"),
+          "held:b": createElement("div", null, "Content b"),
+        },
+      })
+    );
+    const next = () => container.querySelector(".pw-shell__btn--next") as HTMLButtonElement;
+    expect(next().disabled).toBe(false);
+
+    await act(async () => next().click());
+    expect(next().disabled).toBe(true);
+    expect(next().classList.contains("pw-shell__btn--loading")).toBe(true);
+    expect(screen.getByText("Content a")).toBeTruthy();
+
+    await act(async () => release());
+    expect(screen.getByText("Content b")).toBeTruthy();
+    expect(next().disabled).toBe(false);
+    expect(next().classList.contains("pw-shell__btn--loading")).toBe(false);
+  });
+});

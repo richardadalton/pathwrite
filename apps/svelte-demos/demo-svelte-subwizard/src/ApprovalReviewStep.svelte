@@ -56,7 +56,7 @@
               <button
                 type="button"
                 class="btn-review"
-                disabled={ctx.snapshot.status !== "idle"}
+                disabled={ctx.snapshot.pending !== null}
                 onclick={() => launchReview(approver.id, approver.name)}
               >
                 Review →

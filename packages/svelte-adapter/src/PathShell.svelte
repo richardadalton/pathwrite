@@ -237,10 +237,15 @@
           if (stored.stepIndex > 0) restoreStepId = stored.stepId as string;
         }
       }
-      const p = start(path, startData);
-      if (restoreStepId) {
-        p.then(() => goToStep(restoreStepId!));
-      }
+      // start() resets the engine's validated flag, and validate() is a no-op
+      // while the first step's navigation is pending, so a validateWhen that
+      // is already true at mount is re-applied once the path (and any
+      // restore jump) has settled.
+      Promise.resolve(start(path, startData))
+        .then(() => (restoreStepId ? goToStep(restoreStepId) : undefined))
+        .then(() => {
+          if (validateWhen) validate();
+        });
     }
   });
 
@@ -455,7 +460,7 @@
             <button
               type="button"
               class="pw-shell__btn pw-shell__btn--cancel"
-              disabled={snap.status !== "idle"}
+              disabled={snap.pending !== null}
               onclick={cancel}
             >
               {cancelLabel}
@@ -465,7 +470,7 @@
             <button
               type="button"
               class="pw-shell__btn pw-shell__btn--back"
-              disabled={snap.status !== "idle" || !snap.canMovePrevious}
+              disabled={snap.pending !== null || !snap.canMovePrevious}
               onclick={previous}
             >
               {backLabel}
@@ -478,7 +483,7 @@
             <button
               type="button"
               class="pw-shell__btn pw-shell__btn--cancel"
-              disabled={snap.status !== "idle"}
+              disabled={snap.pending !== null}
               onclick={cancel}
             >
               {cancelLabel}
@@ -488,11 +493,11 @@
           <button
             type="button"
             class="pw-shell__btn pw-shell__btn--next"
-            class:pw-shell__btn--loading={snap.status !== "idle"}
-            disabled={snap.status !== "idle"}
+            class:pw-shell__btn--loading={snap.pending !== null}
+            disabled={snap.pending !== null}
             onclick={next}
           >
-            {snap.status !== "idle" && loadingLabel
+            {snap.pending !== null && loadingLabel
               ? loadingLabel
               : snap.isLastStep
                 ? completeLabel

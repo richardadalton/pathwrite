@@ -67,7 +67,7 @@ export function createApplicationPath(svc: ApplicationServices): PathDefinition<
         title: "Eligibility Check",
 
         // Async guard — the engine awaits this before advancing.
-        // While pending: status === "validating", navigation is disabled,
+        // While pending: pending?.phase === "validating", navigation is disabled,
         // and the Next button shows a loading state.
         // { allowed: false, reason } keeps the user on this step and
         // surfaces reason as snapshot.blockingError.

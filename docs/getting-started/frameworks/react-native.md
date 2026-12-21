@@ -137,7 +137,7 @@ Creates an isolated path engine instance scoped to the calling component. Cleane
 | `setData(key, value)` | `function` | Update a single data value. Type-checked when `TData` is provided. |
 | `resetStep()` | `function` | Restore data to the values recorded on step entry (reverts changes made since entering the current step). |
 | `restart()` | `function` | Tear down any active path (without firing hooks) and restart the root path with the `initialData` from the original `start()`. Takes no arguments; throws if nothing has been started. |
-| `retry()` | `function` | Re-run the operation that set `snapshot.error`. Increments `snapshot.error.retryCount` on repeated failure. No-op when there is no pending error. |
+| `retry()` | `function` | Re-issue the navigation that set `snapshot.error`, from the start: its guard and hooks run again. Increments `snapshot.error.retryCount` on repeated failure. No-op when there is no pending error. |
 | `suspend()` | `function` | Pause the path with intent to return. Emits `suspended`; all state and data are preserved. |
 | `validate()` | `function` | Trigger inline validation on all steps without navigating. Sets `snapshot.hasValidated`. |
 
@@ -228,7 +228,7 @@ export function DetailsStep() {
 
 The package README ([packages/react-native-adapter/README.md](../../../packages/react-native-adapter/README.md)) is the canonical reference for these props.
 
-Unlike the web shells, the default footer's Next/Complete button is never disabled because `canMoveNext` is false — it is only disabled while the engine is busy (`status !== "idle"`). Tapping it on an invalid step runs `next()`, which marks the step as attempted and surfaces `fieldErrors` without navigating. `<PathShell>` is also a `forwardRef` component exposing a `PathShellHandle` with `restart()`, so a parent can restart the flow in place with `shellRef.current?.restart()`.
+Unlike the web shells, the default footer's Next/Complete button is never disabled because `canMoveNext` is false — it is only disabled while a navigation is pending (`pending !== null`). Tapping it on an invalid step runs `next()`, which marks the step as attempted and surfaces `fieldErrors` without navigating. `<PathShell>` is also a `forwardRef` component exposing a `PathShellHandle` with `restart()`, so a parent can restart the flow in place with `shellRef.current?.restart()`.
 
 ### How step content works
 

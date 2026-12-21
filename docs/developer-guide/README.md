@@ -14,7 +14,7 @@ The chapters are written to be read in order. Each one builds on the previous: t
 | 2 | [Adapters and PathShell](./02-adapters.md) | How framework adapters work, the full `usePath` and `PathShell` API, customising the shell, `usePathContext` and services, and how to write your own adapter |
 | 3 | [Defining paths](./03-defining-paths.md) | The complete `PathDefinition` API: steps, titles, metadata, `onComplete`, and how all the pieces fit together |
 | 4 | [Navigation and guards](./04-navigation.md) | Step boundaries, the precise sequence of events at each transition, `blockingError`, and how `canMoveNext` and `canMovePrevious` control flow |
-| 5 | [Async patterns](./05-async.md) | How async guards and hooks work, the `"validating"` and `"completing"` status values, loading states, and the error-and-retry cycle |
+| 5 | [Async patterns](./05-async.md) | How async guards and hooks work, pending navigation (`snapshot.pending`), loading states, and the error-and-retry cycle |
 | 6 | [Sub-paths](./06-sub-paths.md) | Branching and nested flows: how to start a sub-path, pass context, and merge data back into the parent on completion or cancellation |
 | 7 | [Working with data](./07-data.md) | `setData`, `isDirty`, how the engine merges hook return values, and writing TypeScript generics that make your data type-safe throughout |
 | 8 | [Services](./08-services.md) | Injecting external dependencies into hooks and guards, caching async results across steps, and structuring definitions for testability |

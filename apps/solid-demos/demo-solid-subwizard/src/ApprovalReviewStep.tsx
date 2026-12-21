@@ -78,7 +78,7 @@ export default function ApprovalReviewStep() {
                     <button
                       type="button"
                       class="btn-fill"
-                      disabled={ctx.snapshot()?.status !== "idle"}
+                      disabled={ctx.snapshot()?.pending !== null}
                       onClick={() => launchReview(approver.id, approver.name)}
                     >
                       Review →

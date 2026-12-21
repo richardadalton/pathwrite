@@ -67,7 +67,7 @@ async function openProfile(member: Person, index: number) {
           <button
             type="button"
             class="btn-edit"
-            :disabled="snapshot?.status !== 'idle'"
+            :disabled="snapshot?.pending !== null"
             @click="openProfile(member, i)"
           >
             Edit
@@ -79,7 +79,7 @@ async function openProfile(member: Person, index: number) {
           <button
             type="button"
             class="btn-fill"
-            :disabled="snapshot?.status !== 'idle'"
+            :disabled="snapshot?.pending !== null"
             @click="openProfile(member, i)"
           >
             Fill in Profile →

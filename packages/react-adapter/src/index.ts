@@ -94,7 +94,7 @@ export interface UsePathReturn<TData extends PathData = PathData> {
    */
   restart: () => Promise<void>;
   /**
-   * Re-runs the operation that set `snapshot.error`. Increments `snapshot.error.retryCount`
+   * Re-issues the navigation that set `snapshot.error`, from the start (guards and hooks run again). Increments `snapshot.error.retryCount`
    * on repeated failure so shells can escalate from "Try again" to "Come back later".
    * No-op when there is no pending error.
    */
@@ -591,7 +591,7 @@ export interface PathShellActions {
   setData: (key: string, value: unknown) => Promise<void>;
   /** Restart the shell's current path with its current `initialData`. */
   restart: () => Promise<void>;
-  /** Re-run the operation that set `snapshot.error`. See `PathEngine.retry()`. */
+  /** Re-issue the navigation that set `snapshot.error`, from the start (guards and hooks run again). See `PathEngine.retry()`. */
   retry: () => Promise<void>;
   /** Pause with intent to return, preserving all state. Emits `suspended`. */
   suspend: () => Promise<void>;
@@ -1107,7 +1107,7 @@ function defaultFooter(
           {
             type: "button",
             className: "pw-shell__btn pw-shell__btn--cancel",
-            disabled: snapshot.status !== "idle",
+            disabled: snapshot.pending !== null,
             onClick: actions.cancel,
           },
           labels.cancelLabel
@@ -1120,7 +1120,7 @@ function defaultFooter(
           {
             type: "button",
             className: "pw-shell__btn pw-shell__btn--back",
-            disabled: snapshot.status !== "idle" || !snapshot.canMovePrevious,
+            disabled: snapshot.pending !== null || !snapshot.canMovePrevious,
             onClick: actions.previous,
           },
           labels.backLabel
@@ -1137,7 +1137,7 @@ function defaultFooter(
           {
             type: "button",
             className: "pw-shell__btn pw-shell__btn--cancel",
-            disabled: snapshot.status !== "idle",
+            disabled: snapshot.pending !== null,
             onClick: actions.cancel,
           },
           labels.cancelLabel
@@ -1149,12 +1149,12 @@ function defaultFooter(
           type: "button",
           className: cls(
             "pw-shell__btn pw-shell__btn--next",
-            snapshot.status !== "idle" && "pw-shell__btn--loading"
+            snapshot.pending !== null && "pw-shell__btn--loading"
           ),
-          disabled: snapshot.status !== "idle",
+          disabled: snapshot.pending !== null,
           onClick: actions.next,
         },
-        snapshot.status !== "idle" && labels.loadingLabel
+        snapshot.pending !== null && labels.loadingLabel
           ? labels.loadingLabel
           : snapshot.isLastStep
             ? labels.completeLabel

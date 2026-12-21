@@ -96,7 +96,7 @@ import type { ApplicationData } from "../application-path";
         <p class="hint">
           <strong>What's happening:</strong> <code>canMoveNext</code> is async — it calls
           <code>svc.checkEligibility()</code> and the engine awaits the result before deciding whether to
-          advance. While it runs, <code>snapshot().status === "validating"</code>
+          advance. While it runs, <code>snapshot().pending?.phase === "validating"</code>
           and the shell shows a CSS spinner. If blocked, we read
           <code>snapshot().blockingError</code> here (since <code>validationDisplay="inline"</code>
           suppresses the shell's own rendering).
@@ -114,7 +114,7 @@ export class EligibilityStepComponent {
     return s?.hasAttemptedNext ? s.blockingError : null;
   });
 
-  protected readonly guardRunning = computed(() => this.path.snapshot()?.status === "validating");
+  protected readonly guardRunning = computed(() => this.path.snapshot()?.pending?.phase === "validating");
 
   protected get data(): ApplicationData {
     return this.path.snapshot()!.data;

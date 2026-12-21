@@ -157,7 +157,7 @@ import {
                 <button
                   type="button"
                   class="btn-review"
-                  [disabled]="path.snapshot()?.status !== 'idle'"
+                  [disabled]="path.snapshot()?.pending !== null"
                   (click)="launchReview(approver.id, approver.name)"
                 >
                   Review →

@@ -258,25 +258,42 @@ export interface PathDefinition<TData extends PathData = PathData> {
 export type StepStatus = "completed" | "current" | "upcoming";
 
 /**
- * The engine's current operational state. Exposed as `snapshot.status`.
+ * The engine's settled state. Exposed as `snapshot.status`.
  *
- * | Status        | Meaning                                                      |
- * |---------------|--------------------------------------------------------------|
- * | `idle`        | On a step, waiting for user input                            |
- * | `entering`    | `onEnter` hook is running                                    |
- * | `validating`  | `canMoveNext` / `canMovePrevious` guard is running           |
- * | `leaving`     | `onLeave` hook is running                                    |
- * | `completing`  | `PathDefinition.onComplete` is running                       |
- * | `error`       | An async operation failed — see `snapshot.error` for details |
+ * | Status      | Meaning                                                        |
+ * |-------------|----------------------------------------------------------------|
+ * | `idle`      | On a step, waiting for user input                              |
+ * | `completed` | The path finished and stays on its final step (`stayOnFinal`)  |
+ * | `error`     | A navigation failed and committed nothing — see `snapshot.error` |
+ *
+ * A navigation in flight is not a status: it is described by
+ * `snapshot.pending`, and the rest of the snapshot keeps showing the last
+ * committed state until the navigation commits.
  */
-export type PathStatus =
-  "idle" | "entering" | "validating" | "leaving" | "completing" | "completed" | "error";
+export type PathStatus = "idle" | "completed" | "error";
+
+/** The public operation a pending (or failed) navigation was started by. */
+export type PendingAction =
+  "start" | "startSubPath" | "next" | "previous" | "goToStep" | "goToStepChecked" | "cancel";
 
 /**
- * The subset of `PathStatus` values that identify which phase was active
- * when an error occurred. Used by `snapshot.error.phase`.
+ * The stage a pending navigation is in, and the stage a failed one failed in
+ * (`snapshot.error.phase`).
+ *
+ * | Phase        | Running                                                |
+ * |--------------|--------------------------------------------------------|
+ * | `validating` | `canMoveNext` / `canMovePrevious`                      |
+ * | `leaving`    | `onLeave`, or a parent step's `onSubPathCancel`        |
+ * | `entering`   | `shouldSkip` and `onEnter` of the step being entered   |
+ * | `completing` | `onComplete`, or a parent step's `onSubPathComplete`   |
  */
-export type ErrorPhase = Exclude<PathStatus, "idle" | "error">;
+export type PendingPhase = "validating" | "leaving" | "entering" | "completing";
+
+/** A navigation in flight. `null` on `snapshot.pending` when the engine is settled. */
+export interface PendingNavigation {
+  action: PendingAction;
+  phase: PendingPhase;
+}
 
 export interface StepSummary {
   id: string;
@@ -337,25 +354,35 @@ export interface PathSnapshot<TData extends PathData = PathData> {
    */
   rootProgress?: RootProgress;
   /**
-   * The engine's current operational state. Use this instead of multiple boolean flags.
-   *
-   * Common patterns:
-   * - `status !== "idle"` — disable all navigation buttons (engine is busy or errored)
-   * - `status === "entering"` — show a skeleton/spinner inside the step area
-   * - `status === "validating"` — show "Checking…" on the Next button
+   * The engine's settled state: `"idle"`, `"completed"` or `"error"`.
    * - `status === "error"` — show the retry / suspend error UI
+   * - `status === "completed"` — the path finished (`completionBehaviour: "stayOnFinal"`)
    */
   status: PathStatus;
   /**
-   * Structured error set when an engine-invoked async operation throws. `null` when no error is active.
+   * The navigation in flight, or `null` when the engine is settled. While it is
+   * set, every other field still describes the last committed state: the step
+   * the user is on, its data and its progress. The navigation becomes visible
+   * all at once when it commits.
    *
-   * `phase` identifies which operation failed so shells can adapt the message.
+   * Common patterns:
+   * - `pending !== null` — disable the navigation buttons
+   * - `pending?.phase === "validating"` — show "Checking…" on the Next button
+   * - `pending?.phase === "entering"` — show that the next step is loading
+   */
+  pending: PendingNavigation | null;
+  /**
+   * Structured error set when a navigation fails. `null` when no error is active.
+   * A failed navigation commits nothing: the snapshot still shows the step the
+   * user was on, and `retry()` re-issues the failed `action` from the start.
+   *
+   * `phase` identifies which stage failed so shells can adapt the message.
    * `retryCount` counts how many times the user has explicitly called `retry()` — starts at 0 on
    * first failure, increments on each retry. Use this to escalate from "Try again" to "Come back later".
    *
    * Cleared automatically when navigation succeeds or when `retry()` is called.
    */
-  error: { message: string; phase: ErrorPhase; retryCount: number } | null;
+  error: { message: string; action: PendingAction; phase: PendingPhase; retryCount: number } | null;
   /**
    * `true` when a `PathStore` is attached via `PathEngineOptions.hasPersistence`.
    * Shells use this to decide whether to promise the user that progress is saved
@@ -534,10 +561,11 @@ export type ObserverStrategy = "onEveryChange" | "onNext" | "onSubPathComplete" 
 export function matchesStrategy(strategy: ObserverStrategy, event: PathEvent): boolean {
   switch (strategy) {
     case "onEveryChange":
-      // Only react once the engine has settled — stateChanged fires on every
-      // phase transition; only "idle" and "error" are settled states.
+      // Only react once the engine has settled — stateChanged also fires on
+      // every phase of a navigation in flight (`pending` set).
       return (
         (event.type === "stateChanged" &&
+          event.snapshot.pending === null &&
           (event.snapshot.status === "idle" || event.snapshot.status === "error")) ||
         event.type === "resumed"
       );
@@ -551,6 +579,7 @@ export function matchesStrategy(strategy: ObserverStrategy, event: PathEvent): b
       return (
         event.type === "stateChanged" &&
         (event.cause === "next" || event.cause === "cancel") &&
+        event.snapshot.pending === null &&
         (event.snapshot.status === "idle" || event.snapshot.status === "error")
       );
     case "onSubPathComplete":
@@ -622,10 +651,10 @@ export function formatFieldKey(key: string): string {
 
 /**
  * Returns a human-readable description of which operation failed, keyed by
- * the `ErrorPhase` value on `snapshot.error.phase`. Used by shells to render
+ * the `PendingPhase` value on `snapshot.error.phase`. Used by shells to render
  * the error panel message.
  */
-export function errorPhaseMessage(phase: ErrorPhase): string {
+export function errorPhaseMessage(phase: PendingPhase): string {
   switch (phase) {
     case "entering":
       return "Failed to load this step.";
@@ -639,6 +668,35 @@ export function errorPhaseMessage(phase: ErrorPhase): string {
       return "An unexpected error occurred.";
   }
 }
+
+/**
+ * A navigation's working copy: the committed path and stack, cloned when the
+ * navigation begins. Hooks run against it; the commit swaps it in.
+ */
+interface Draft {
+  active: ActivePath;
+  stack: ActivePath[];
+  /** Draft path → the committed path it was cloned from. */
+  origin: Map<ActivePath, ActivePath>;
+  /** Draft path → the data keys a hook patched, merged over committed data at commit. */
+  patched: Map<ActivePath, Set<string>>;
+}
+
+/** How a navigation's draft ended, and so what its commit announces. */
+type Outcome =
+  | { kind: "commit"; cause?: StateChangeCause }
+  | { kind: "blocked"; reason: string | null }
+  | { kind: "resumed"; fromSubPathId: string }
+  | {
+      kind: "completed";
+      pathId: string;
+      data: PathData;
+      behaviour: NonNullable<PathDefinition["completionBehaviour"]>;
+    }
+  | { kind: "cancelled" };
+
+/** Thrown to unwind a navigation that outlived a start() / restart(). Never escapes the engine. */
+const STALE = Symbol("stale navigation");
 
 export class PathEngine<TData extends PathData = PathData> {
   private activePath: ActivePath | null = null;
@@ -656,10 +714,21 @@ export class PathEngine<TData extends PathData = PathData> {
   /** The path and initial data from the most recent top-level start() call. Used by restart(). */
   private _rootPath: PathDefinition<TData> | null = null;
   private _rootInitialData: Partial<TData> = {};
-  /** Structured error from the most recent failed async operation. Null when no error is active. */
-  private _error: { message: string; phase: ErrorPhase; retryCount: number } | null = null;
-  /** Stored retry function. Null when no error is pending. */
-  private _pendingRetry: ((cause: StateChangeCause) => Promise<void>) | null = null;
+  /** Structured error from the most recent failed navigation. Null when no error is active. */
+  private _error: { message: string; action: PendingAction; phase: PendingPhase; retryCount: number } | null =
+    null;
+  /** Re-issues the failed navigation from the start. Null when no error is pending. */
+  private _failed: ((cause: StateChangeCause) => Promise<void>) | null = null;
+  /**
+   * True while a navigation is running, from its first await to its commit or
+   * failure. This is the busy guard: a navigation started while it is set is
+   * dropped. Distinct from `_pending`, which is what the snapshot shows.
+   */
+  private _busy = false;
+  /** What `snapshot.pending` shows. Set and emitted together, one phase at a time. */
+  private _pending: PendingNavigation | null = null;
+  /** Callers of `settled()` waiting for the navigation in flight to finish. */
+  private _settledWaiters: Array<() => void> = [];
   /**
    * Counts how many times `retry()` has been called for the current error sequence.
    * Reset to 0 by `next()` (fresh navigation). Incremented by `retry()`.
@@ -775,12 +844,9 @@ export class PathEngine<TData extends PathData = PathData> {
       stepEnteredAt: state.stepEnteredAt ?? Date.now(),
     };
 
-    // Only settled states survive a restore. A state exported while a hook was
-    // running ("entering", "validating", "leaving", "completing") describes work
-    // that never finished — the user is still on the step they were on — and
-    // every navigation method guards on "idle", so restoring that status verbatim
-    // would leave the engine unable to move. "error" is dropped too: the error
-    // details and retry closure are not serialized, so there is nothing to retry.
+    // exportState() writes committed state only, so a navigation in flight is
+    // never exported. "error" restores as idle: the failed navigation that
+    // retry() would re-issue is not serialized, so there is nothing to retry.
     engine._status = state._status === "completed" ? "completed" : "idle";
     engine._hasValidated = state.hasValidated === true;
     engine._blockingError = typeof state.blockingError === "string" ? state.blockingError : null;
@@ -828,7 +894,7 @@ export class PathEngine<TData extends PathData = PathData> {
     this._rootPath = path;
     this._rootInitialData = initialData;
     this.teardownForStart();
-    return this._startAsync(path, initialData, false);
+    return this._startRoot(path, initialData);
   }
 
   /**
@@ -847,22 +913,25 @@ export class PathEngine<TData extends PathData = PathData> {
       throw new Error("Cannot restart: engine has not been started. Call start() first.");
     }
     this.teardownForStart();
-    return this._startAsync(this._rootPath, { ...this._rootInitialData }, false);
+    return this._startRoot(this._rootPath, { ...this._rootInitialData });
   }
 
   /**
    * Drops the active path and the entire sub-path stack without firing
    * lifecycle hooks or emitting `cancelled`, and clears every piece of
    * transient state so a fresh top-level path can start. Shared by `start()`
-   * and `restart()`.
+   * and `restart()`. A navigation still in flight sees the generation change
+   * and drops its draft.
    */
   private teardownForStart(): void {
     this._generation++;
     this._status = "idle";
+    this._busy = false;
+    this._pending = null;
     this._blockingError = null;
     this._hasValidated = false;
     this._error = null;
-    this._pendingRetry = null;
+    this._failed = null;
     this._retryCount = 0;
     this.activePath = null;
     this.pathStack.length = 0;
@@ -870,7 +939,8 @@ export class PathEngine<TData extends PathData = PathData> {
 
   /**
    * Starts a sub-path on top of the currently active path. Throws if no path
-   * is running.
+   * is running. The parent step stays on screen, with `snapshot.pending` set,
+   * until the sub-path's first step has been entered.
    *
    * @param path        The sub-path definition to start.
    * @param initialData Data to seed the sub-path with.
@@ -887,13 +957,21 @@ export class PathEngine<TData extends PathData = PathData> {
   ): Promise<void> {
     if (this._status === "completed") return Promise.resolve();
     this.requireActivePath();
-    return this._startAsync(path, initialData, true, meta);
+    if (this._status === "error") return Promise.resolve();
+    return this._navigate("startSubPath", "entering", "start", (d) =>
+      this.startSubPathOp(d, path, initialData, meta)
+    );
   }
 
   public next(): Promise<void> {
     const active = this.requireActivePath();
     this._beginNavigation();
-    return this._nextAsync(active);
+    if (this._busy || this._status === "completed") return Promise.resolve();
+    // Record that the user has attempted to advance — used by shells and step
+    // templates to gate error display ("punish late, reward early"). It records
+    // the attempt, not its result, so it is committed whatever happens next.
+    active.attemptedNextSteps.add(this.getCurrentItem(active).id);
+    return this._navigate("next", "validating", "next", (d, phase) => this.nextOp(d, phase));
   }
 
   public previous(): Promise<void> {
@@ -906,7 +984,7 @@ export class PathEngine<TData extends PathData = PathData> {
     // event is emitted to tell anyone otherwise.
     if (this.isTopLevelFirstStep(active)) return Promise.resolve();
     this._beginNavigation();
-    return this._previousAsync(active);
+    return this._navigate("previous", "validating", "previous", (d, phase) => this.previousOp(d, phase));
   }
 
   /**
@@ -926,49 +1004,49 @@ export class PathEngine<TData extends PathData = PathData> {
   /**
    * Resets the retry sequence before a fresh user-initiated navigation. If we
    * are recovering from an error the user explicitly acted again — clear the
-   * error and reset to idle so the navigation's entry guard passes. For any
-   * other non-idle status (busy) that guard will drop the call.
+   * error so the navigation can run. The navigation's first phase is emitted
+   * synchronously, so the cleared error is never observable without an event.
    */
   private _beginNavigation(): void {
+    if (this._busy) return;
     this._retryCount = 0;
     this._error = null;
-    this._pendingRetry = null;
+    this._failed = null;
     if (this._status === "error") this._status = "idle";
   }
 
   /**
-   * Records a failed navigation phase the same way `_nextAsync` does: sets
-   * `snapshot.error`, stores the retry, moves to status `"error"` and emits.
-   * Every navigation method routes hook / guard failures through here so the
-   * caller's promise resolves and the shell can offer "Try again".
+   * Re-issues the navigation that caused the most recent `snapshot.error`,
+   * from the start: a failed navigation committed nothing, so its guard and
+   * hooks run again. Increments `snapshot.error.retryCount` so shells can
+   * escalate from "Try again" to "Come back later" after repeated failures.
+   *
+   * No-op if there is no pending error or if a navigation is in progress.
    */
-  private _failNavigation(
-    err: unknown,
-    phase: ErrorPhase,
-    retry: (cause: StateChangeCause) => Promise<void>,
-    cause: StateChangeCause
-  ): void {
-    this._error = { message: PathEngine.errorMessage(err), phase, retryCount: this._retryCount };
-    this._pendingRetry = retry;
-    this._status = "error";
-    this.emitStateChanged(cause);
+  public retry(): Promise<void> {
+    if (!this._failed || this._status !== "error" || this._busy) return Promise.resolve();
+    this._retryCount++;
+    const fn = this._failed;
+    this._failed = null;
+    this._error = null;
+    this._status = "idle";
+    return fn("retry");
   }
 
   /**
-   * Re-runs the operation that caused the most recent `snapshot.error`.
-   * Increments `snapshot.error.retryCount` so shells can escalate from
-   * "Try again" to "Come back later" after repeated failures.
-   *
-   * No-op if there is no pending error or if navigation is in progress.
+   * Resolves with the snapshot once no navigation is in flight
+   * (`snapshot.pending === null`). Resolves immediately when the engine is
+   * already settled. Useful in tests, on the server, and for persistence that
+   * must not capture a half-finished navigation.
    */
-  public retry(): Promise<void> {
-    if (!this._pendingRetry || this._status !== "error") return Promise.resolve();
-    this._retryCount++;
-    const fn = this._pendingRetry;
-    this._pendingRetry = null;
-    this._error = null;
-    this._status = "idle"; // allow the retry fn's entry guard to pass
-    return fn("retry");
+  public settled(): Promise<PathSnapshot<TData> | null> {
+    if (!this._busy) return Promise.resolve(this.snapshot());
+    return new Promise((resolve) => this._settledWaiters.push(() => resolve(this.snapshot())));
+  }
+
+  private flushSettled(): void {
+    if (this._busy) return;
+    for (const waiter of this._settledWaiters.splice(0)) waiter();
   }
 
   /**
@@ -986,42 +1064,41 @@ export class PathEngine<TData extends PathData = PathData> {
    * the configured store and observer strategy.
    *
    * Only a settled engine can be suspended: no-op while a navigation is in
-   * flight (`entering` / `validating` / `leaving` / `completing`) or after the
-   * path has `completed`. Suspending mid-operation would reset the status and
-   * let the in-flight navigation land on a supposedly suspended engine;
-   * suspending a completed path would let a later `next()` run `onComplete` again.
+   * flight or after the path has `completed`. Suspending mid-navigation would
+   * let the navigation commit onto a supposedly suspended engine; suspending a
+   * completed path would let a later `next()` run `onComplete` again.
    */
   public suspend(): Promise<void> {
-    if (this._status !== "idle" && this._status !== "error") return Promise.resolve();
+    if (this._busy || this._status === "completed") return Promise.resolve();
     const active = this.activePath;
     const pathId = active?.definition.id ?? "";
     const data = active ? { ...active.data } : {};
     this._error = null;
-    this._pendingRetry = null;
+    this._failed = null;
     this._status = "idle";
     this.emit({ type: "suspended", pathId, data });
     return Promise.resolve();
   }
 
   /** Cancel is synchronous for top-level paths (no hooks). Sub-path cancellation
-   *  is async when an `onSubPathCancel` hook is present. Returns a Promise for
-   *  API consistency. */
+   *  is a navigation when an `onSubPathCancel` hook is present: the sub-path
+   *  stays on screen until the hook succeeds. Returns a Promise for API
+   *  consistency. */
   public async cancel(): Promise<void> {
     const active = this.requireActivePath();
     this._beginNavigation();
-    if (this._status !== "idle") return;
-
-    const cancelledPathId = active.definition.id;
-    const cancelledData = { ...active.data };
+    if (this._busy || this._status === "completed") return;
 
     if (this.pathStack.length > 0) {
-      // Get meta from the parent in the stack
-      const parent = this.pathStack[this.pathStack.length - 1];
-      const cancelledMeta = parent.subPathMeta;
-      return this._cancelSubPathAsync(cancelledPathId, cancelledData, cancelledMeta);
+      return this._navigate("cancel", "leaving", "cancel", (d) => this.cancelSubPathOp(d));
     }
+    return this.cancelTopLevel(active);
+  }
 
-    // Top-level path cancelled — call onCancel hook if defined
+  /** Top-level cancel: no draft, nothing to revert — the path is removed. */
+  private async cancelTopLevel(active: ActivePath): Promise<void> {
+    const cancelledPathId = active.definition.id;
+    const cancelledData = { ...active.data };
     this.activePath = null;
     this.emit({ type: "cancelled", pathId: cancelledPathId, data: cancelledData });
     if (active.definition.onCancel) {
@@ -1075,7 +1152,11 @@ export class PathEngine<TData extends PathData = PathData> {
       return this._stayOnCurrentStep(active, options, "goToStep");
     }
     this._beginNavigation();
-    return this._goToStepAsync(active, targetIndex, options);
+    if (this._busy || this._status === "completed") return Promise.resolve();
+    if (options?.validateOnLeave) active.attemptedNextSteps.add(this.getCurrentItem(active).id);
+    return this._navigate("goToStep", "leaving", "goToStep", (d, phase) =>
+      this.goToOp(d, phase, targetIndex, false)
+    );
   }
 
   /**
@@ -1088,7 +1169,7 @@ export class PathEngine<TData extends PathData = PathData> {
     options: { validateOnLeave?: boolean } | undefined,
     cause: StateChangeCause
   ): Promise<void> {
-    if (options?.validateOnLeave && (this._status === "idle" || this._status === "error")) {
+    if (options?.validateOnLeave && !this._busy && this._status !== "completed") {
       active.attemptedNextSteps.add(this.getCurrentItem(active).id);
       this.emitStateChanged(cause);
     }
@@ -1117,7 +1198,11 @@ export class PathEngine<TData extends PathData = PathData> {
       return this._stayOnCurrentStep(active, options, "goToStepChecked");
     }
     this._beginNavigation();
-    return this._goToStepCheckedAsync(active, targetIndex, options);
+    if (this._busy || this._status === "completed") return Promise.resolve();
+    if (options?.validateOnLeave) active.attemptedNextSteps.add(this.getCurrentItem(active).id);
+    return this._navigate("goToStepChecked", "validating", "goToStepChecked", (d, phase) =>
+      this.goToOp(d, phase, targetIndex, true)
+    );
   }
 
   /**
@@ -1130,10 +1215,10 @@ export class PathEngine<TData extends PathData = PathData> {
    * reveals its errors at once rather than requiring the user to visit each one.
    */
   public validate(): void {
-    // Settled statuses only. "error" counts: an outer shell whose Next just
+    // Settled engines only. "error" counts: an outer shell whose Next just
     // failed still needs to reveal the inner tabs' errors, and marking the
     // engine validated does not touch the pending retry.
-    if ((this._status !== "idle" && this._status !== "error") || !this.activePath) return;
+    if (this._busy || this._status === "completed" || !this.activePath) return;
     this._hasValidated = true;
     this.emitStateChanged("validate");
   }
@@ -1212,6 +1297,7 @@ export class PathEngine<TData extends PathData = PathData> {
       nestingLevel: this.pathStack.length,
       rootProgress,
       status: this._status,
+      pending: this._pending,
       error: this._error,
       hasPersistence: this._hasPersistence,
       hasValidated: this._hasValidated,
@@ -1274,504 +1360,345 @@ export class PathEngine<TData extends PathData = PathData> {
   }
 
   // ---------------------------------------------------------------------------
-  // Private async helpers
+  // Navigation: draft, commit, revert
+  //
+  // Every navigation runs as a transaction. It clones the committed path (and
+  // the stack under it) into a draft, runs its guard and hooks against the
+  // draft, and then either commits the draft in one step or drops it. Nothing
+  // a navigation does is visible until it commits: `snapshot()`, every event
+  // and `exportState()` read committed state only, and describe the
+  // navigation in flight through `snapshot.pending`.
   // ---------------------------------------------------------------------------
 
-  private async _startAsync(
-    path: PathDefinition,
-    initialData: PathData,
-    asSubPath: boolean,
-    subPathMeta?: Record<string, unknown>
-  ): Promise<void> {
-    if (this._status !== "idle") return;
+  /**
+   * The root path has no earlier committed state to keep on screen, so its
+   * position commits as soon as `shouldSkip` has found the first step, and its
+   * first `onEnter` runs as a navigation on top of it. A failure leaves that
+   * step with the error, and `retry()` re-runs the entry.
+   */
+  private async _startRoot(path: PathDefinition, initialData: PathData): Promise<void> {
+    this._busy = true;
     const gen = this._generation;
-
-    // Only startSubPath() nests. start() and restart() have already torn the
-    // previous path down, so there is nothing to push.
-    if (asSubPath) {
-      const parent = this.requireActivePath();
-      // Store the meta on the parent before pushing to stack
-      const parentWithMeta: ActivePath = {
-        ...parent,
-        subPathMeta,
-      };
-      this.pathStack.push(parentWithMeta);
-    }
-
-    this.activePath = {
-      definition: path,
-      currentStepIndex: 0,
-      data: { ...initialData },
-      visitedStepIds: new Set(),
-      attemptedNextSteps: new Set(),
-      resolvedSkips: new Set(),
-      subPathMeta: undefined,
-      stepEntryData: { ...initialData }, // Will be updated in enterCurrentStep
-      stepEnteredAt: 0, // Will be set in enterCurrentStep
-    };
-
-    await this.skipSteps(1);
-    if (this.isStale(gen)) return;
-
-    if (this.activePath.currentStepIndex >= path.steps.length) {
-      await this._finishActivePathWithErrorHandling("start");
-      return;
-    }
-
-    this._status = "entering";
-    this.emitStateChanged("start");
-
-    await this._enterCurrentStepWithErrorHandling("start");
-  }
-
-  private async _nextAsync(active: ActivePath, cause: StateChangeCause = "next"): Promise<void> {
-    if (this._status !== "idle") return;
-    const gen = this._generation;
-
-    // Record that the user has attempted to advance — used by shells and step
-    // templates to gate error display ("punish late, reward early").
-    active.attemptedNextSteps.add(this.getCurrentItem(active).id);
-
-    // Phase: validating — canMoveNext guard
-    this._status = "validating";
-    this.emitStateChanged(cause);
-
-    let guardResult: { allowed: boolean; reason: string | null };
+    const active = PathEngine.newActivePath(path, initialData);
     try {
-      guardResult = await this.canMoveNext(active, this.getEffectiveStep(active));
+      await this.skipSteps(active, 1);
     } catch (err) {
       if (this.isStale(gen)) return;
-      this._error = {
-        message: PathEngine.errorMessage(err),
-        phase: "validating",
-        retryCount: this._retryCount,
-      };
-      this._pendingRetry = (c) => this._nextAsync(active, c);
-      this._status = "error";
-      this.emitStateChanged(cause);
-      return;
+      this._busy = false;
+      this.activePath = active;
+      this.flushSettled();
+      throw err;
     }
     if (this.isStale(gen)) return;
 
-    if (guardResult.allowed) {
-      // Phase: leaving — onLeave hook
-      this._status = "leaving";
-      this.emitStateChanged(cause);
-      let patch: Partial<PathData> | void;
-      try {
-        patch = await this.leaveCurrentStep(active, this.getEffectiveStep(active));
-      } catch (err) {
-        if (this.isStale(gen)) return;
-        this._error = {
-          message: PathEngine.errorMessage(err),
-          phase: "leaving",
-          retryCount: this._retryCount,
-        };
-        this._pendingRetry = (c) => this._nextAsync(active, c);
-        this._status = "error";
-        this.emitStateChanged(cause);
-        return;
-      }
-      if (this.isStale(gen)) return;
-      this.applyPatch(patch);
+    const allSkipped = active.currentStepIndex >= path.steps.length;
+    if (allSkipped) active.currentStepIndex = this.lastVisibleIndex(active);
+    this.activePath = active;
+    this._busy = false;
 
-      active.currentStepIndex += 1;
-      await this.skipSteps(1);
-      if (this.isStale(gen)) return;
-
-      if (active.currentStepIndex >= active.definition.steps.length) {
-        // Phase: completing — PathDefinition.onComplete
-        await this._finishActivePathWithErrorHandling(cause);
-        return;
-      }
-
-      // Phase: entering — onEnter hook on the new step
-      await this._enterCurrentStepWithErrorHandling(cause);
-      return;
-    }
-
-    this._blockingError = guardResult.reason;
-    this._status = "idle";
-    this.emitStateChanged(cause);
-  }
-
-  private async _previousAsync(active: ActivePath, cause: StateChangeCause = "previous"): Promise<void> {
-    if (this._status !== "idle") return;
-    const gen = this._generation;
-
-    // No-op when already on the first step of a top-level path.
-    // Sub-paths still cancel/pop back to the parent when previous() is called
-    // on their first step (the currentStepIndex < 0 branch below handles that).
-    if (this.isTopLevelFirstStep(active)) return;
-
-    const step = this.getEffectiveStep(active);
-    const retry = (c: StateChangeCause) => this._previousAsync(active, c);
-
-    // Phase: validating — canMovePrevious guard (same contract as next():
-    // "validating" while a guard runs, "leaving" only once onLeave starts)
-    this._status = "validating";
-    this.emitStateChanged(cause);
-
-    let prevGuard: { allowed: boolean; reason: string | null };
-    try {
-      prevGuard = await this.canMovePrevious(active, step);
-    } catch (err) {
-      if (this.isStale(gen)) return;
-      this._failNavigation(err, "validating", retry, cause);
-      return;
-    }
-    if (this.isStale(gen)) return;
-
-    if (!prevGuard.allowed) {
-      this._blockingError = prevGuard.reason;
-      this._status = "idle";
-      this.emitStateChanged(cause);
-      return;
-    }
-
-    // Phase: leaving — onLeave hook. Nothing has moved yet, so a retry
-    // re-runs the whole previous() safely.
-    this._status = "leaving";
-    this.emitStateChanged(cause);
-    let patch: Partial<PathData> | void;
-    try {
-      patch = await this.leaveCurrentStep(active, step);
-    } catch (err) {
-      if (this.isStale(gen)) return;
-      this._failNavigation(err, "leaving", retry, cause);
-      return;
-    }
-    if (this.isStale(gen)) return;
-    this.applyPatch(patch);
-
-    active.currentStepIndex -= 1;
-    await this.skipSteps(-1);
-    if (this.isStale(gen)) return;
-
-    if (active.currentStepIndex < 0) {
-      this._status = "idle";
-      await this.cancel();
-      return;
-    }
-
-    // Phase: entering — onEnter on the new step. The index has moved, so the
-    // stored retry re-runs only the enter hook.
-    await this._enterCurrentStepWithErrorHandling(cause);
-  }
-
-  private async _goToStepAsync(
-    active: ActivePath,
-    targetIndex: number,
-    options?: { validateOnLeave?: boolean },
-    cause: StateChangeCause = "goToStep"
-  ): Promise<void> {
-    if (this._status !== "idle") return;
-    const gen = this._generation;
-
-    if (options?.validateOnLeave) {
-      active.attemptedNextSteps.add(this.getCurrentItem(active).id);
-    }
-
-    this._status = "leaving";
-    this.emitStateChanged(cause);
-
-    // Phase: leaving — onLeave hook
-    let patch: Partial<PathData> | void;
-    try {
-      const currentStep = this.getEffectiveStep(active);
-      patch = await this.leaveCurrentStep(active, currentStep);
-    } catch (err) {
-      if (this.isStale(gen)) return;
-      this._failNavigation(
-        err,
-        "leaving",
-        (c) => this._goToStepAsync(active, targetIndex, options, c),
-        cause
-      );
-      return;
-    }
-    if (this.isStale(gen)) return;
-    this.applyPatch(patch);
-
-    this.jumpTo(active, targetIndex);
-
-    // Phase: entering — onEnter on the target step
-    await this._enterCurrentStepWithErrorHandling(cause);
-  }
-
-  private async _goToStepCheckedAsync(
-    active: ActivePath,
-    targetIndex: number,
-    options?: { validateOnLeave?: boolean },
-    cause: StateChangeCause = "goToStepChecked"
-  ): Promise<void> {
-    if (this._status !== "idle") return;
-    const gen = this._generation;
-
-    if (options?.validateOnLeave) {
-      active.attemptedNextSteps.add(this.getCurrentItem(active).id);
-    }
-
-    this._status = "validating";
-    this.emitStateChanged(cause);
-
-    const currentStep = this.getEffectiveStep(active);
-    const retry = (c: StateChangeCause) => this._goToStepCheckedAsync(active, targetIndex, options, c);
-
-    // Phase: validating — the guard for the direction of travel
-    let guardResult: { allowed: boolean; reason: string | null };
-    try {
-      const goingForward = targetIndex > active.currentStepIndex;
-      guardResult = goingForward
-        ? await this.canMoveNext(active, currentStep)
-        : await this.canMovePrevious(active, currentStep);
-    } catch (err) {
-      if (this.isStale(gen)) return;
-      this._failNavigation(err, "validating", retry, cause);
-      return;
-    }
-    if (this.isStale(gen)) return;
-
-    if (!guardResult.allowed) {
-      this._blockingError = guardResult.reason;
-      this._status = "idle";
-      this.emitStateChanged(cause);
-      return;
-    }
-
-    // Phase: leaving — onLeave hook
-    this._status = "leaving";
-    let patch: Partial<PathData> | void;
-    try {
-      patch = await this.leaveCurrentStep(active, currentStep);
-    } catch (err) {
-      if (this.isStale(gen)) return;
-      this._failNavigation(err, "leaving", retry, cause);
-      return;
-    }
-    if (this.isStale(gen)) return;
-    this.applyPatch(patch);
-
-    this.jumpTo(active, targetIndex);
-
-    // Phase: entering — onEnter on the target step
-    await this._enterCurrentStepWithErrorHandling(cause);
-  }
-
-  private async _cancelSubPathAsync(
-    cancelledPathId: string,
-    cancelledData: PathData,
-    cancelledMeta?: Record<string, unknown>
-  ): Promise<void> {
-    // Pop the stack BEFORE emitting so snapshot() always reflects the parent
-    // path (which has a valid currentStepIndex) rather than the cancelled
-    // sub-path (which may have currentStepIndex = -1).
-    // Clear the sub-path's blocking reason with it: the parent is resuming on a
-    // step that never blocked (see finishActivePath).
-    this._blockingError = null;
-    this.activePath = this.pathStack.pop() ?? null;
-    await this._runSubPathCancelHook(cancelledPathId, cancelledData, cancelledMeta);
+    if (allSkipped) return this._navigate("start", "completing", "start", (d) => this.completeOp(d));
+    return this._navigate("start", "entering", "start", async (d) => {
+      await this.enterStep(d, d.active);
+      return { kind: "commit" };
+    });
   }
 
   /**
-   * Runs the parent step's `onSubPathCancel` hook with the parent already
-   * active. Split out so that a failure stores a retry that re-runs only the
-   * hook — the cancelled sub-path is already gone and must not be re-popped.
+   * Runs one navigation as a transaction. `op` works on the draft and reports
+   * how it ended; `phase` publishes the stage it has reached. The first phase
+   * is emitted before `op` starts, so every await inside a navigation happens
+   * with its `pending` already visible.
+   *
+   * A failure drops the draft and records a retry that re-issues the whole
+   * navigation, guard and hooks included.
+   *
+   * `cause` labels the events emitted on the way: each phase, and a failure.
+   * `commitCause` labels the commit, and is always the cause of the action
+   * that was first issued. A retried `next()` emits its phases with cause
+   * "retry", but its commit says "next", because moving forward is what
+   * happened. Observers such as `matchesStrategy("onNext")` pick moves by
+   * that cause, and the position of a retried navigation changes only at
+   * its commit.
    */
-  private async _runSubPathCancelHook(
-    cancelledPathId: string,
-    cancelledData: PathData,
-    cancelledMeta?: Record<string, unknown>,
-    cause: StateChangeCause = "cancel"
+  private async _navigate(
+    action: PendingAction,
+    firstPhase: PendingPhase,
+    cause: StateChangeCause,
+    op: (draft: Draft, phase: (p: PendingPhase) => void) => Promise<Outcome>,
+    commitCause: StateChangeCause = cause
   ): Promise<void> {
+    if (this._busy || this._status === "completed" || !this.activePath) return;
+    this._busy = true;
     const gen = this._generation;
-    this._status = "leaving";
-    this.emitStateChanged(cause);
-
-    try {
-      const parent = this.activePath;
-
-      if (parent) {
-        const parentItem = this.getCurrentItem(parent);
-        const parentStep = this.getEffectiveStep(parent);
-        if (parentStep.onSubPathCancel) {
-          const ctx = PathEngine.makeCtx(parent, parentItem.id);
-          const patch = await parentStep.onSubPathCancel(cancelledPathId, cancelledData, ctx, cancelledMeta);
-          if (this.isStale(gen)) return;
-          this.applyPatch(patch);
-        }
-      }
-
-      this._status = "idle";
+    const draft = this.openDraft();
+    let current = firstPhase;
+    const phase = (p: PendingPhase) => {
+      // A navigation that outlived a start()/restart() must not emit into the
+      // new path. Throwing unwinds `op`; the catch below sees the generation.
+      if (this.isStale(gen)) throw STALE;
+      current = p;
+      this._pending = { action, phase: p };
       this.emitStateChanged(cause);
+    };
+    const retry = (c: StateChangeCause) => this._navigate(action, firstPhase, c, op, commitCause);
+
+    phase(firstPhase);
+    let outcome: Outcome;
+    try {
+      outcome = await op(draft, phase);
     } catch (err) {
       if (this.isStale(gen)) return;
-      this._failNavigation(
-        err,
-        "leaving",
-        (c) => this._runSubPathCancelHook(cancelledPathId, cancelledData, cancelledMeta, c),
-        cause
-      );
+      this._fail(err, action, current, retry, cause);
+      return;
     }
+    if (this.isStale(gen)) return;
+    await this.commit(draft, outcome, commitCause);
   }
 
-  private async finishActivePath(): Promise<void> {
-    const gen = this._generation;
-    const finished = this.requireActivePath();
+  /** Clones the committed path and the stack under it. Hooks run against the clone. */
+  private openDraft(): Draft {
+    const origin = new Map<ActivePath, ActivePath>();
+    const clone = (p: ActivePath): ActivePath => {
+      const c: ActivePath = {
+        ...p,
+        data: { ...p.data },
+        visitedStepIds: new Set(p.visitedStepIds),
+        resolvedSkips: new Set(p.resolvedSkips),
+        attemptedNextSteps: new Set(p.attemptedNextSteps),
+        stepEntryData: { ...p.stepEntryData },
+        subPathMeta: p.subPathMeta ? { ...p.subPathMeta } : undefined,
+      };
+      origin.set(c, p);
+      return c;
+    };
+    return {
+      active: clone(this.requireActivePath()),
+      stack: this.pathStack.map(clone),
+      origin,
+      patched: new Map(),
+    };
+  }
+
+  /**
+   * Makes a draft the committed state and announces it. Data is merged rather
+   * than replaced: a `setData` made while the navigation was in flight went to
+   * committed data and is kept, and a key a hook patched wins over it.
+   */
+  private async commit(draft: Draft, outcome: Outcome, cause: StateChangeCause): Promise<void> {
+    this._busy = false;
+    this._pending = null;
+
+    if (outcome.kind === "blocked") {
+      this._blockingError = outcome.reason;
+      this.emitStateChanged(cause);
+      this.flushSettled();
+      return;
+    }
+    if (outcome.kind === "cancelled") {
+      // previous() found every earlier step of a top-level path skipped.
+      await this.cancelTopLevel(this.requireActivePath());
+      this.flushSettled();
+      return;
+    }
+
+    for (const p of [draft.active, ...draft.stack]) {
+      const from = draft.origin.get(p);
+      if (!from) continue; // a path this navigation created keeps its own data
+      const data = { ...from.data };
+      for (const key of draft.patched.get(p) ?? []) PathEngine.setOwn(data, key, p.data[key]);
+      p.data = data;
+    }
+    this.activePath = draft.active;
+    this.pathStack.splice(0, this.pathStack.length, ...draft.stack);
+    // Why the step refused to advance no longer applies once the user is
+    // somewhere else, or the same step has been re-entered.
+    this._blockingError = null;
+
+    switch (outcome.kind) {
+      case "commit":
+        this.emitStateChanged(outcome.cause ?? cause);
+        break;
+      case "resumed":
+        this.emit({
+          type: "resumed",
+          resumedPathId: draft.active.definition.id,
+          fromSubPathId: outcome.fromSubPathId,
+          snapshot: this.snapshot()!,
+        });
+        break;
+      case "completed":
+        if (outcome.behaviour === "dismiss") {
+          this.activePath = null;
+          this.pathStack.length = 0;
+          this.emit({ type: "completed", pathId: outcome.pathId, data: outcome.data });
+        } else if (outcome.behaviour === "reset") {
+          this.emit({ type: "completed", pathId: outcome.pathId, data: outcome.data });
+          await this.restart();
+        } else {
+          // "stayOnFinal" (default) — keep the path, surface via completed status
+          this._status = "completed";
+          this.emitStateChanged("complete");
+          this.emit({ type: "completed", pathId: outcome.pathId, data: outcome.data });
+        }
+        break;
+    }
+    this.flushSettled();
+  }
+
+  /** Drops the draft: committed state is untouched apart from the error. */
+  private _fail(
+    err: unknown,
+    action: PendingAction,
+    phase: PendingPhase,
+    retry: (cause: StateChangeCause) => Promise<void>,
+    cause: StateChangeCause
+  ): void {
+    this._busy = false;
+    this._pending = null;
+    this._error = { message: PathEngine.errorMessage(err), action, phase, retryCount: this._retryCount };
+    this._failed = retry;
+    this._status = "error";
+    this.emitStateChanged(cause);
+    this.flushSettled();
+  }
+
+  private async nextOp(d: Draft, phase: (p: PendingPhase) => void): Promise<Outcome> {
+    const a = d.active;
+    const step = this.getEffectiveStep(a);
+    const guard = await this.canMoveNext(a, step);
+    if (!guard.allowed) return { kind: "blocked", reason: guard.reason };
+
+    phase("leaving");
+    await this.leaveStep(d, a, step);
+    a.currentStepIndex += 1;
+    phase("entering");
+    await this.skipSteps(a, 1);
+    if (a.currentStepIndex >= a.definition.steps.length) {
+      phase("completing");
+      return this.completeOp(d);
+    }
+    await this.enterStep(d, a);
+    return { kind: "commit" };
+  }
+
+  private async previousOp(d: Draft, phase: (p: PendingPhase) => void): Promise<Outcome> {
+    const a = d.active;
+    const step = this.getEffectiveStep(a);
+    const guard = await this.canMovePrevious(a, step);
+    if (!guard.allowed) return { kind: "blocked", reason: guard.reason };
+
+    phase("leaving");
+    await this.leaveStep(d, a, step);
+    a.currentStepIndex -= 1;
+    phase("entering");
+    await this.skipSteps(a, -1);
+    if (a.currentStepIndex < 0) {
+      // Back off a sub-path's first step returns to its parent. A top-level
+      // path only gets here when every earlier step was skipped.
+      if (d.stack.length === 0) return { kind: "cancelled" };
+      phase("leaving");
+      return this.cancelSubPathOp(d);
+    }
+    await this.enterStep(d, a);
+    return { kind: "commit" };
+  }
+
+  private async goToOp(
+    d: Draft,
+    phase: (p: PendingPhase) => void,
+    targetIndex: number,
+    checked: boolean
+  ): Promise<Outcome> {
+    const a = d.active;
+    const step = this.getEffectiveStep(a);
+    if (checked) {
+      const guard =
+        targetIndex > a.currentStepIndex
+          ? await this.canMoveNext(a, step)
+          : await this.canMovePrevious(a, step);
+      if (!guard.allowed) return { kind: "blocked", reason: guard.reason };
+      phase("leaving");
+    }
+    await this.leaveStep(d, a, step);
+    this.jumpTo(a, targetIndex);
+    phase("entering");
+    await this.enterStep(d, a);
+    return { kind: "commit" };
+  }
+
+  private async startSubPathOp(
+    d: Draft,
+    path: PathDefinition,
+    initialData: PathData,
+    meta?: Record<string, unknown>
+  ): Promise<Outcome> {
+    const parent = d.active;
+    parent.subPathMeta = meta;
+    d.stack.push(parent);
+    const sub = PathEngine.newActivePath(path, initialData);
+    d.active = sub;
+    await this.skipSteps(sub, 1);
+    if (sub.currentStepIndex >= path.steps.length) return this.completeOp(d);
+    await this.enterStep(d, sub);
+    return { kind: "commit" };
+  }
+
+  /**
+   * The active path ran past its last step. A sub-path hands its data to the
+   * parent step's `onSubPathComplete` and the parent resumes; a top-level path
+   * runs `onComplete`.
+   */
+  private async completeOp(d: Draft): Promise<Outcome> {
+    const finished = d.active;
     const finishedPathId = finished.definition.id;
     const finishedData = { ...finished.data };
 
-    // `_blockingError` describes why the *current step* refused to advance, and
-    // is otherwise only cleared by entering a step. Finishing a path leaves the
-    // step without entering another one, so without this the reason a guard
-    // gave earlier survives into the completed snapshot, and out of a sub-path
-    // into the parent that never blocked at all. Shells render it under the
-    // step body, so it reads as an error about a screen the user already left.
-    this._blockingError = null;
-
-    if (this.pathStack.length > 0) {
-      // Peek at the parent — do NOT pop it yet. The sub-path must stay active
-      // and the parent must stay on the stack until onSubPathComplete has
-      // succeeded. If the hook throws, the error wrapper leaves the engine on
-      // the sub-path's final step and a retry() re-enters here, re-running the
-      // hook. Popping first would make the retry see the parent as a
-      // top-level path and complete it instead.
-      const parent = this.pathStack[this.pathStack.length - 1];
-      // The meta is stored on the parent, not the sub-path
-      const finishedMeta = parent.subPathMeta;
-      const parentItem = this.getCurrentItem(parent);
+    if (d.stack.length > 0) {
+      const parent = d.stack[d.stack.length - 1];
       const parentStep = this.getEffectiveStep(parent);
-
       let patch: Partial<PathData> | void | null | undefined;
       if (parentStep.onSubPathComplete) {
-        const ctx = PathEngine.makeCtx(parent, parentItem.id);
-        patch = await parentStep.onSubPathComplete(finishedPathId, finishedData, ctx, finishedMeta);
-        if (this.isStale(gen)) return;
+        const ctx = PathEngine.makeCtx(parent, this.getCurrentItem(parent).id);
+        patch = await parentStep.onSubPathComplete(finishedPathId, finishedData, ctx, parent.subPathMeta);
       }
-
-      // Hook succeeded (or there was none) — now it is safe to resume the parent.
-      this.pathStack.pop();
-      this.activePath = parent;
-      this.applyPatch(patch);
-
-      // Settle before emitting: `resumed` is a terminal, settled event (see
-      // matchesStrategy) and adapters take their snapshot straight from it.
-      this._status = "idle";
-      this.emit({
-        type: "resumed",
-        resumedPathId: parent.definition.id,
-        fromSubPathId: finishedPathId,
-        snapshot: this.snapshot()!,
-      });
-    } else {
-      // currentStepIndex was incremented past the last step in _nextAsync to
-      // trigger completion. Back it up so snapshot() can reference the final step
-      // if any stateChanged events fire during or after the completion sequence.
-      finished.currentStepIndex = this.lastVisibleIndex(finished);
-
-      // Top-level path completed — call onComplete before changing state so
-      // that if it throws the engine remains on the final step and can retry.
-      if (finished.definition.onComplete) {
-        await finished.definition.onComplete(finishedData);
-        if (this.isStale(gen)) return;
-      }
-
-      const behaviour = finished.definition.completionBehaviour ?? "stayOnFinal";
-
-      if (behaviour === "dismiss") {
-        this.activePath = null;
-        this.emit({ type: "completed", pathId: finishedPathId, data: finishedData });
-      } else if (behaviour === "reset") {
-        this.emit({ type: "completed", pathId: finishedPathId, data: finishedData });
-        await this.restart();
-      } else {
-        // "stayOnFinal" (default) — keep activePath alive, surface via completed status
-        this._status = "completed";
-        this.emitStateChanged("complete");
-        this.emit({ type: "completed", pathId: finishedPathId, data: finishedData });
-      }
+      d.stack.pop();
+      d.active = parent;
+      this.applyPatch(d, parent, patch);
+      return { kind: "resumed", fromSubPathId: finishedPathId };
     }
+
+    // Point at the last step the user saw, not past the end, so the completed
+    // snapshot (and any error) renders a real step.
+    finished.currentStepIndex = this.lastVisibleIndex(finished);
+    if (finished.definition.onComplete) {
+      await finished.definition.onComplete(finishedData);
+    }
+    return {
+      kind: "completed",
+      pathId: finishedPathId,
+      data: finishedData,
+      behaviour: finished.definition.completionBehaviour ?? "stayOnFinal",
+    };
   }
 
-  /**
-   * Wraps `finishActivePath` with error handling for the `completing` phase.
-   * On failure: sets `_error`, stores a retry that re-calls `finishActivePath`,
-   * resets status to `"error"`, and emits `stateChanged`.
-   * On success: resets status to `"idle"` (finishActivePath sets activePath = null,
-   * so no stateChanged is needed — the `completed` event is the terminal signal).
-   */
-  private async _finishActivePathWithErrorHandling(cause: StateChangeCause): Promise<void> {
-    const active = this.activePath;
-    const gen = this._generation;
-    this._status = "completing";
-    try {
-      await this.finishActivePath();
-      // A restart during completion (including completionBehaviour: "reset",
-      // which restarts from inside finishActivePath) owns the status from here.
-      if (this.isStale(gen)) return;
-      // finishActivePath sets _status = "completed" for stayOnFinal paths.
-      // For all other cases (dismiss, sub-paths) reset to idle.
-      // Cast needed: TS narrows _status to "completing" after the assignment above
-      // and doesn't widen it after the async call, even though finishActivePath may change it.
-      if ((this._status as PathStatus) !== "completed") {
-        this._status = "idle";
-      }
-      // No stateChanged here — finishActivePath emits "completed" or "resumed"
-    } catch (err) {
-      if (this.isStale(gen)) return;
-      this._error = {
-        message: PathEngine.errorMessage(err),
-        phase: "completing",
-        retryCount: this._retryCount,
-      };
-      // Retry: call finishActivePath again (activePath is still set because onComplete
-      // throws before this.activePath = null in the restructured finishActivePath)
-      this._pendingRetry = (c) => this._finishActivePathWithErrorHandling(c);
-      this._status = "error";
-      if (active) {
-        // Restore activePath if it was cleared mid-throw (defensive)
-        if (!this.activePath) this.activePath = active;
-        // Back up to the last valid step so snapshot() can render it while error is shown
-        if (this.activePath.currentStepIndex >= this.activePath.definition.steps.length) {
-          this.activePath.currentStepIndex = this.lastVisibleIndex(this.activePath);
-        }
-        this.emitStateChanged(cause);
-      }
+  /** Pops a sub-path back into its parent, running the parent step's `onSubPathCancel`. */
+  private async cancelSubPathOp(d: Draft): Promise<Outcome> {
+    const cancelled = d.active;
+    const parent = d.stack.pop()!;
+    d.active = parent;
+    const parentStep = this.getEffectiveStep(parent);
+    if (parentStep.onSubPathCancel) {
+      const ctx = PathEngine.makeCtx(parent, this.getCurrentItem(parent).id);
+      const patch = await parentStep.onSubPathCancel(
+        cancelled.definition.id,
+        { ...cancelled.data },
+        ctx,
+        parent.subPathMeta
+      );
+      this.applyPatch(d, parent, patch);
     }
+    return { kind: "commit", cause: "cancel" };
   }
-
-  /**
-   * Wraps `enterCurrentStep` with error handling for the `entering` phase.
-   * Called by both `_startAsync` and `_nextAsync` after advancing to a new step.
-   * On failure: sets `_error`, stores a retry that re-calls this method,
-   * resets status to `"error"`, and emits `stateChanged` with the given `cause`.
-   */
-  private async _enterCurrentStepWithErrorHandling(cause: StateChangeCause): Promise<void> {
-    const gen = this._generation;
-    this._status = "entering";
-    try {
-      const patch = await this.enterCurrentStep();
-      if (this.isStale(gen)) return;
-      this.applyPatch(patch);
-      this._status = "idle";
-      this.emitStateChanged(cause);
-    } catch (err) {
-      if (this.isStale(gen)) return;
-      this._error = {
-        message: PathEngine.errorMessage(err),
-        phase: "entering",
-        retryCount: this._retryCount,
-      };
-      // Retry: re-enter the current step (don't repeat guards/leave)
-      this._pendingRetry = (c) => this._enterCurrentStepWithErrorHandling(c);
-      this._status = "error";
-      this.emitStateChanged(cause);
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // Private helpers
-  // ---------------------------------------------------------------------------
 
   private static errorMessage(err: unknown): string {
     return err instanceof Error ? err.message : String(err);
@@ -1900,14 +1827,14 @@ export class PathEngine<TData extends PathData = PathData> {
     return item;
   }
 
-  private applyPatch(patch: Partial<PathData> | void | null | undefined): void {
-    if (patch && typeof patch === "object") {
-      const active = this.activePath;
-      if (active) {
-        for (const key of Object.keys(patch)) {
-          PathEngine.setOwn(active.data, key, (patch as Record<string, unknown>)[key]);
-        }
-      }
+  /** Applies a hook's patch to a draft path and records the keys it set, for the commit's merge. */
+  private applyPatch(d: Draft, target: ActivePath, patch: Partial<PathData> | void | null | undefined): void {
+    if (!patch || typeof patch !== "object") return;
+    let keys = d.patched.get(target);
+    if (!keys) d.patched.set(target, (keys = new Set()));
+    for (const key of Object.keys(patch)) {
+      PathEngine.setOwn(target.data, key, (patch as Record<string, unknown>)[key]);
+      keys.add(key);
     }
   }
 
@@ -1924,9 +1851,7 @@ export class PathEngine<TData extends PathData = PathData> {
     Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
   }
 
-  private async skipSteps(direction: 1 | -1): Promise<void> {
-    const active = this.activePath;
-    if (!active) return;
+  private async skipSteps(active: ActivePath, direction: 1 | -1): Promise<void> {
     const gen = this._generation;
 
     while (active.currentStepIndex >= 0 && active.currentStepIndex < active.definition.steps.length) {
@@ -1961,36 +1886,43 @@ export class PathEngine<TData extends PathData = PathData> {
     }
   }
 
-  private async enterCurrentStep(): Promise<Partial<PathData> | void> {
-    this._blockingError = null;
-    const active = this.activePath;
-    if (!active) return;
-
-    // Save a snapshot of the data as it was when entering this step (for resetStep)
+  /** Enters the step `active` points at, in the draft: entry data, timestamp, choice, visit, `onEnter`. */
+  private async enterStep(d: Draft, active: ActivePath): Promise<void> {
+    // Saved for resetStep(): the data as it was when this step was entered.
     active.stepEntryData = { ...active.data };
-
-    // Capture the timestamp when entering this step (for analytics, timeout warnings)
     active.stepEnteredAt = Date.now();
-
     const item = this.getCurrentItem(active);
-
-    // Resolve the inner step when this slot is a StepChoice
+    // Resolve the inner step when this slot is a StepChoice. Strict here, so a
+    // bad `select` fails the navigation with a real, retryable message.
     this.cacheResolvedChoiceStep(active);
-
-    const effectiveStep = this.getEffectiveStep(active);
+    const step = this.getEffectiveStep(active);
     const isFirstEntry = !active.visitedStepIds.has(item.id);
     // Mark as visited before calling onEnter so re-entrant calls see the
     // correct isFirstEntry value.
     active.visitedStepIds.add(item.id);
-    if (!effectiveStep.onEnter) return;
-    const ctx = PathEngine.makeCtx(active, item.id, isFirstEntry);
-    return effectiveStep.onEnter(ctx);
+    if (!step.onEnter) return;
+    const patch = await step.onEnter(PathEngine.makeCtx(active, item.id, isFirstEntry));
+    this.applyPatch(d, active, patch);
   }
 
-  private async leaveCurrentStep(active: ActivePath, step: PathStep): Promise<Partial<PathData> | void> {
+  private async leaveStep(d: Draft, active: ActivePath, step: PathStep): Promise<void> {
     if (!step.onLeave) return;
-    const ctx = PathEngine.makeCtx(active, this.getCurrentItem(active).id);
-    return step.onLeave(ctx);
+    const patch = await step.onLeave(PathEngine.makeCtx(active, this.getCurrentItem(active).id));
+    this.applyPatch(d, active, patch);
+  }
+
+  private static newActivePath(path: PathDefinition, initialData: PathData): ActivePath {
+    return {
+      definition: path,
+      currentStepIndex: 0,
+      data: { ...initialData },
+      visitedStepIds: new Set(),
+      attemptedNextSteps: new Set(),
+      resolvedSkips: new Set(),
+      subPathMeta: undefined,
+      stepEntryData: { ...initialData },
+      stepEnteredAt: 0,
+    };
   }
 
   private async canMoveNext(

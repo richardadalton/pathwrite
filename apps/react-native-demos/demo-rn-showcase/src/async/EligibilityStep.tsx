@@ -9,7 +9,7 @@ export function EligibilityStep() {
 
   // validationDisplay="inline" suppresses the shell's blockingError rendering.
   const blockingError = snap.hasAttemptedNext ? snap.blockingError : null;
-  const guardRunning = snap.status === "validating";
+  const guardRunning = snap.pending?.phase === "validating";
 
   return (
     <View style={styles.body}>
@@ -43,10 +43,10 @@ export function EligibilityStep() {
             <Text style={styles.hintBold}>What's happening: </Text>
             <Text style={styles.code}>canMoveNext</Text> is async — the engine awaits the result before
             deciding whether to advance. While it runs,{" "}
-            <Text style={styles.code}>snapshot.status === "validating"</Text> and the shell shows a loading
-            indicator. If blocked, <Text style={styles.code}>snapshot.blockingError</Text> is set and we
-            render it here (since <Text style={styles.code}>validationDisplay="inline"</Text> suppresses the
-            shell's own rendering).
+            <Text style={styles.code}>snapshot.pending?.phase === "validating"</Text> and the shell shows a
+            loading indicator. If blocked, <Text style={styles.code}>snapshot.blockingError</Text> is set and
+            we render it here (since <Text style={styles.code}>validationDisplay="inline"</Text> suppresses
+            the shell's own rendering).
           </Text>
         </View>
       ) : null}

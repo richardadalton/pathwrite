@@ -89,7 +89,7 @@ export interface UsePathReturn<TData extends PathData = PathData> {
    * Use for "Start over" / retry flows without remounting the component.
    */
   restart: () => Promise<void>;
-  /** Re-runs the operation that set `snapshot.error`. Increments `retryCount` on repeated failure. No-op when there is no pending error. */
+  /** Re-issues the navigation that set `snapshot.error`, from the start (guards and hooks run again). Increments `retryCount` on repeated failure. No-op when there is no pending error. */
   retry: () => Promise<void>;
   /** Pauses the path with intent to return. Emits `suspended`. All state is preserved. */
   suspend: () => Promise<void>;
@@ -240,7 +240,7 @@ export interface PathShellActions {
   setData: (key: string, value: unknown) => Promise<void>;
   /** Restart the shell's current path with its current `initialData`. */
   restart: () => Promise<void>;
-  /** Re-run the operation that set `snapshot.error`. */
+  /** Re-issue the navigation that set `snapshot.error`, from the start (guards and hooks run again). */
   retry: () => Promise<void>;
   /** Pause with intent to return, preserving all state. Emits `suspended`. */
   suspend: () => Promise<void>;
@@ -708,7 +708,7 @@ function renderVueFooter(
             {
               type: "button",
               class: "pw-shell__btn pw-shell__btn--cancel",
-              disabled: snapshot.status !== "idle",
+              disabled: snapshot.pending !== null,
               onClick: actions.cancel,
             },
             props.cancelLabel
@@ -721,7 +721,7 @@ function renderVueFooter(
             {
               type: "button",
               class: "pw-shell__btn pw-shell__btn--back",
-              disabled: snapshot.status !== "idle" || !snapshot.canMovePrevious,
+              disabled: snapshot.pending !== null || !snapshot.canMovePrevious,
               onClick: actions.previous,
             },
             props.backLabel
@@ -736,7 +736,7 @@ function renderVueFooter(
             {
               type: "button",
               class: "pw-shell__btn pw-shell__btn--cancel",
-              disabled: snapshot.status !== "idle",
+              disabled: snapshot.pending !== null,
               onClick: actions.cancel,
             },
             props.cancelLabel
@@ -747,13 +747,13 @@ function renderVueFooter(
         "button",
         {
           type: "button",
-          class: ["pw-shell__btn pw-shell__btn--next", snapshot.status !== "idle" && "pw-shell__btn--loading"]
+          class: ["pw-shell__btn pw-shell__btn--next", snapshot.pending !== null && "pw-shell__btn--loading"]
             .filter(Boolean)
             .join(" "),
-          disabled: snapshot.status !== "idle",
+          disabled: snapshot.pending !== null,
           onClick: actions.next,
         },
-        snapshot.status !== "idle" && props.loadingLabel
+        snapshot.pending !== null && props.loadingLabel
           ? props.loadingLabel
           : snapshot.isLastStep
             ? props.completeLabel

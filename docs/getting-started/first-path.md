@@ -280,10 +280,10 @@ export function RegistrationPath() {
       {snapshot.stepId === "review"  && <ReviewStep />}
 
       {/* your own navigation */}
-      <button onClick={previous} disabled={snapshot.status !== "idle" || !snapshot.canMovePrevious}>
+      <button onClick={previous} disabled={snapshot.pending !== null || !snapshot.canMovePrevious}>
         Back
       </button>
-      <button onClick={next} disabled={snapshot.status !== "idle" || !snapshot.canMoveNext}>
+      <button onClick={next} disabled={snapshot.pending !== null || !snapshot.canMoveNext}>
         {snapshot.isLastStep ? "Complete" : "Next"}
       </button>
     </div>

@@ -59,7 +59,7 @@ export function MemberProfilesStep() {
                   <button
                     type="button"
                     className="btn-edit"
-                    disabled={snap.status !== "idle"}
+                    disabled={snap.pending !== null}
                     onClick={() => openProfile(member, i)}
                   >
                     Edit
@@ -69,7 +69,7 @@ export function MemberProfilesStep() {
                 <button
                   type="button"
                   className="btn-fill"
-                  disabled={snap.status !== "idle"}
+                  disabled={snap.pending !== null}
                   onClick={() => openProfile(member, i)}
                 >
                   Fill in Profile →

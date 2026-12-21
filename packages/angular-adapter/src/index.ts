@@ -114,7 +114,7 @@ export class PathFacade<TData extends PathData = PathData> implements OnDestroy 
     return this._engine.restart();
   }
 
-  /** Re-runs the operation that set `snapshot().error`. Increments `retryCount` on repeated failure. No-op when there is no pending error. */
+  /** Re-issues the navigation that set `snapshot().error`, from the start (guards and hooks run again). Increments `retryCount` on repeated failure. No-op when there is no pending error. */
   public retry(): Promise<void> {
     return this._engine.retry();
   }

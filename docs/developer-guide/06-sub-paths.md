@@ -45,9 +45,9 @@ When sub-path B completes, sub-path A becomes active again. When sub-path A comp
 engine.startSubPath(subPathDefinition, initialData?, meta?)
 ```
 
-Call `startSubPath()` on the engine when you want to enter a nested flow. It requires an active path — calling it before `start()` throws. Call it from a **user action** — a button handler in the parent step's component, via the adapter context (`usePathContext().startSubPath` in React/Vue/Svelte/Solid, `facade.startSubPath` in Angular) — or, when driving the engine headlessly, after the parent step has settled (`snapshot.status === "idle"`).
+Call `startSubPath()` on the engine when you want to enter a nested flow. It requires an active path — calling it before `start()` throws. Call it from a **user action** — a button handler in the parent step's component, via the adapter context (`usePathContext().startSubPath` in React/Vue/Svelte/Solid, `facade.startSubPath` in Angular) — or, when driving the engine headlessly, after the parent step has settled (`snapshot.pending === null`, or `await engine.settled()`).
 
-> **Hooks cannot navigate.** `startSubPath()`, like every navigation method (`next`, `previous`, `goToStep`, `cancel`, …), only acts when the engine is idle. While a hook or guard is running the status is `"entering"`, `"validating"`, `"leaving"` or `"completing"`, so a `startSubPath()` call from inside `onEnter` — or a `next()` call from inside `onSubPathComplete` — is silently dropped. Hooks compute data; components (or your headless driver) decide when to move.
+> **Hooks cannot navigate.** `startSubPath()`, like every navigation method (`next`, `previous`, `goToStep`, `cancel`, …), only acts when no navigation is pending. While a hook or guard is running, `snapshot.pending` is set, so a `startSubPath()` call from inside `onEnter` — or a `next()` call from inside `onSubPathComplete` — is silently dropped. Hooks compute data; components (or your headless driver) decide when to move.
 
 Here is a complete example. A course path has a "subjects" step whose component launches a 3-step subject-creation sub-path each time the user clicks "Add subject":
 
@@ -211,7 +211,7 @@ The sub-path itself knows nothing about its position in the collection. The pare
 
 When a sub-path finishes, the parent step is the active step again. The engine stays there — it never advances on its own — so the parent step can offer another sub-path, show what was collected, or wait for the user to press Next.
 
-Do **not** try to advance from inside `onSubPathComplete`. The hook runs while the engine's status is `"completing"`, and `next()` (like every navigation method) is a silent no-op unless the engine is idle — the call is dropped and the patch you return is still applied, so nothing visibly breaks, but the parent never moves. The hook's job is to return the merged data; the decision to move on belongs to the user.
+Do **not** try to advance from inside `onSubPathComplete`. The hook runs while the sub-path's final `next()` is pending (`pending.phase === "completing"`), and `next()` (like every navigation method) is a silent no-op while a navigation is pending — the call is dropped and the patch you return is still applied, so nothing visibly breaks, but the parent never moves. The hook's job is to return the merged data; the decision to move on belongs to the user.
 
 The idiomatic pattern is to let the parent step's `canMoveNext` guard express "all collected", and let the user click Next once it is satisfied:
 

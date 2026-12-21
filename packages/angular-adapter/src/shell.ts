@@ -51,7 +51,7 @@ export interface PathShellActions {
   setData: (key: string, value: unknown) => Promise<void>;
   /** Restart the shell's current path with its current `initialData`. */
   restart: () => Promise<void>;
-  /** Re-run the operation that set `snapshot.error`. */
+  /** Re-issue the navigation that set `snapshot.error`, from the start (guards and hooks run again). */
   retry: () => Promise<void>;
   /** Pause with intent to return, preserving all state. Emits `suspended`. */
   suspend: () => Promise<void>;
@@ -374,7 +374,7 @@ export class PathShellCompletionDirective {
               *ngIf="getResolvedLayout(s) === 'form' && !hideCancel"
               type="button"
               class="pw-shell__btn pw-shell__btn--cancel"
-              [disabled]="s.status !== 'idle'"
+              [disabled]="s.pending !== null"
               (click)="facade.cancel()"
             >
               {{ cancelLabel }}
@@ -384,7 +384,7 @@ export class PathShellCompletionDirective {
               *ngIf="getResolvedLayout(s) === 'wizard' && !s.isFirstStep"
               type="button"
               class="pw-shell__btn pw-shell__btn--back"
-              [disabled]="s.status !== 'idle' || !s.canMovePrevious"
+              [disabled]="s.pending !== null || !s.canMovePrevious"
               (click)="facade.previous()"
             >
               {{ backLabel }}
@@ -396,7 +396,7 @@ export class PathShellCompletionDirective {
               *ngIf="getResolvedLayout(s) === 'wizard' && !hideCancel"
               type="button"
               class="pw-shell__btn pw-shell__btn--cancel"
-              [disabled]="s.status !== 'idle'"
+              [disabled]="s.pending !== null"
               (click)="facade.cancel()"
             >
               {{ cancelLabel }}
@@ -405,12 +405,12 @@ export class PathShellCompletionDirective {
             <button
               type="button"
               class="pw-shell__btn pw-shell__btn--next"
-              [class.pw-shell__btn--loading]="s.status !== 'idle'"
-              [disabled]="s.status !== 'idle'"
+              [class.pw-shell__btn--loading]="s.pending !== null"
+              [disabled]="s.pending !== null"
               (click)="facade.next()"
             >
               {{
-                s.status !== "idle" && loadingLabel ? loadingLabel : s.isLastStep ? completeLabel : nextLabel
+                s.pending !== null && loadingLabel ? loadingLabel : s.isLastStep ? completeLabel : nextLabel
               }}
             </button>
           </div>
