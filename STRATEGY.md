@@ -181,6 +181,10 @@ mapping rather than the platform APIs.
 for fast unit work; add one real-runtime suite covering the shell's navigation,
 disabled states and accessibility props.
 
+The plan, approved 2026-12-21, is in `docs/proposals/real-react-native.md`. Vitest cannot
+load React Native's Flow source, so it proposes a second runner, Jest with React
+Native's own preset, for this one suite.
+
 **Done when** the shell's core behaviour is asserted against real RN primitives
 at least once, and the stub's divergence from them is documented.
 
@@ -334,5 +338,5 @@ Watch these rather than the test count:
   guarantees.
 - **Defects found by the artifact gate versus by users.** Every one it catches is
   one that used to reach npm.
-- **Surfaces with zero generated coverage.** Six adapters today. This should
-  reach zero.
+- **Surfaces with zero generated coverage.** None since workstream 2: every
+  adapter and shell runs P1 and P2. Keep it at zero.
