@@ -135,7 +135,7 @@ an observer saves across a retry. Workstream 4 should cover that space.
 
 ### 2. Adapter parity properties
 
-**Why.** Six adapters, roughly 250 tests, all example-based, zero property
+**Why.** Six adapters, 449 tests, all example-based, zero property
 tests. This is the largest surface with no generated coverage, and it is where
 users actually touch the library. The Solid remount bug and the React staleness
 window both lived here.
@@ -143,7 +143,10 @@ window both lived here.
 **What.** One shared property, written once and imported by all six: *for any
 sequence of engine events, the snapshot the adapter exposes equals
 `engine.snapshot()` at that moment.* Add a second for the shells: *rendering any
-reachable snapshot never throws.*
+reachable snapshot never throws.* The plan, approved 2026-12-21, is in
+`docs/proposals/adapter-parity.md`. Its first target is a known parity defect:
+no adapter updates on the `suspended` event, so after `suspend()` the adapter
+still shows the error the engine has cleared.
 
 **Done when** all six adapters run both properties over generated event
 sequences, and each has been proven to fail by deliberately introducing a stale
