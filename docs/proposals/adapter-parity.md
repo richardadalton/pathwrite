@@ -120,6 +120,20 @@ Per `STRATEGY.md`, each adapter's properties must be shown to catch a stale read
 
 ---
 
+### Results for P1 (recorded 2026-12-21)
+
+**Natural red.** The `suspended` defect was fixed in the engine (`bc41fd99`) before P1 existed: the extended generator found it first through workstream 1's I1. So P1 never failed on it naturally. The equivalent was run instead: with the engine's `stateChanged` for `suspend()` removed again, P1 fails in all six adapters on the code from before D6, and passes in all six after D6 (`c7bc5322`).
+
+**Planted reds.** Each defect below was planted in each adapter on its own, P1 was run at its default 500 runs, and the file was restored afterwards. All 18 were caught in each of three rounds (54 of 54).
+
+| Planted defect | How it was planted | Typical shrunk counterexample |
+|---|---|---|
+| Ignore `resumed` | keep the current snapshot when a `resumed` event arrives | `startSubPath`, `next` (the sub-path finishes) |
+| Seed from the first engine only | drop the re-seed on swap (React: seed only while unseeded; Angular: re-read only while the facade's snapshot is null) | `next`, `swapEngine` |
+| Keep the old engine's subscription | drop the unsubscribe on swap (React: the subscription's cleanup does nothing) | `swapEngine`, then any action that emits |
+
+The 500-run default comes from this step: at 100 runs, "ignore `resumed`" in Vue was caught in only 7 of 10 runs.
+
 ## Order of work
 
 On a branch, as one pull request: the natural red would fail CI on `main`.
