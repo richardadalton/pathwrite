@@ -211,8 +211,9 @@ unless decided otherwise.
 
 ### 4. Store properties over the real space — done
 
-On the `store-properties` branch, not yet merged; the plan, decisions and
-recorded results are in `docs/proposals/store-properties.md`. Five
+Merged in PR #5, unreleased (three store patches are pending as
+changesets); the plan, decisions and recorded results are in
+`docs/proposals/store-properties.md`. Five
 properties (one operation at a time, in order, settled state stored, a
 finished path stays finished, a transient fault deletes nothing) run 2000
 times over a probe store with generated delays and faults on a fake clock,
