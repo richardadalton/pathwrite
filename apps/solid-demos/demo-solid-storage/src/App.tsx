@@ -380,7 +380,7 @@ export default function App() {
         <section class="result-panel cancel-panel">
           <div class="result-icon">✖</div>
           <h2>Onboarding Cancelled</h2>
-          <p>Your saved progress is still available to resume.</p>
+          <p>Its saved progress has been deleted.</p>
           <button class="btn-secondary" onClick={exitToSessions}>
             ← Back to Sessions
           </button>

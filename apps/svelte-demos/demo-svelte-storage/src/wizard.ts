@@ -53,6 +53,8 @@ export const INITIAL_DATA: WizardData = {
 
 export const memberProfileSubPath: PathDefinition<ProfileSubData> = {
   id: "memberProfile",
+  // Each path asks its own question before the Cancel button cancels it.
+  confirmCancel: "Discard this profile?",
   steps: [
     {
       id: "background",
@@ -80,6 +82,8 @@ export const memberProfileSubPath: PathDefinition<ProfileSubData> = {
 
 export const teamOnboardingPath: PathDefinition<WizardData> = {
   id: "teamOnboarding",
+  // Cancelling deletes the saved session, so ask first.
+  confirmCancel: "Discard this onboarding? Its saved progress will be deleted.",
   steps: [
     // ── Step 1: Build the list of people ──────────────────────────────────
     {
