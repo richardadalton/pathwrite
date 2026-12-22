@@ -1,6 +1,6 @@
 # Narrow what serves no one
 
-A proposal to remove or narrow nine behaviours before 1.0, and add one (N10) that the new N2 default makes necessary. Status: **approved 2026-12-22**: done before workstream 5 (D3); N2 with `"discard"` as the default; N10 added; N4 dropped (see N4). The rest as recommended.
+A proposal to remove or narrow nine behaviours before 1.0, and add one (N10) that the new N2 default makes necessary. Status: **approved 2026-12-22**: done before workstream 5 (D3); N2 with `"discard"` as the default; N10 added; N4 dropped and N3 narrowed to option (b) (see each). The rest as recommended.
 
 This is not one of the workstreams in `STRATEGY.md`. If approved, it becomes workstream 11 and runs before workstream 5. It changes what workstream 5 tests (the retry cause, `suspend()`), so doing it first means that suite is written once.
 
@@ -74,7 +74,17 @@ Each item gives what the behaviour is for, who it serves, what it has cost, the 
 
 **Breaks.** Apps that rely on resuming after Cancel. They opt back in with `"keep"`.
 
-### N3. Every snapshot runs the Next guard to fill `canMoveNext` (core, adapters, docs)
+### N3. Every snapshot runs the Next guard to fill `canMoveNext` (core, adapters, docs): kept, docs fixed, 2026-12-22
+
+**Decided: option (b), keep `canMoveNext`.** Two parts of the premise were wrong. Two demo property suites read it, as an oracle for walking a path until a step blocks (`apps/demo-path-tests/test/demo-paths.properties.test.ts:38`, the job-application workflow's at line 365), and the audit had searched source files only. And removing it would not remove the async-guard machinery: `canMovePrevious` (the shells' Back button) and `fieldErrors` go through the same evaluation, so the cache, the try/catch and the warning stay; removal deleted one seven-line function. For synchronous guards the field is accurate and useful, as a hint or a test oracle. The harm was in how it was taught. Done instead:
+
+- Every example that disabled Next on it now disables Next only while a navigation is pending; `first-path.md`'s claim that the shell keeps Next disabled is corrected; the navigation guide's new "Keep Next pressable" section says why, and how to build "disabled until valid" on `fieldErrors` with `validateWhen`.
+- The JSDoc and the reference say what it is: a synchronous view, `true` for an async guard, not a gate.
+- An async `canMoveNext` no longer warns (it is correct use). The warning stays for an async `canMovePrevious` and names it.
+
+Not done: an explicit async preview (`checkNext()`), until someone needs one.
+
+The original analysis, for reference:
 
 **What it does.** `snapshot()` calls the step's `canMoveNext` (or derives it from `fieldErrors`) synchronously on every snapshot (`packages/core/src/index.ts:1328`).
 
