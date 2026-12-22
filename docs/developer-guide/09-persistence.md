@@ -268,7 +268,7 @@ Saved state that cannot be used never blocks the app. If `store.load` fails (cor
 
 ### Completion cleanup
 
-When a path completes, the `persistence` observer automatically calls `store.delete(key)`. A user who returns after finishing the path starts fresh. The sole exception is the `"onComplete"` strategy, which saves a final record and deliberately leaves it in place — `restoreOrStart` treats any record with `_status: "completed"` as finished and starts fresh, so a leftover completed record never resumes.
+When a path completes, the `persistence` observer automatically calls `store.delete(key)`. A user who returns after finishing the path starts fresh. If the delete fails, the observer writes a record marked `completed` in its place, so `restoreOrStart` still starts fresh; that record holds none of the user's data. The sole exception is the `"onComplete"` strategy, which saves a final record and deliberately leaves it in place — `restoreOrStart` treats any record with `_status: "completed"` as finished and starts fresh, so a leftover completed record never resumes.
 
 ### Flushing and disposing
 

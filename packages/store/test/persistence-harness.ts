@@ -468,7 +468,14 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
   store.ops.forEach((op, i) => {
     if (disposed || op.finishedAt === null || op.kind !== "save") return;
     const prev = store.ops[i - 1];
-    if (prev?.kind === "delete" && prev.ok === false && op.state?._status === "completed") return; // tombstone
+    if (prev?.kind === "delete" && prev.ok === false && op.state?._status === "completed") {
+      // The tombstone stands in for the delete, so it keeps none of the data.
+      if (Object.keys(op.state.data).length > 0 || op.state.pathStack.length > 0)
+        violations.push(
+          `P4: the tombstone after a failed delete kept the user's data (${describe(op.state)})`
+        );
+      return;
+    }
     if (run.strategy === "onComplete" && op.state?._status === "completed" && !audited.has(op.finishedAt)) {
       audited.add(op.finishedAt); // the one audit record of this completion
       return;

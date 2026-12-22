@@ -1114,6 +1114,35 @@ describe("persistence — a completion delete never outlives the next session", 
   });
 });
 
+// The completion delete is there so a finished path's data does not stay in
+// storage. When it fails, the record written in its place only has to say
+// "finished" for restoreOrStart to start fresh, which never reads its data.
+describe("persistence — the record left by a failed completion delete holds no data", () => {
+  it("is marked completed and carries none of what the user entered", async () => {
+    const store = new MemoryStore();
+    store.delete = () => Promise.reject(new Error("HTTP 500"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const observer = persistence({ store, key: "k", strategy: "onNext" });
+    const engine = new PathEngine({ observers: [observer] });
+    const path: PathDefinition = { id: "p", steps: [{ id: "a" }, { id: "b" }] };
+    await engine.start(path, { name: "", card: "" });
+    await engine.setData("name", "Ada");
+    await engine.next();
+    await engine.setData("card", "4111 1111 1111 1111");
+    await engine.next(); // completes; the delete fails
+    await observer.flush();
+    warn.mockRestore();
+
+    const rec = store.records.get("k")!;
+    expect(rec._status).toBe("completed");
+    expect(rec.data, "the user's data outlived the path").toEqual({});
+    expect(rec.pathStack).toEqual([]);
+
+    const { restored } = await restoreOrStart({ store, key: "k", path });
+    expect(restored).toBe(false);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // persistence().flush() / dispose() (review: debounce timer outlives the host)
 // ---------------------------------------------------------------------------

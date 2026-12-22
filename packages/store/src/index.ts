@@ -375,17 +375,18 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
       // and submits twice. Overwrite it with a tombstone instead: it is a valid
       // SerializedPathState marked "completed", which restoreOrStart refuses to
       // resume. Best effort; if this fails too there is nothing further to try.
+      //
+      // It holds none of the user's data: the delete exists so a finished
+      // path's data does not stay in storage, and restoreOrStart never reads
+      // a completed record's data. Only what makes it a valid record is kept.
       try {
-        const exported = lastEngine?.exportState();
         const tombstone: SerializedPathState = {
-          ...(exported ?? {
-            version: 1 as const,
-            pathId: event.pathId,
-            currentStepIndex: 0,
-            visitedStepIds: [],
-            pathStack: [],
-          }),
-          data: event.data,
+          version: 1,
+          pathId: event.pathId,
+          currentStepIndex: 0,
+          visitedStepIds: [],
+          pathStack: [],
+          data: {},
           _status: "completed",
         };
         await options.store.save(options.key, tombstone);
