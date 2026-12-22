@@ -1,6 +1,6 @@
 # Narrow what serves no one
 
-A proposal to remove or narrow nine behaviours before 1.0. Status: **proposed 2026-12-21; to be done before workstream 5 (D3), agreed 2026-12-22**. Decisions on N1–N9, D1 and D2 are still open.
+A proposal to remove or narrow nine behaviours before 1.0, and add one (N10) that the new N2 default makes necessary. Status: **approved 2026-12-22**: done before workstream 5 (D3); N2 with `"discard"` as the default; N10 added. The rest as recommended.
 
 This is not one of the workstreams in `STRATEGY.md`. If approved, it becomes workstream 11 and runs before workstream 5. It changes what workstream 5 tests (the retry cause, `suspend()`), so doing it first means that suite is written once.
 
@@ -185,6 +185,18 @@ Each item gives what the behaviour is for, who it serves, what it has cost, the 
 
 ---
 
+### N10. A way to confirm a cancel (adapters), added 2026-12-22
+
+**Why.** N2 makes Cancel discard the saved record by default, so an accidental press now costs the user their draft. Nothing built in lets an app ask first: `onCancel` runs after the cancel. Today an app has to replace the whole footer (`renderFooter`, the `#footer` slot, the `footer` snippet, the Angular footer template) or hide the shell's Cancel and draw its own, rebuilding Back, Next and the busy state to add one question.
+
+**Recommendation.** A shell prop, `confirmCancel?: (snapshot) => boolean | Promise<boolean>`, in all six shells. The default footer's Cancel button awaits it and calls `cancel()` only on `true`; the app supplies the dialog, so it matches the app's UI. `engine.cancel()` stays synchronous, and the engine does not change. A property in the adapter parity suite keeps the six shells alike.
+
+**Not recommended:** a `canCancel` hook on the path definition. It would also cover headless apps and custom footers, but top-level `cancel()` is synchronous, so it would become a pending navigation with its own phase, which ripples into the snapshot model and workstream 5. Headless apps already decide when to call `cancel()`.
+
+**Breaks.** Nothing; it is new and optional.
+
+---
+
 ## Decisions needed
 
 **N1–N9.** Accept, reject, or change each recommendation above.
@@ -212,7 +224,7 @@ On a branch, as one pull request, one commit per item, each with its example tes
 
 1. **Store:** N1, N9, then N2 (the new option).
 2. **Core:** N8, N5, N4, then N3 (the snapshot field and its docs).
-3. **Adapters:** N6, then N7, in all six shells.
+3. **Adapters:** N6, then N7, then N10, in all six shells.
 4. **Docs:**
    - the persistence guide (`flush()` under `onComplete`, `cancelBehaviour`, the tombstone);
    - the navigation and async chapters, the getting-started guide and the framework guides (a pressable Next);
