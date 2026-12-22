@@ -1,5 +1,12 @@
 # @daltonr/pathwrite-store
 
+## 0.18.0
+
+### Patch Changes
+
+- Updated dependencies [51e1b3a]
+  - @daltonr/pathwrite-core@0.18.0
+
 ## 0.17.1
 
 ### Patch Changes
