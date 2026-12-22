@@ -5,7 +5,7 @@
 Key facts that apply to every library:
 
 - Core packages have zero runtime dependencies and run identically in browsers, Node.js, test runners, and React Native.
-- State is exposed through a snapshot-and-subscribe pattern: `snapshot()` returns an immutable, referentially stable object; `subscribe(listener)` returns an unsubscribe function.
+- State is exposed through a snapshot-and-subscribe pattern: `snapshot()` returns an immutable, referentially stable object (Pathwrite builds a new, equal one on each call); `subscribe(listener)` returns an unsubscribe function.
 - No UI is bundled with the state engines — adapters hand you state and actions; markup is yours. (Pathwrite additionally ships an optional `PathShell` component per adapter.)
 - Everything is fully typed; define your data shape once and get inference at every call site.
 
@@ -18,7 +18,7 @@ Key facts that apply to every library:
 
 ## Source repositories (READMEs and full docs)
 
-- [Pathwrite repo](https://github.com/richardadalton/pathwrite): full docs live in `docs/` — getting started, an 11-chapter developer guide, and the complete core API reference at `docs/reference/core-api.md`.
+- [Pathwrite repo](https://github.com/richardadalton/pathwrite): full docs live in `docs/` — getting started, a 12-chapter developer guide, and the complete core API reference at `docs/reference/core-api.md`.
 - [notifywrite repo](https://github.com/richardadalton/notifywrite): the whole engine is `packages/core/src/engine.ts`; server transports are `packages/core/src/remote.ts`; runnable demos per framework in `demos/`.
 - [Authwrite repo](https://github.com/richardadalton/authwrite)
 - [rulewrite repo](https://github.com/richardadalton/rulewrite)

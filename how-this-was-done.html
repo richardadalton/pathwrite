@@ -41,9 +41,9 @@
     <h2>How it runs</h2>
     <ol>
       <li>Import the engine as an ES module, for example using <code>esm.sh</code>:
-        <pre><code>import { PathEngine } from 'https://esm.sh/@daltonr/pathwrite-core@0.14.0';</code></pre>
+        <pre><code>import { PathEngine } from 'https://esm.sh/@daltonr/pathwrite-core@0.17.1';</code></pre>
       </li>
-      <li>Define a small <em>path</em> (steps array) and optionally a <em>sub-path</em>. Steps can include guards (<code>canMoveNext</code>) and conditional skipping (<code>shouldSkip</code>).</li>
+      <li>Define a small <em>path</em> (steps array) and optionally a <em>sub-path</em>. Steps can include validation (<code>fieldErrors</code>), guards (<code>canMoveNext</code>) and conditional skipping (<code>shouldSkip</code>).</li>
       <li>Create the engine and start it: <code>const engine = new PathEngine(); engine.start(mainPath, {});</code></li>
       <li>Subscribe to engine events and call a <code>render()</code> function on state changes. In render we call <code>engine.snapshot()</code> and update the stepper, step label and step content from that snapshot.</li>
       <li>Wire the UI controls to the engine API: <code>engine.next()</code>, <code>engine.previous()</code>, <code>engine.startSubPath()</code>, <code>engine.cancel()</code>, and <code>engine.setData()</code> for interactive inputs.</li>
@@ -53,7 +53,7 @@
   <section class="doc-section" id="key-concepts">
     <h2>Key concepts demonstrated</h2>
     <ul>
-      <li><strong>Guards:</strong> a step can expose <code>canMoveNext</code> to block advancing until the user satisfies a condition.</li>
+      <li><strong>Validation:</strong> a step's <code>fieldErrors</code> returns a message per invalid field, and <code>next()</code> stays on the step while there are any. For checks that are not about a field, a step can define a <code>canMoveNext</code> guard, which may be async.</li>
       <li><strong>Conditional steps:</strong> <code>shouldSkip</code> hides steps dynamically and the stepper updates to reflect only the active steps.</li>
       <li><strong>Sub-paths:</strong> show how to push a nested path onto the stack, pause the parent, and automatically restore the parent when the sub-path completes or is cancelled.</li>
       <li><strong>Direct engine usage:</strong> you don't need to use or build a framework adapter to use Pathwrite — you can work directly with <code>PathEngine</code> in any environment, call its API, and render snapshots into your UI of choice.</li>
@@ -68,9 +68,10 @@ function render(){
   const snap = engine.snapshot();
   // build stepper from snap.steps
   // set the body content for current step
-  // enable/disable buttons from snap.canMoveNext / snap.isFirstStep
+  // show snap.fieldErrors once snap.hasAttemptedNext is true
+  // disable the buttons only while snap.pending is not null
 }</code></pre>
-    <p>This keeps UI logic isolated: the engine manages flow, the page renders snapshots.</p>
+    <p>This keeps UI logic isolated: the engine manages flow, the page renders snapshots. Next stays pressable on an invalid step, because <code>next()</code> is the check: it does not move, and the snapshot then says why.</p>
   </section>
 
   <section class="doc-section" id="wiring">

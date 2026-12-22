@@ -3,8 +3,9 @@
 > Pathwrite is a headless, framework-agnostic engine for multi-step flows (wizards, steppers, onboarding, checkout). A flow is a plain TypeScript object (`PathDefinition`) that the zero-dependency engine (`PathEngine`) executes — navigation, guards, validation, skip logic, lifecycle hooks, stack-based sub-paths, and persistence. Framework adapters for React, Vue, Angular, Svelte, SolidJS, and React Native subscribe to the engine and expose its state through each framework's own reactivity; each also ships an optional `PathShell` UI component you can replace at any time.
 
 - npm: `@daltonr/pathwrite-core` (engine) + one adapter per framework + `@daltonr/pathwrite-store` (persistence)
-- Repo: https://github.com/richardadalton/pathwrite — full docs in `docs/` (getting started, 11-chapter developer guide, complete core API reference at `docs/reference/core-api.md`)
+- Repo: https://github.com/richardadalton/pathwrite — full docs in `docs/` (getting started, 12-chapter developer guide, complete core API reference at `docs/reference/core-api.md`)
 - License: MIT. Zero runtime dependencies in the core.
+- This page describes version 0.17.1.
 
 ## Install
 
@@ -48,11 +49,16 @@ function App() {
       path={signupPath}
       initialData={{ name: "", email: "" }}
       onComplete={() => navigate("/welcome")}
-      steps={{ details: <DetailsForm />, review: <ReviewPanel /> }}
+      steps={{
+        "signup:details": <DetailsForm />,   // keys are always "pathId:stepId"
+        "signup:review": <ReviewPanel />,
+      }}
     />
   );
 }
 ```
+
+**Step content is keyed `"pathId:stepId"` in every shell**, never by the bare step id (since 0.16.0). A sub-path's steps go in the same map under the sub-path's own id. For a `StepChoice`, use the selected inner step's id.
 
 `PathShell` renders a progress indicator, step content, and navigation buttons. Swap it for your own UI whenever you need full control — `usePath()` (or the framework equivalent) gives you the raw snapshot and action functions.
 
@@ -61,9 +67,10 @@ function App() {
 ```ts
 interface PathDefinition<TData> {
   id: string;                       // required; appears in events, serialized state, sub-path callbacks
-  steps: PathStep<TData>[];         // required, ordered
-  onComplete?: (data: TData) => void | Promise<void>;  // engine status is "completing" while it runs
-  onCancel?: (data: TData) => void;
+  title?: string;                   // not read by the engine
+  steps: (PathStep<TData> | StepChoice<TData>)[];  // required, ordered
+  onComplete?: (data: TData) => void | Promise<void>;  // pending.phase is "completing" while it runs
+  onCancel?: (data: TData) => void | Promise<void>;    // top-level cancel only
   completionBehaviour?: "stayOnFinal" | "dismiss" | "reset";  // default "stayOnFinal"
 }
 ```
@@ -81,8 +88,8 @@ interface PathStep<TData> {
   canMoveNext?: (ctx) => GuardResult | Promise<GuardResult>;      // guard forward navigation
   canMovePrevious?: (ctx) => GuardResult | Promise<GuardResult>;  // guard backward navigation
   // Map of field ID → error message (undefined = no error). When fieldErrors is
-  // provided and canMoveNext is NOT, the engine derives canMoveNext as "all
-  // values undefined". Evaluated synchronously on every snapshot.
+  // provided and canMoveNext is NOT, next() is blocked while any message is
+  // returned. Must be synchronous; evaluated on every snapshot.
   fieldErrors?: (ctx) => Record<string, string | undefined>;
   // Same shape, but never blocks navigation — purely advisory.
   fieldWarnings?: (ctx) => Record<string, string | undefined>;
@@ -98,30 +105,39 @@ interface PathStep<TData> {
 
 Guards return a `GuardResult`: `true`/`false` or `{ allowed: false, reason: string }` — the reason surfaces on the snapshot as `blockingError`. Hook callbacks receive a `PathStepContext<TData>` containing the current `data` and step info; returning a `Partial<TData>` from `onEnter`/`onLeave` merges it into the path data.
 
+**A navigation commits all at once or not at all.** The new position and every hook's patch appear in one snapshot, after `onEnter` finishes; until then the snapshot shows the step the user is on, with `pending` set. If a guard or hook throws, nothing is committed, the user stays where they were, and `retry()` runs the whole navigation again. Hooks can therefore run more than once: make side effects idempotent.
+
+A `StepChoice` fills one slot in `steps` with one of several forms: `{ id, select: (ctx) => innerStepId, steps: PathStep[] }`. The snapshot's `stepId` is the choice's id and `formId` is the selected inner step's.
+
 ## PathEngine
 
 ```ts
 import { PathEngine } from "@daltonr/pathwrite-core";
-const engine = new PathEngine({ observers?: PathObserver[] });  // observers are permanent, wired at construction
+const engine = new PathEngine({ observers: [] });  // optional; observers are permanent, wired at construction
 ```
 
 | Method | Notes |
 |---|---|
 | `start(def, data?)` | Start (or replace) a path. Throws if the definition has no steps. |
 | `restart()` | Tear down without firing lifecycle hooks and restart from step 1 with the original `initialData`. Clears `blockingError`, `hasAttemptedNext`, `isDirty`. |
-| `next()` | Advance: runs `canMoveNext`, `onLeave`, `onEnter`. On the last step, completes the path. Dropped silently if `status !== "idle"` (concurrent navigation is debounced). |
+| `next()` | Advance: runs `canMoveNext`, `onLeave`, `onEnter`. On the last step, completes the path. **This is the only check for "can we go on?"**: on a blocked step it does not move, and `fieldErrors` / `blockingError` say why. |
 | `previous()` | Go back: runs `canMovePrevious`, `onLeave`, `onEnter`. No-op on the first step of a top-level path; cancels a sub-path when called on the sub-path's first step. |
-| `cancel()` | Cancel the active path (emits `cancelled`) or sub-path (pops it, emits `stateChanged` + `resumed` on the parent; fires `onSubPathCancel`). |
+| `cancel()` | Cancel the active path (emits `cancelled`) or sub-path (returns to the parent, emits `stateChanged` with cause `"cancel"`; fires `onSubPathCancel`). A top-level cancel also deletes the record saved by `persistence()`, unless `cancelBehaviour: "keep"`. |
 | `goToStep(stepId)` | Jump by ID, bypassing guards and `shouldSkip`. Throws on unknown ID. |
-| `goToStepChecked(stepId)` | Jump by ID while enforcing the appropriate guard (`canMoveNext` when jumping forward, `canMovePrevious` backward); blocked silently if the guard refuses. |
-| `setData(key, value)` | Update one data value; rebuilds `fieldErrors`/`fieldWarnings`/guard results synchronously; sets `isDirty` on real change. |
+| `goToStepChecked(stepId)` | Jump by ID while enforcing the appropriate guard (`canMoveNext` when jumping forward, `canMovePrevious` backward); if the guard refuses, it stays put and sets `blockingError`. |
+| `setData(key, value)` | Update one data value; rebuilds `fieldErrors`/`fieldWarnings`/`canMovePrevious` synchronously; sets `isDirty` on real change. |
 | `resetStep()` | Revert the current step's data to its values at step entry; clears `isDirty`. |
 | `startSubPath(def, data?, meta?)` | Push a sub-path; the parent is paused on a stack. `meta` is passed back to `onSubPathComplete`/`onSubPathCancel`. |
-| `retry()` | Re-run the last failed async operation when `status === "error"`. |
+| `retry()` | Re-issue the whole failed navigation, guard and hooks included, when `status === "error"`. |
+| `suspend()` | Pause to return later: clears any error, emits `suspended` so the app can dismiss the UI, keeps everything else. |
+| `validate()` | Set `hasValidated` without navigating. |
+| `settled()` | Promise of the snapshot once nothing is in flight. |
 | `exportState()` | Full engine state as a JSON-serializable `SerializedPathState` (step position, data, visited tracking, sub-path stack), or `null` when inactive. |
-| `snapshot()` | Current `PathSnapshot`, or `null` when no path is active. Stable between events. |
+| `snapshot()` | Current `PathSnapshot`, or `null` when no path is active. Each call builds a new object, equal by value: cache the one from the last event if you need a stable reference. |
 | `subscribe(listener)` | Removable listener receiving `PathEvent`s; returns unsubscribe. |
 | `PathEngine.fromState(state, pathDefinitions, options?)` | *(static)* Reconstruct an engine from serialized state, already positioned on the saved step — no `start()` needed. `pathDefinitions` is a `Record<pathId, PathDefinition>`. |
+
+**Overlapping calls.** While a navigation is in flight (`pending !== null`), any other navigation call, `cancel()`, `retry()`, `suspend()` or `validate()` is dropped, not queued. `start()` and `restart()` supersede the one in flight. `setData()` and `resetStep()` apply at once; a key that a hook patches wins at the commit.
 
 ## PathSnapshot (what your UI reads)
 
@@ -129,42 +145,50 @@ Key properties (all read-only):
 
 - **Position**: `pathId`, `stepId`, `stepTitle`, `stepMeta`, `stepIndex` (0-based among visible steps), `stepCount`, `progress` (0.0–1.0), `steps: StepSummary[]` (`{ id, title?, meta?, status: "completed" | "current" | "upcoming" }`), `isFirstStep`, `isLastStep`.
 - **Sub-paths**: `nestingLevel` (0 = top level), `rootProgress` (progress of the root path; present only when nested).
-- **Activity**: `status: "idle" | "entering" | "leaving" | "validating" | "completing" | "completed" | "error"`; `error: { message, phase, retryCount } | null`.
-- **Validation & guards**: `canMoveNext`, `canMovePrevious` (synchronous evaluation; async guards default optimistic `true`), `fieldErrors`, `fieldWarnings` (maps of field ID → message), `blockingError` (reason from the last refusing guard).
+- **Activity**: `status: "idle" | "completed" | "error"` (settled states only); `pending: { action, phase } | null` describes a navigation in flight, where `phase` is `"validating" | "leaving" | "entering" | "completing"`; `error: { message, action, phase, retryCount } | null`. Disable navigation buttons while `pending !== null`.
+- **Validation & guards**: `canMovePrevious` (synchronous evaluation; an async guard reports `true`), `fieldErrors`, `fieldWarnings` (maps of field ID → message), `blockingError` (reason from the last refusing guard).
+- **There is no `snapshot.canMoveNext`** (removed in 0.17.0). Do not disable Next on validity: leave it pressable, call `next()`, and show the errors.
 - **Form UX**: `isDirty` (data changed since entering the step), `hasAttemptedNext` (user pressed Next at least once on this step — gate error display on it), `stepEnteredAt` (timestamp), `hasPersistence`, `formId` (selected variant when the step is a StepChoice).
-- **Data**: `data: TData` — a copy; mutating it does nothing.
+- **Data**: `data: TData` — a shallow copy. Nested objects are shared with the engine, so never mutate them: call `setData()` with a new value.
 
 ## Events
 
 ```ts
 type PathEvent =
   | { type: "stateChanged"; cause: "start" | "next" | "complete" | "previous" | "goToStep"
-                                  | "goToStepChecked" | "setData" | "cancel" | "restart";
+                                  | "goToStepChecked" | "setData" | "resetStep" | "cancel"
+                                  | "restart" | "suspend" | "validate";
       snapshot: PathSnapshot }
   | { type: "completed"; pathId: string; data: PathData }
   | { type: "cancelled"; pathId: string; data: PathData }   // top-level path only
+  | { type: "suspended"; pathId: string; data: PathData }
   | { type: "resumed"; resumedPathId: string; fromSubPathId: string; snapshot: PathSnapshot }
 ```
 
-Cancelling a **sub-path** emits `resumed`, not `cancelled`.
+`resumed` means a sub-path **completed**. Cancelling a sub-path emits neither `resumed` nor `cancelled`, only `stateChanged` with cause `"cancel"`. `stateChanged` also fires once per `pending.phase` during a navigation. A retried navigation reports its original cause. Events arrive in the order they happened; those a listener causes arrive after its own call returns.
 
 ## Persistence (`@daltonr/pathwrite-store`)
 
-`PathStore` is the backend interface: `save(key, state)`, `load(key)` (returns `null` when absent), `delete(key)`. Implementations shipped: **`HttpStore`** (REST: POST/GET/DELETE `baseUrl/:key`), **`LocalStorageStore`** (browser), **`AsyncStorageStore`** (React Native).
+`PathStore` is the backend interface: `save(key, state)`, `load(key)` (returns `null` when absent), `delete(key)`. Implementations shipped: **`HttpStore`** (REST: PUT/GET/DELETE `baseUrl/state/:key`), **`LocalStorageStore`** (browser), **`AsyncStorageStore`** (React Native).
 
-Persistence is wired as an observer with a strategy: `"onEveryChange"`, `"onNext"`, `"onSubPathComplete"`, `"onComplete"`, or `"manual"`.
+Persistence is wired with the `persistence()` observer and a strategy: `"onNext"` (default), `"onEveryChange"`, `"onSubPathComplete"`, `"onComplete"`, or `"manual"`. The record is deleted when the path completes (kept as an audit record under `"onComplete"`) and when the user cancels the whole path; pass `cancelBehaviour: "keep"` if your Cancel means "close for now".
 
 ```ts
-// Save as the user navigates
-const engine = new PathEngine({
-  observers: [httpPersistence({ store, key: "user:123:onboarding" })],
-});
+import { HttpStore, persistence, restoreOrStart } from "@daltonr/pathwrite-store";
 
-// Restore later
-const saved = await store.load(key);
-const engine2 = saved
-  ? PathEngine.fromState(saved, { [path.id]: path }, { observers: [httpPersistence({ store, key })] })
-  : startFresh();
+const store = new HttpStore({ baseUrl: "/api/wizard" });
+const key = "user:123:onboarding";
+
+// Resumes the saved session if there is one, otherwise starts fresh.
+const { engine, restored } = await restoreOrStart({
+  store,
+  key,
+  path,
+  initialData: {},
+  observers: [persistence({ store, key, strategy: "onNext" })],
+  // pathDefinitions: { [path.id]: path, [sub.id]: sub },  // required if the path uses sub-paths
+});
+// Pass `engine` to PathShell or usePath().
 ```
 
 `PathObserver` is `(event: PathEvent, engine: PathEngine) => void`, registered at construction, never removable — use it for persistence, logging, analytics. The helper `matchesStrategy(strategy, event)` lets custom observers honour the same strategy semantics. `errorPhaseMessage(phase)` maps `snapshot.error.phase` to a human-readable fallback message.
@@ -202,4 +226,4 @@ await engine.next();
 expect(engine.snapshot()!.stepId).toBe("review");
 ```
 
-For the complete API (including StepChoice steps, `suspend()`, and serialized-state details), see `docs/reference/core-api.md` in the repo.
+For the complete API (including the serialized-state format), see `docs/reference/core-api.md` in the repo.

@@ -88,7 +88,7 @@ export default function App() {
       path={myPath}
       initialData={INITIAL_DATA}
       onComplete={handleComplete}
-      steps={{ welcome: &lt;WelcomeStep /&gt;, ... }}
+      steps={{ "onboarding:welcome": &lt;WelcomeStep /&gt;, ... }}  // keys are "pathId:stepId"
     /&gt;
   );
 }</code></pre>
@@ -99,7 +99,7 @@ export default function App() {
     <ul>
       <li><strong>Visual fidelity:</strong> react-native-web renders to DOM, so it looks slightly different from a native app — fonts, shadows, and touch feedback are browser equivalents, not platform-native.</li>
       <li><strong>Native modules:</strong> any library that requires a native module (e.g. camera, biometrics) will not work on web. The Pathwrite adapter has no native dependencies, so this is not an issue here.</li>
-      <li><strong>Bundle size:</strong> react-native-web ships the full RN primitives layer, so the bundle is larger than a typical web app (~445 kB in this case).</li>
+      <li><strong>Bundle size:</strong> react-native-web ships the full RN primitives layer, so the bundle is larger than a typical web app (~520 kB in this case).</li>
     </ul>
   </section>
 

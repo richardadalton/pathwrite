@@ -334,7 +334,7 @@
   <div class="container">
     <div class="pillars__grid">
       <div class="pillar">
-        <div class="pillar__num">1,020</div>
+        <div class="pillar__num">1,145</div>
         <h3>Tests — and zero framework dependencies</h3>
         <p>Every guard, hook, and navigation path is tested in pure Node. The engine runs identically in a browser, a test runner, and React Native.</p>
       </div>
@@ -578,11 +578,11 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
       <span class="attr">initialData</span>={{ roleId: <span class="str">""</span>, yearsExperience: <span class="str">""</span> }}
       <span class="attr">onComplete</span>={handleSubmit}
       <span class="attr">steps</span>={{
-        role:           &lt;<span class="tag">RoleStep</span> /&gt;,
-        experience:     &lt;<span class="tag">ExperienceStep</span> /&gt;,
-        eligibility:    &lt;<span class="tag">EligibilityStep</span> /&gt;,
-        "cover-letter": &lt;<span class="tag">CoverLetterStep</span> /&gt;,
-        review:         &lt;<span class="tag">ReviewStep</span> /&gt;,
+        <span class="str">"job-application:role"</span>:         &lt;<span class="tag">RoleStep</span> /&gt;,
+        <span class="str">"job-application:experience"</span>:   &lt;<span class="tag">ExperienceStep</span> /&gt;,
+        <span class="str">"job-application:eligibility"</span>:  &lt;<span class="tag">EligibilityStep</span> /&gt;,
+        <span class="str">"job-application:cover-letter"</span>: &lt;<span class="tag">CoverLetterStep</span> /&gt;,
+        <span class="str">"job-application:review"</span>:       &lt;<span class="tag">ReviewStep</span> /&gt;,
       }}
     /&gt;
   );
@@ -610,11 +610,11 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
 &lt;<span class="tag">template</span>&gt;
   &lt;<span class="tag">PathShell</span> <span class="attr">:path</span>="path" <span class="attr">:initial-data</span>="{ roleId: '', yearsExperience: '' }"
              <span class="attr">@complete</span>="handleSubmit"&gt;
-    &lt;<span class="tag">template</span> <span class="attr">#role</span>&gt;&lt;<span class="tag">RoleStep</span> /&gt;&lt;/<span class="tag">template</span>&gt;
-    &lt;<span class="tag">template</span> <span class="attr">#experience</span>&gt;&lt;<span class="tag">ExperienceStep</span> /&gt;&lt;/<span class="tag">template</span>&gt;
-    &lt;<span class="tag">template</span> <span class="attr">#eligibility</span>&gt;&lt;<span class="tag">EligibilityStep</span> /&gt;&lt;/<span class="tag">template</span>&gt;
-    &lt;<span class="tag">template</span> <span class="attr">#cover-letter</span>&gt;&lt;<span class="tag">CoverLetterStep</span> /&gt;&lt;/<span class="tag">template</span>&gt;
-    &lt;<span class="tag">template</span> <span class="attr">#review</span>&gt;&lt;<span class="tag">ReviewStep</span> /&gt;&lt;/<span class="tag">template</span>&gt;
+    &lt;<span class="tag">template</span> <span class="attr">#job-application:role</span>&gt;&lt;<span class="tag">RoleStep</span> /&gt;&lt;/<span class="tag">template</span>&gt;
+    &lt;<span class="tag">template</span> <span class="attr">#job-application:experience</span>&gt;&lt;<span class="tag">ExperienceStep</span> /&gt;&lt;/<span class="tag">template</span>&gt;
+    &lt;<span class="tag">template</span> <span class="attr">#job-application:eligibility</span>&gt;&lt;<span class="tag">EligibilityStep</span> /&gt;&lt;/<span class="tag">template</span>&gt;
+    &lt;<span class="tag">template</span> <span class="attr">#job-application:cover-letter</span>&gt;&lt;<span class="tag">CoverLetterStep</span> /&gt;&lt;/<span class="tag">template</span>&gt;
+    &lt;<span class="tag">template</span> <span class="attr">#job-application:review</span>&gt;&lt;<span class="tag">ReviewStep</span> /&gt;&lt;/<span class="tag">template</span>&gt;
   &lt;/<span class="tag">PathShell</span>&gt;
 &lt;/<span class="tag">template</span>&gt;</code></pre>
         </div>
@@ -641,11 +641,11 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
 <span class="cm">// job-application.component.html</span>
 &lt;<span class="tag">pw-shell</span> <span class="attr">[path]</span>="path" <span class="attr">[initialData]</span>="{ roleId: '', yearsExperience: '' }"
           <span class="attr">(complete)</span>="handleSubmit($event)"&gt;
-  &lt;<span class="tag">ng-template</span> <span class="attr">pwStep</span>="role"&gt;&lt;<span class="tag">app-role-step</span> /&gt;&lt;/<span class="tag">ng-template</span>&gt;
-  &lt;<span class="tag">ng-template</span> <span class="attr">pwStep</span>="experience"&gt;&lt;<span class="tag">app-experience-step</span> /&gt;&lt;/<span class="tag">ng-template</span>&gt;
-  &lt;<span class="tag">ng-template</span> <span class="attr">pwStep</span>="eligibility"&gt;&lt;<span class="tag">app-eligibility-step</span> /&gt;&lt;/<span class="tag">ng-template</span>&gt;
-  &lt;<span class="tag">ng-template</span> <span class="attr">pwStep</span>="cover-letter"&gt;&lt;<span class="tag">app-cover-letter-step</span> /&gt;&lt;/<span class="tag">ng-template</span>&gt;
-  &lt;<span class="tag">ng-template</span> <span class="attr">pwStep</span>="review"&gt;&lt;<span class="tag">app-review-step</span> /&gt;&lt;/<span class="tag">ng-template</span>&gt;
+  &lt;<span class="tag">ng-template</span> <span class="attr">pwStep</span>="job-application:role"&gt;&lt;<span class="tag">app-role-step</span> /&gt;&lt;/<span class="tag">ng-template</span>&gt;
+  &lt;<span class="tag">ng-template</span> <span class="attr">pwStep</span>="job-application:experience"&gt;&lt;<span class="tag">app-experience-step</span> /&gt;&lt;/<span class="tag">ng-template</span>&gt;
+  &lt;<span class="tag">ng-template</span> <span class="attr">pwStep</span>="job-application:eligibility"&gt;&lt;<span class="tag">app-eligibility-step</span> /&gt;&lt;/<span class="tag">ng-template</span>&gt;
+  &lt;<span class="tag">ng-template</span> <span class="attr">pwStep</span>="job-application:cover-letter"&gt;&lt;<span class="tag">app-cover-letter-step</span> /&gt;&lt;/<span class="tag">ng-template</span>&gt;
+  &lt;<span class="tag">ng-template</span> <span class="attr">pwStep</span>="job-application:review"&gt;&lt;<span class="tag">app-review-step</span> /&gt;&lt;/<span class="tag">ng-template</span>&gt;
 &lt;/<span class="tag">pw-shell</span>&gt;</code></pre>
         </div>
         <p class="code-caption">Angular DI injects real services at runtime. The workflow package never imports Angular.</p>
@@ -672,13 +672,13 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
   initialData={{ roleId: <span class="str">""</span>, yearsExperience: <span class="str">""</span> }}
   <span class="attr">oncomplete</span>={handleSubmit}
   <span class="attr">steps</span>={{
-    role:           RoleStep,
-    experience:     ExperienceStep,
-    eligibility:    EligibilityStep,
-    <span class="str">"cover-letter"</span>: CoverLetterStep,
-    review:         ReviewStep,
+    <span class="str">"job-application:role"</span>:         RoleStep,
+    <span class="str">"job-application:experience"</span>:   ExperienceStep,
+    <span class="str">"job-application:eligibility"</span>:  EligibilityStep,
+    <span class="str">"job-application:cover-letter"</span>: CoverLetterStep,
+    <span class="str">"job-application:review"</span>:       ReviewStep,
   }}
-&lt;/<span class="tag">PathShell</span>&gt;</code></pre>
+/&gt;</code></pre>
         </div>
         <p class="code-caption">Step components are passed as a <code>steps</code> record, exactly as in React and Solid. The workflow import is identical to every other framework.</p>
       </div>
@@ -703,11 +703,11 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
       <span class="attr">initialData</span>={{ roleId: <span class="str">""</span>, yearsExperience: <span class="str">""</span> }}
       <span class="attr">onComplete</span>={handleSubmit}
       <span class="attr">steps</span>={{
-        role:           () =&gt; &lt;<span class="tag">RoleStep</span> /&gt;,
-        experience:     () =&gt; &lt;<span class="tag">ExperienceStep</span> /&gt;,
-        eligibility:    () =&gt; &lt;<span class="tag">EligibilityStep</span> /&gt;,
-        "cover-letter": () =&gt; &lt;<span class="tag">CoverLetterStep</span> /&gt;,
-        review:         () =&gt; &lt;<span class="tag">ReviewStep</span> /&gt;,
+        <span class="str">"job-application:role"</span>:         () =&gt; &lt;<span class="tag">RoleStep</span> /&gt;,
+        <span class="str">"job-application:experience"</span>:   () =&gt; &lt;<span class="tag">ExperienceStep</span> /&gt;,
+        <span class="str">"job-application:eligibility"</span>:  () =&gt; &lt;<span class="tag">EligibilityStep</span> /&gt;,
+        <span class="str">"job-application:cover-letter"</span>: () =&gt; &lt;<span class="tag">CoverLetterStep</span> /&gt;,
+        <span class="str">"job-application:review"</span>:       () =&gt; &lt;<span class="tag">ReviewStep</span> /&gt;,
       }}
     /&gt;
   );
@@ -737,11 +737,11 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
       <span class="attr">initialData</span>={{ roleId: <span class="str">""</span>, yearsExperience: <span class="str">""</span> }}
       <span class="attr">onComplete</span>={handleSubmit}
       <span class="attr">steps</span>={{
-        role:           &lt;<span class="tag">RoleStep</span> /&gt;,
-        experience:     &lt;<span class="tag">ExperienceStep</span> /&gt;,
-        eligibility:    &lt;<span class="tag">EligibilityStep</span> /&gt;,
-        "cover-letter": &lt;<span class="tag">CoverLetterStep</span> /&gt;,
-        review:         &lt;<span class="tag">ReviewStep</span> /&gt;,
+        <span class="str">"job-application:role"</span>:         &lt;<span class="tag">RoleStep</span> /&gt;,
+        <span class="str">"job-application:experience"</span>:   &lt;<span class="tag">ExperienceStep</span> /&gt;,
+        <span class="str">"job-application:eligibility"</span>:  &lt;<span class="tag">EligibilityStep</span> /&gt;,
+        <span class="str">"job-application:cover-letter"</span>: &lt;<span class="tag">CoverLetterStep</span> /&gt;,
+        <span class="str">"job-application:review"</span>:       &lt;<span class="tag">ReviewStep</span> /&gt;,
       }}
     /&gt;
   );
@@ -922,8 +922,8 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
 </script>
 
 <script type="module">
-  import { PathEngine } from 'https://esm.sh/@daltonr/pathwrite-core@0.14.0';
-  import { LocalStorageStore, persistence, restoreOrStart } from 'https://esm.sh/@daltonr/pathwrite-store@0.14.0';
+  import { PathEngine } from 'https://esm.sh/@daltonr/pathwrite-core@0.17.1';
+  import { LocalStorageStore, persistence, restoreOrStart } from 'https://esm.sh/@daltonr/pathwrite-store@0.17.1';
 
   // ── Path definitions ──────────────────────────────────────────────────────
   const DEMO_KEY = 'pw-hero-demo-v2';
@@ -948,12 +948,14 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
       {
         id: 'name',
         title: 'Your Name',
-        canMoveNext: ({ data }) => (data.name || '').trim().length >= 2,
+        fieldErrors: ({ data }) => ({
+          name: (data.name || '').trim().length >= 2 ? undefined : 'Enter at least 2 characters.',
+        }),
       },
       {
         id: 'country',
         title: 'Country',
-        canMoveNext: ({ data }) => !!data.country,
+        fieldErrors: ({ data }) => ({ country: data.country ? undefined : 'Choose a country.' }),
       },
       {
         id: 'address',
@@ -963,12 +965,12 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
           {
             id: 'address-us',
             title: 'US Address',
-            canMoveNext: ({ data }) => !!data.state,
+            fieldErrors: ({ data }) => ({ state: data.state ? undefined : 'Select a state.' }),
           },
           {
             id: 'address-ie',
             title: 'Irish Address',
-            canMoveNext: ({ data }) => !!data.county,
+            fieldErrors: ({ data }) => ({ county: data.county ? undefined : 'Select a county.' }),
           },
         ],
       },
@@ -997,19 +999,6 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
     ]
   };
 
-  // ── isDirty / undo ────────────────────────────────────────────────────────
-  let trackedStepId = null;
-  let stepEntryData = {};
-
-  function computeIsDirty(snap) {
-    if (!snap) return false;
-    return JSON.stringify(snap.data) !== JSON.stringify(stepEntryData);
-  }
-
-  function doResetStep(engine) {
-    Object.entries(stepEntryData).forEach(([k, v]) => engine.setData(k, v));
-  }
-
   // ── Step content ──────────────────────────────────────────────────────────
   function dirtyBar(isDirty) {
     if (!isDirty) return '';
@@ -1017,6 +1006,13 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
       <span class="pw-demo__dirty-dot"></span> Changes made
       <button class="pw-demo__reset-btn" id="demo-reset">↩ Undo</button>
     </div>`;
+  }
+
+  // Errors appear once the user has tried Next on this step, and clear as they type.
+  function errorHTML(snap) {
+    if (!snap.hasAttemptedNext) return '';
+    return Object.values(snap.fieldErrors)
+      .map(msg => `<p class="pw-demo__hint" role="alert">${msg}</p>`).join('');
   }
 
   function stepHTML(snap, isDirty) {
@@ -1027,39 +1023,41 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
 
     switch (renderStepId) {
       case 'name': return `
-        <h3>Enter your name ${ftag('canMoveNext')} ${ftag('isDirty')}</h3>
-        <p>Next unlocks at 2+ characters. Edit your name and watch the <strong>Undo</strong> button appear — that's <code>isDirty</code> tracking. Your name is also saved to <strong>LocalStorage</strong> as you type.</p>
+        <h3>Enter your name ${ftag('fieldErrors')} ${ftag('isDirty')}</h3>
+        <p>Press <strong>Next</strong> with the box empty and the engine stays put and says why — that's <code>fieldErrors</code>. Edit your name and watch the <strong>Undo</strong> button appear — that's <code>isDirty</code> tracking. Your name is also saved to <strong>LocalStorage</strong> as you type.</p>
         <input class="pw-demo__input" id="demo-name" type="text"
                placeholder="Your name" value="${(data.name || '').replace(/"/g, '&quot;')}" autocomplete="off" />
-        ${(data.name || '').trim().length > 0 && (data.name || '').trim().length < 2
-          ? '<p class="pw-demo__hint">One more character…</p>' : ''}
+        ${errorHTML(snap)}
         ${dirtyBar(isDirty)}`;
 
       case 'country': return `
-        <h3>Select your country ${ftag('canMoveNext')}</h3>
+        <h3>Select your country ${ftag('fieldErrors')}</h3>
         <p>Your choice here determines which address form appears next. That's <strong>StepChoice</strong> — a single slot in the path that selects between multiple inner steps at runtime.</p>
         <div class="pw-demo__chips">
           <button class="pw-demo__chip${data.country === 'US' ? ' selected' : ''}" data-country="US">🇺🇸 United States</button>
           <button class="pw-demo__chip${data.country === 'IE' ? ' selected' : ''}" data-country="IE">🇮🇪 Ireland</button>
         </div>
+        ${errorHTML(snap)}
         ${dirtyBar(isDirty)}`;
 
       case 'address-us': return `
-        <h3>US Address ${ftag('StepChoice')} ${ftag('canMoveNext')}</h3>
+        <h3>US Address ${ftag('StepChoice')} ${ftag('fieldErrors')}</h3>
         <p>You're here because you selected <strong>United States</strong>. The path definition has a single <code>StepChoice</code> slot containing both this form and an Irish one — the engine activated this one. The Irish form never ran.</p>
         <select class="pw-demo__input" id="demo-state">
           <option value="">Select a state…</option>
           ${US_STATES.map(s => `<option value="${s}"${data.state === s ? ' selected' : ''}>${s}</option>`).join('')}
         </select>
+        ${errorHTML(snap)}
         ${dirtyBar(isDirty)}`;
 
       case 'address-ie': return `
-        <h3>Irish Address ${ftag('StepChoice')} ${ftag('canMoveNext')}</h3>
+        <h3>Irish Address ${ftag('StepChoice')} ${ftag('fieldErrors')}</h3>
         <p>You're here because you selected <strong>Ireland</strong>. The path definition has a single <code>StepChoice</code> slot containing both this form and a US one — the engine activated this one. The US form never ran.</p>
         <select class="pw-demo__input" id="demo-county">
           <option value="">Select a county…</option>
           ${IE_COUNTIES.map(c => `<option value="${c}"${data.county === c ? ' selected' : ''}>${c}</option>`).join('')}
         </select>
+        ${errorHTML(snap)}
         ${dirtyBar(isDirty)}`;
 
       case 'skip-toggle': return `
@@ -1090,11 +1088,11 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
 
       case 'sub-2': return `
         <h3>Sub-wizard: step 2 ${ptag('level ' + nestingLevel)}</h3>
-        <p>Clicking <strong>Next</strong> will complete this sub-wizard. The engine will automatically pop the parent path off the stack and resume it at the <em>Done</em> step — no code needed on your part.</p>`;
+        <p>Clicking <strong>Next</strong> will complete this sub-wizard. The engine will automatically pop the parent path off the stack and resume it at the <em>Sub-Wizard</em> step, where you left it — no code needed on your part.</p>`;
 
       case 'done': return `
         <h3>That was a live engine — not a mockup 🎉</h3>
-        <p>Hi <strong>${(data.name || 'there').replace(/</g,'&lt;')}</strong>! You just walked through every major Pathwrite feature: guards, dirty tracking with undo, <strong>StepChoice</strong>, conditional steps via <code>shouldSkip</code>, a nested sub-wizard, and LocalStorage persistence — all powered by a single <code>PathEngine</code> instance with zero framework dependencies.</p>
+        <p>Hi <strong>${(data.name || 'there').replace(/</g,'&lt;')}</strong>! You just walked through every major Pathwrite feature: validation, dirty tracking with undo, <strong>StepChoice</strong>, conditional steps via <code>shouldSkip</code>, a nested sub-wizard, and LocalStorage persistence — all powered by a single <code>PathEngine</code> instance with zero framework dependencies.</p>
         <button class="pw-demo__action" id="restart-btn">↩ Start over</button>`;
 
       default: return `<h3>${snap.stepTitle}</h3>`;
@@ -1142,7 +1140,7 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
     document.getElementById('pw-tag').textContent =
       !snap ? 'done' :
       snap.nestingLevel > 0 ? 'sub-wizard' :
-      renderStepId === 'name'         ? 'guard + dirty' :
+      renderStepId === 'name'         ? 'validation' :
       renderStepId === 'country'      ? 'StepChoice' :
       renderStepId === 'address-us'   ? 'StepChoice' :
       renderStepId === 'address-ie'   ? 'StepChoice' :
@@ -1158,7 +1156,7 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
       if (nextBtn) nextBtn.style.display = 'none';
       document.getElementById('pw-body').innerHTML = `
         <h3>Complete!</h3>
-        <p>Guards, dirty tracking, StepChoice, conditional steps, sub-wizards, persistence — all from one engine.</p>
+        <p>Validation, dirty tracking, StepChoice, conditional steps, sub-wizards, persistence — all from one engine.</p>
         <button class="pw-demo__action" id="restart-btn">↩ Start over</button>`;
       wireBodyEvents(engine);
       return;
@@ -1189,10 +1187,11 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
       }
     }
 
-    if (prevBtn) prevBtn.disabled = snap.isFirstStep && snap.nestingLevel === 0;
+    if (prevBtn) prevBtn.disabled = snap.pending !== null || (snap.isFirstStep && snap.nestingLevel === 0);
     if (nextBtn) {
       nextBtn.style.display = renderStepId === 'done' ? 'none' : '';
-      nextBtn.disabled = !snap.canMoveNext;
+      // Next stays pressable: next() is the check, and an invalid step says why.
+      nextBtn.disabled = snap.pending !== null;
       nextBtn.textContent = snap.isLastStep ? 'Finish ✓' : 'Next \u2192';
     }
   }
