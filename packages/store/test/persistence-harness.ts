@@ -349,7 +349,9 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
   // state at least as recent as the last change before the call. Not when a
   // write failed meanwhile (the next flush retries it), after dispose(), with
   // no active, unfinished path to save, or when the path completed or started
-  // again while it waited (that session's record is correctly gone).
+  // again while it waited (that session's record is correctly gone). Not under
+  // "onComplete": it keeps an audit record only, and flush() saves nothing
+  // mid-path (P4 checks that instead).
   const checkedFlush = async () => {
     const changedAt = lastChangeAt;
     const startedAt = lastStartAt;
@@ -357,7 +359,12 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
     const opsBefore = store.ops.length;
     const inFlightAtCall = store.ops.filter((o) => o.endedAt === null);
     const snapshot = engine.snapshot();
-    const applies = !disposed && finishedAt === null && snapshot !== null && snapshot.status !== "completed";
+    const applies =
+      run.strategy !== "onComplete" &&
+      !disposed &&
+      finishedAt === null &&
+      snapshot !== null &&
+      snapshot.status !== "completed";
     await observer.flush();
     const now = engine.snapshot();
     const stillActive = now !== null && now.status !== "completed";
@@ -472,25 +479,26 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
   // Both the completion delete and the tombstone after it failed: the record
   // of the final step is left behind and there is nothing further the
   // observer can do. The at-rest halves of P4 do not apply.
-  // Likewise when the onComplete strategy's audit record fails to save: a
-  // record an earlier flush() wrote stays, and nothing else is attempted
-  // (recorded as open in docs/proposals/store-properties.md). And after
-  // dispose(), which stops persistence by contract, so a path that completes
-  // later is never seen to complete and its record stays.
+  // Likewise after dispose(), which stops persistence by contract, so a path
+  // that completes later is never seen to complete and its record stays. A
+  // failed onComplete audit write is not an exception: that strategy writes
+  // nothing resumable, so there is no earlier record for it to leave behind.
   const lostCompletion =
     disposed ||
     store.ops.some(
       (op, i) =>
-        (op.kind === "delete" &&
-          op.ok === false &&
-          store.ops[i + 1]?.kind === "save" &&
-          store.ops[i + 1].ok === false) ||
-        (run.strategy === "onComplete" &&
-          op.kind === "save" &&
-          op.finishedAt !== null &&
-          op.state?._status === "completed" &&
-          op.ok === false)
+        op.kind === "delete" &&
+        op.ok === false &&
+        store.ops[i + 1]?.kind === "save" &&
+        store.ops[i + 1].ok === false
     );
+
+  // P4 under "onComplete": the strategy keeps an audit record, not a
+  // resumable one, so every write it makes is that record, marked completed.
+  if (run.strategy === "onComplete")
+    for (const op of store.ops)
+      if (op.kind === "save" && op.state?._status !== "completed")
+        violations.push(`P4: onComplete wrote a resumable record (${describe(op.state ?? null)})`);
 
   // P3b: without a final flush, whatever the strategy saves on is stored. The
   // last event the strategy matched, after the latest start, must be covered
@@ -518,7 +526,7 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
     // Checked at once: a flush() that resolved before its write landed would
     // otherwise be covered by a debounce timer firing later.
     const after = await target.peek();
-    if (active) {
+    if (active && run.strategy !== "onComplete") {
       const expected = exportState();
       if (!sameState(after, expected))
         violations.push(

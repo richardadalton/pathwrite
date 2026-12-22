@@ -69,7 +69,7 @@ Pass `strategy` to `persistence()` to control when saves fire.
 
 ## restoreOrStart()
 
-The observer `persistence()` returns has two extra methods: `flush()` saves immediately (cancelling a pending debounce window) and resolves once every queued save has landed — call it on `beforeunload` or before unmount. If a save failed, the next `flush()` writes that state again. Once the path has completed it writes nothing; `dispose()` cancels a pending debounce window and ignores later events so a timer never outlives the host component.
+The observer `persistence()` returns has two extra methods: `flush()` saves immediately (cancelling a pending debounce window) and resolves once every queued save has landed — call it on `beforeunload` or before unmount. If a save failed, the next `flush()` writes that state again. Under `"onComplete"` it writes nothing mid-path, since that strategy keeps an audit record rather than a resumable one; it only waits for queued writes. Once the path has completed it writes nothing; `dispose()` cancels a pending debounce window and ignores later events so a timer never outlives the host component.
 
 `restoreOrStart()` handles the standard load/restore-or-start pattern in a single call. It tries `store.load(key)`; if a saved state is found it reconstructs the engine at the saved step via `PathEngine.fromState()`; if nothing is found it creates a fresh engine and calls `engine.start(path, initialData)`. Observers are wired before the first event in both cases, so the persistence observer never misses a state transition.
 

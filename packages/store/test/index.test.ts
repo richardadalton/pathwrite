@@ -619,11 +619,13 @@ describe("persistence onComplete — the audit record never resumes a finished p
     expect(s.data).toEqual({ name: "" });
   });
 
-  // The audit record must be the last write. It used to bypass the queue, so a
-  // flush() still on the wire when the path completed (a visibilitychange
-  // handler, an unmount) landed after it and overwrote it with the final step
-  // as "idle": the next session resumed there, and Next ran onComplete again.
-  it("a flush() in flight at completion lands before the audit record, not over it", async () => {
+  // The strategy is for an audit record, not for resumption, so flush() writes
+  // nothing mid-path: it only waits for queued writes. It used to save the
+  // current step as "idle", a record the next session resumes. That record
+  // raced the audit record (a flush() on the wire at completion landed over
+  // it), and it outlived an audit write that failed; either way the next
+  // session resumed the final step, and Next ran onComplete again.
+  it("flush() before completion writes nothing; the audit record is the only write", async () => {
     let completions = 0;
     const store = new SlowStore();
     const obs = persistence({ store, key: "k", strategy: "onComplete" });
@@ -635,20 +637,70 @@ describe("persistence onComplete — the audit record never resumes a finished p
       },
     });
     await engine.next();
-    const flushed = obs.flush(); // a save of step b, on a slow network
+    const flushed = obs.flush(); // a visibilitychange handler, an unmount
+    await flush(); // the queue starts its operations a tick later
+    expect(store.inFlight, "flush() started a save mid-path").toBe(0);
+    await flushed;
     await engine.next(); // completes
     expect(completions).toBe(1);
-    expect(store.inFlight, "the audit record started while the flush was on the wire").toBe(1);
     while (store.inFlight) {
       store.release();
       await flush();
     }
-    await flushed;
-    expect(store.saved.map((s) => s._status)).toEqual(["idle", "completed"]);
+    expect(store.saved.map((s) => s._status)).toEqual(["completed"]);
 
     // And once the path is finished, flush() has nothing more to write.
     await obs.flush();
-    expect(store.saved).toHaveLength(2);
+    expect(store.saved).toHaveLength(1);
+  });
+
+  it("flush() waits for the audit record to land", async () => {
+    const store = new SlowStore();
+    const obs = persistence({ store, key: "k", strategy: "onComplete" });
+    const engine = new PathEngine({ observers: [obs] });
+    await engine.start(twoSteps);
+    await engine.next();
+    await engine.next(); // completes; the audit record is on the wire
+    let landed = false;
+    const flushed = obs.flush().then(() => (landed = true));
+    await flush();
+    expect(landed, "flush() resolved before the audit record landed").toBe(false);
+    store.release();
+    await flushed;
+    expect(store.saved.map((s) => s._status)).toEqual(["completed"]);
+  });
+
+  it("a failed audit write leaves nothing for the next session to resume", async () => {
+    let completions = 0;
+    const path: PathDefinition = {
+      ...twoSteps,
+      onComplete: () => {
+        completions++;
+      },
+    };
+    const store = new MemoryStore();
+    let failSaves = true;
+    const save = store.save.bind(store);
+    store.save = (key, state) => (failSaves ? Promise.reject(new Error("503")) : save(key, state));
+    const errors: Error[] = [];
+    const obs = persistence({ store, key: "k", strategy: "onComplete", onSaveError: (e) => errors.push(e) });
+    const engine = new PathEngine({ observers: [obs] });
+    await engine.start(path);
+    await engine.next();
+    failSaves = false;
+    await obs.flush(); // mid-path, on beforeunload, as the docs advise
+    failSaves = true;
+    await engine.next(); // completes; the audit write fails
+    await obs.flush();
+    expect(errors).toHaveLength(1);
+    expect(completions).toBe(1);
+
+    const { engine: second, restored } = await restoreOrStart({ store, key: "k", path });
+    expect(restored, "the next session resumed the finished path").toBe(false);
+    await second.next();
+    await second.next();
+    expect(second.snapshot()?.status).toBe("completed");
+    expect(completions, "each session submitted once").toBe(2);
   });
 
   it("restoreOrStart also starts fresh for a record written by an older version (currentStepIndex: -1)", async () => {

@@ -421,11 +421,10 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
         // "stayOnFinal" / "reset"; for "dismiss" it is already gone, so the
         // record is synthesised from the event.
         //
-        // It goes through the queue like every other write, and latches
-        // `finished`. Written directly, it raced a flush() still on the wire
-        // (a visibilitychange handler, an unmount): that older "idle" save
-        // landed after it and overwrote it, so the next session resumed the
-        // final step and Next ran onComplete a second time.
+        // It is the only write this strategy makes (flush() saves nothing
+        // mid-path), and it goes through the queue like every other write, so
+        // with "reset" one completion's record lands before the next one's,
+        // and flush() can wait for it. It latches `finished`.
         finished = true;
         session++;
         saveQueued = false;
@@ -479,7 +478,18 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
       saveTimer = null;
       changedSinceSave = true; // the debounced save never ran
     }
-    if (lastEngine && !disposed && !finished && (changedSinceSave || strategy === "manual")) {
+    // "onComplete" keeps an audit record, not a resumable one, so flush()
+    // writes nothing mid-path: it only waits for queued writes. A mid-path
+    // save would be a record the next session resumes, and if the audit
+    // write then failed, that session would resume the finished path and
+    // run onComplete a second time.
+    if (
+      lastEngine &&
+      !disposed &&
+      !finished &&
+      strategy !== "onComplete" &&
+      (changedSinceSave || strategy === "manual")
+    ) {
       void performSave(lastEngine);
     }
     await queue;
