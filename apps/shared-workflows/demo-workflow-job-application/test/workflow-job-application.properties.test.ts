@@ -217,9 +217,8 @@ describe("createApplicationPath (property) — eligibility guard", () => {
       )
     );
 
-    // Assert the warning rather than merely swallow it: if the engine stopped
-    // warning about an async guard in a snapshot, that would be a real change.
-    expect(warnings.some((w) => w.includes('Async guard detected on step "eligibility"'))).toBe(true);
+    // An async canMoveNext is correct use, so the engine says nothing about it.
+    expect(warnings.some((w) => w.includes('Async guard detected on step "eligibility"'))).toBe(false);
   });
 
   it("allows navigation for every integer years value >= 2, regardless of role", async () => {

@@ -30,7 +30,7 @@ interface PathSnapshot<TData = PathData> { ... }
 | `rootProgress` | `RootProgress \| undefined` | Progress summary of the root (top-level) path. Present only when `nestingLevel > 0`. |
 | `status` | `PathStatus` | The engine's settled state: `"idle"`, `"completed"` or `"error"`. See the status table below. |
 | `pending` | `PendingNavigation \| null` | The navigation in flight, as `{ action, phase }`, or `null` when the engine is settled. Every other field describes the last committed state, so during a navigation they still describe the step the user is on. See [`PendingNavigation`](#pendingnavigation). |
-| `canMoveNext` | `boolean` | Synchronous evaluation of the current step's `canMoveNext` guard. `true` if no guard is defined or if the guard is async (optimistic default). |
+| `canMoveNext` | `boolean` | Synchronous evaluation of the current step's `canMoveNext` guard (or of `fieldErrors`, when there is no guard). `true` if no guard is defined or if the guard is async. A hint, not a gate: do not disable Next on it (see [Keep Next pressable](../developer-guide/04-navigation.md#keep-next-pressable)). |
 | `canMovePrevious` | `boolean` | Synchronous evaluation of the current step's `canMovePrevious` guard. |
 | `fieldErrors` | `Record<string, string>` | Map of field ID to error message for the current step. Empty object when no errors or no `fieldErrors` hook. |
 | `fieldWarnings` | `Record<string, string>` | Map of field ID to warning message for the current step. Warnings are always shown and never block navigation. |

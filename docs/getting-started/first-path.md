@@ -64,7 +64,7 @@ export const registrationPath: PathDefinition<RegistrationData> = {
 
 A few things to notice:
 
-- `fieldErrors` returns a map of field ID to error message (or `undefined` when the field is valid). When any field has an error, `canMoveNext` is automatically `false` — you do not need to write a separate guard.
+- `fieldErrors` returns a map of field ID to error message (or `undefined` when the field is valid). When any field has an error, the step blocks Next — you do not need to write a separate guard.
 - The engine stores a single data object for the whole path. All three steps share the same `RegistrationData` shape.
 - The `review` step has no hooks or guards. The user can always proceed from it.
 
@@ -231,7 +231,7 @@ export function App() {
 1. `PathShell` mounts and starts the engine with your `registrationPath` definition and `initialData`. The first step (`name`) becomes active.
 2. The shell renders `steps["name"]`, which is `<NameStep />`. The engine context is provided to all step children automatically.
 3. `NameStep` calls `usePathContext()` to read `snapshot.data` and `snapshot.fieldErrors`. As the user types, `setData()` updates the engine and triggers a snapshot update, which re-renders the component.
-4. When the user clicks Next, the engine evaluates `fieldErrors` for the `name` step. If any field has an error, `canMoveNext` is `false` and the shell keeps the button disabled. Once all fields are valid, the engine advances to `contact`.
+4. When the user clicks Next, the engine evaluates `fieldErrors` for the `name` step. If any field has an error, it does not advance: it marks the step attempted, and the shell shows the errors beside their fields. Once all fields are valid, the engine advances to `contact`. The Next button stays pressable throughout, so the user can always find out what is missing.
 5. The same process repeats on the `contact` step. On the `review` step there are no guards, so the user can always proceed.
 6. When the user clicks Complete on the last step, the engine calls `onComplete` with the final data object. Your `handleComplete` function receives `{ firstName, lastName, email }`.
 
@@ -283,7 +283,8 @@ export function RegistrationPath() {
       <button onClick={previous} disabled={snapshot.pending !== null || !snapshot.canMovePrevious}>
         Back
       </button>
-      <button onClick={next} disabled={snapshot.pending !== null || !snapshot.canMoveNext}>
+      {/* Disable only while a navigation is pending; see "Keep Next pressable" in chapter 4 */}
+      <button onClick={next} disabled={snapshot.pending !== null}>
         {snapshot.isLastStep ? "Complete" : "Next"}
       </button>
     </div>

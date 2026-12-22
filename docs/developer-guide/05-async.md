@@ -63,13 +63,12 @@ The `loadingLabel` prop on `PathShell` controls what the Next button shows while
 In a custom (headless) UI, show a loading state by checking `pending` directly:
 
 ```tsx
-<button
-  onClick={() => next()}
-  disabled={snapshot.pending !== null || !snapshot.canMoveNext}
->
+<button onClick={() => next()} disabled={snapshot.pending !== null}>
   {snapshot.pending?.phase === "validating" ? "Checking…" : "Next"}
 </button>
 ```
+
+An async `canMoveNext` is reported as `true` in the snapshot until `next()` runs it, which is one more reason to [keep Next pressable](04-navigation.md#keep-next-pressable).
 
 ---
 
@@ -126,7 +125,7 @@ const busy = snapshot.pending !== null;
 <button onClick={() => previous()} disabled={busy || !snapshot.canMovePrevious}>
   Back
 </button>
-<button onClick={() => next()} disabled={busy || !snapshot.canMoveNext}>
+<button onClick={() => next()} disabled={busy}>
   {snapshot.pending?.phase === "validating" ? "Checking…" : "Next"}
 </button>
 ```

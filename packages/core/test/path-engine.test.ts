@@ -4141,7 +4141,11 @@ describe("PathEngine — async guards are not re-invoked on every snapshot", () 
     warnSpy.mockRestore();
   });
 
-  it("warns about an async canMoveNext once, not on every snapshot", async () => {
+  // An async canMoveNext is supported, documented use (an eligibility check
+  // over an API): next() awaits it. snapshot.canMoveNext reports true for it,
+  // and nothing should disable Next on that field anyway, so there is nothing
+  // to warn about (N3, docs/proposals/narrowing.md).
+  it("does not warn about an async canMoveNext: it is correct use", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const engine = new PathEngine();
     await engine.start(asyncGuardPath(async () => true));
@@ -4152,7 +4156,25 @@ describe("PathEngine — async guards are not re-invoked on every snapshot", () 
     }
 
     const asyncWarnings = warnSpy.mock.calls.filter((c) => String(c[0]).includes("Async guard"));
+    expect(asyncWarnings).toHaveLength(0);
+    warnSpy.mockRestore();
+  });
+
+  // The shells disable Back on snapshot.canMovePrevious, so an async one
+  // leaves Back enabled when it would block; that is worth saying, once.
+  it("warns once about an async canMovePrevious, which the shells' Back button relies on", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const engine = new PathEngine();
+    await engine.start({ id: "p", steps: [{ id: "s1" }, { id: "s2", canMovePrevious: async () => true }] });
+    await engine.next();
+    for (let i = 0; i < 5; i++) {
+      await engine.setData("n", i);
+      engine.snapshot();
+    }
+
+    const asyncWarnings = warnSpy.mock.calls.filter((c) => String(c[0]).includes("Async guard"));
     expect(asyncWarnings).toHaveLength(1);
+    expect(String(asyncWarnings[0][0])).toContain("canMovePrevious");
     warnSpy.mockRestore();
   });
 
@@ -4207,7 +4229,7 @@ describe("PathEngine — async guards are not re-invoked on every snapshot", () 
     warnSpy.mockRestore();
   });
 
-  it("detects each async guard separately — one detection call and one warning per guard", async () => {
+  it("detects each async guard separately — one detection call per guard", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const guard1 = vi.fn(async () => true as const);
     const guard2 = vi.fn(async () => true as const);
@@ -4223,8 +4245,6 @@ describe("PathEngine — async guards are not re-invoked on every snapshot", () 
 
     expect(guard1).toHaveBeenCalledTimes(2);
     expect(guard2).toHaveBeenCalledTimes(1);
-    const asyncWarnings = warnSpy.mock.calls.filter((c) => String(c[0]).includes("Async guard"));
-    expect(asyncWarnings).toHaveLength(2);
     warnSpy.mockRestore();
   });
 });

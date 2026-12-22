@@ -396,7 +396,16 @@ export interface PathSnapshot<TData extends PathData = PathData> {
    * when showing the "come back later" escalation message.
    */
   hasPersistence: boolean;
-  /** Whether the current step's `canMoveNext` guard allows advancing. Async guards default to `true`. Auto-derived as `true` when `fieldErrors` is defined and returns no messages, and `canMoveNext` is not explicitly defined. */
+  /**
+   * Whether the current step's `canMoveNext` guard allows advancing, as far as
+   * can be computed synchronously: an async guard reports `true` here, and
+   * `next()` awaits the real answer. Auto-derived as `true` when `fieldErrors`
+   * is defined and returns no messages, and `canMoveNext` is not explicitly
+   * defined. Useful for a hint or a test oracle; do not disable Next on it.
+   * Errors appear once the user attempts Next, so a disabled Next hides why
+   * they cannot move on, and a guard's `reason` only reaches `blockingError`
+   * when `next()` runs.
+   */
   canMoveNext: boolean;
   /** Whether the current step's `canMovePrevious` guard allows going back. Async guards default to `true`. */
   canMovePrevious: boolean;
@@ -1315,7 +1324,9 @@ export class PathEngine<TData extends PathData = PathData> {
       hasAttemptedNext: active.attemptedNextSteps.has(item.id),
       blockingError: this._blockingError,
       canMoveNext: isCompleted ? false : this.evaluateCanMoveNextSync(effectiveStep, active),
-      canMovePrevious: isCompleted ? false : this.evaluateGuardSync(effectiveStep.canMovePrevious, active),
+      canMovePrevious: isCompleted
+        ? false
+        : this.evaluateGuardSync(effectiveStep.canMovePrevious, active, "canMovePrevious"),
       fieldErrors: isCompleted ? {} : this.evaluateFieldMessagesSync(effectiveStep.fieldErrors, active),
       fieldWarnings: isCompleted ? {} : this.evaluateFieldMessagesSync(effectiveStep.fieldWarnings, active),
       isDirty: isCompleted ? false : this.computeIsDirty(active),
@@ -2004,9 +2015,17 @@ export class PathEngine<TData extends PathData = PathData> {
     return { pathId: active.definition.id, stepId, data: { ...active.data }, isFirstEntry };
   }
 
+  /**
+   * `warnIfAsync` names the guard in the one-time warning about an async
+   * guard, or is null for none. Only `canMovePrevious` warns: the shells
+   * disable Back on it, so an async one leaves Back enabled when it would
+   * block. An async `canMoveNext` is supported use (`next()` awaits it), and
+   * nothing should disable Next on `snapshot.canMoveNext`.
+   */
   private evaluateGuardSync(
     guard: ((ctx: PathStepContext) => GuardResult | Promise<GuardResult>) | undefined,
-    active: ActivePath
+    active: ActivePath,
+    warnIfAsync: "canMovePrevious" | null
   ): boolean {
     if (!guard) return true;
     // Already known to be async: don't call it again, return the optimistic default.
@@ -2018,15 +2037,15 @@ export class PathEngine<TData extends PathData = PathData> {
       if (result === true) return true;
       if (result && typeof (result as Promise<unknown>).then === "function") {
         // Async guard detected - remember it so snapshots stop calling it,
-        // suppress the unhandled rejection, warn once, return optimistic default
+        // suppress the unhandled rejection, return the optimistic default
         this._knownAsyncFns.add(guard);
         (result as Promise<unknown>).catch(() => {});
-        console.warn(
-          `[pathwrite] Async guard detected on step "${item.id}". ` +
-            `Guards in snapshots must be synchronous. ` +
-            `Returning true (optimistic) as default. ` +
-            `The async guard will still be enforced during actual navigation.`
-        );
+        if (warnIfAsync)
+          console.warn(
+            `[pathwrite] Async guard detected on step "${item.id}" (${warnIfAsync}). ` +
+              `A snapshot cannot await it, so snapshot.${warnIfAsync} reports true and the shell's ` +
+              `Back button stays enabled. The guard is still enforced when the user navigates.`
+          );
         return true;
       }
       // `false` or an { allowed, reason? } object returned synchronously
@@ -2050,7 +2069,7 @@ export class PathEngine<TData extends PathData = PathData> {
    * When neither is defined, returns `true`.
    */
   private evaluateCanMoveNextSync(step: PathStep, active: ActivePath): boolean {
-    if (step.canMoveNext) return this.evaluateGuardSync(step.canMoveNext, active);
+    if (step.canMoveNext) return this.evaluateGuardSync(step.canMoveNext, active, null);
     if (step.fieldErrors) {
       return Object.keys(this.evaluateFieldMessagesSync(step.fieldErrors, active)).length === 0;
     }

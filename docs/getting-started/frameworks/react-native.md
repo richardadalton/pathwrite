@@ -228,7 +228,7 @@ export function DetailsStep() {
 
 The package README ([packages/react-native-adapter/README.md](../../../packages/react-native-adapter/README.md)) is the canonical reference for these props.
 
-Unlike the web shells, the default footer's Next/Complete button is never disabled because `canMoveNext` is false — it is only disabled while a navigation is pending (`pending !== null`). Tapping it on an invalid step runs `next()`, which marks the step as attempted and surfaces `fieldErrors` without navigating. `<PathShell>` is also a `forwardRef` component exposing a `PathShellHandle` with `restart()`, so a parent can restart the flow in place with `shellRef.current?.restart()`.
+Like the web shells, the default footer's Next/Complete button is never disabled because `canMoveNext` is false — it is only disabled while a navigation is pending (`pending !== null`). Tapping it on an invalid step runs `next()`, which marks the step as attempted and surfaces `fieldErrors` without navigating. `<PathShell>` is also a `forwardRef` component exposing a `PathShellHandle` with `restart()`, so a parent can restart the flow in place with `shellRef.current?.restart()`.
 
 ### How step content works
 

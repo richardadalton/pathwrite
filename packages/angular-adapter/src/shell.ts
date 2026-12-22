@@ -118,7 +118,7 @@ export class PathShellHeaderDirective {
  * <pw-shell [path]="myPath">
  *   <ng-template pwShellFooter let-s let-actions="actions">
  *     <button (click)="actions.previous()" [disabled]="s.isFirstStep">Back</button>
- *     <button (click)="actions.next()" [disabled]="!s.canMoveNext">Next</button>
+ *     <button (click)="actions.next()" [disabled]="s.pending !== null">Next</button>
  *   </ng-template>
  *   <ng-template pwStep="signup:details"><app-details-form /></ng-template>
  * </pw-shell>

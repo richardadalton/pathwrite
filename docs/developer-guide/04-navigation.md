@@ -107,13 +107,10 @@ Two snapshot fields describe what the engine is doing. `snapshot.status` holds o
 | `"entering"` | `shouldSkip` and `onEnter` of the step being entered |
 | `"completing"` | `onComplete`, or a parent step's `onSubPathComplete` |
 
-For most navigation UI, the practical rule is: disable controls whenever `pending !== null`. The engine does not queue navigation calls — if a call arrives while a navigation is pending, it returns immediately without effect. Keeping buttons disabled prevents users from triggering this case.
+For most navigation UI, the practical rule is: disable controls whenever `pending !== null`. The engine does not queue navigation calls — if a call arrives while a navigation is pending, it returns immediately without effect. Keeping buttons disabled prevents users from triggering this case. Do not also disable Next when the step is invalid; see [Keep Next pressable](#keep-next-pressable).
 
 ```tsx
-<button
-  onClick={() => next()}
-  disabled={snapshot.pending !== null || !snapshot.canMoveNext}
->
+<button onClick={() => next()} disabled={snapshot.pending !== null}>
   Next
 </button>
 <button
@@ -184,8 +181,8 @@ On a `PathSnapshot`, `canMoveNext` is a **derived boolean** — it reflects whet
 ```
 
 ```tsx
-// PathSnapshot — a derived boolean
-<button disabled={!snapshot.canMoveNext}>Next</button>
+// PathSnapshot — a derived boolean, for a hint
+{!snapshot.canMoveNext && <p className="hint">Complete this step to continue.</p>}
 ```
 
 `snapshot.canMoveNext` is also auto-derived from `fieldErrors`: if the step defines `fieldErrors` but not an explicit `canMoveNext`, the engine sets `canMoveNext` to `false` whenever any field has an active error message. You only need an explicit `canMoveNext` guard when the rule is something other than "all fields valid."
@@ -193,6 +190,42 @@ On a `PathSnapshot`, `canMoveNext` is a **derived boolean** — it reflects whet
 `snapshot.canMovePrevious` is `true` unless an explicit `canMovePrevious` guard blocks it — including on the first step. Calling `previous()` on the first step of a top-level path is simply a no-op; the shells hide the Back button there using `snapshot.isFirstStep`, not `canMovePrevious`. (On the first step of a sub-path, `previous()` cancels the sub-path and returns to the parent.)
 
 > **Angular:** The same snapshot properties are available on the `PathFacade` as signals: `facade.snapshot()?.canMoveNext`. The guard function on `PathStep` is identical across all adapters.
+
+### Keep Next pressable
+
+Disable Next only while a navigation is pending, never because the step is invalid. That is what every shell does, and it is how errors reach the user:
+
+- The shells show `fieldErrors` once the user has attempted the step (`snapshot.hasAttemptedNext`), and only pressing Next sets it. A Next disabled on `!canMoveNext` can never be pressed, so the errors never appear: the user sees a greyed-out button and no reason.
+- A guard's `reason` reaches the snapshot as `blockingError` only when `next()` runs. `canMoveNext` is just a boolean, so a disabled Next has nothing to tell the user.
+- An async guard reports `true` in the snapshot, so a Next disabled on `canMoveNext` would be enabled for async rules and disabled for sync ones.
+- A disabled button cannot be focused, and pressing it gives no feedback, which is worse for keyboard and screen-reader users.
+
+Pressing Next on an invalid step does not navigate: it marks the step attempted, so the field errors appear, and if a guard blocked, `blockingError` holds its reason.
+
+```tsx
+<button onClick={() => next()} disabled={snapshot.pending !== null}>Next</button>
+{snapshot.blockingError && <p role="alert">{snapshot.blockingError}</p>}
+```
+
+**If you want "disabled until valid".** It works only when the user can see why without pressing anything, so show the errors from the start and disable on `fieldErrors`, which are shown beside each field, not on `canMoveNext`:
+
+```tsx
+// validateWhen sets hasValidated, so the shell shows every field error at once.
+<PathShell
+  path={signup}
+  validateWhen
+  renderFooter={(snapshot, actions) => (
+    <button
+      onClick={actions.next}
+      disabled={snapshot.pending !== null || Object.keys(snapshot.fieldErrors).length > 0}
+    >
+      Next
+    </button>
+  )}
+/>
+```
+
+A step whose only rule is a guard should keep Next pressable even then: its reason is not available until the user tries.
 
 ---
 

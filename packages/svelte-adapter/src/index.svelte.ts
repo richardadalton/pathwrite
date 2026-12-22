@@ -153,7 +153,7 @@ export interface UsePathReturn<TData extends PathData = PathData> {
  * {#if path.snapshot}
  *   <h2>{path.snapshot.stepId}</h2>
  *   <button onclick={path.previous} disabled={path.snapshot.isFirstStep}>Previous</button>
- *   <button onclick={path.next} disabled={!path.snapshot.canMoveNext}>Next</button>
+ *   <button onclick={path.next} disabled={path.snapshot.pending !== null}>Next</button>
  * {/if}
  * ```
  */

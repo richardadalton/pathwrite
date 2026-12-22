@@ -171,7 +171,7 @@ You can also replace the header, footer and completion panel with custom snippet
     <button onclick={actions.previous} disabled={snap.isFirstStep}>
       Back
     </button>
-    <button onclick={actions.next} disabled={!snap.canMoveNext}>
+    <button onclick={actions.next} disabled={snap.pending !== null}>
       {snap.isLastStep ? "Submit" : "Continue"}
     </button>
   {/snippet}

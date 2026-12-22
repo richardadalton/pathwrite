@@ -134,7 +134,7 @@ You can also replace the built-in header and footer with custom snippets:
 
   {#snippet footer(snap, actions)}
     <button onclick={actions.previous} disabled={snap.isFirstStep}>Back</button>
-    <button onclick={actions.next} disabled={!snap.canMoveNext}>
+    <button onclick={actions.next} disabled={snap.pending !== null}>
       {snap.isLastStep ? "Submit" : "Continue"}
     </button>
   {/snippet}
