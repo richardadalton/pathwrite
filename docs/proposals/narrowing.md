@@ -215,7 +215,7 @@ The original analysis, for reference:
 
 ### N10. A way to confirm a cancel (adapters), added 2026-12-22: deferred, open
 
-**Deferred, 2026-12-22, and still needed.** Cancel discards the saved record by default (N2), and that stays the default. But until this lands, an accidental press of Cancel loses the user's draft, with no built-in way to ask first. We need a good solution, not a quick one; it is open, not dropped.
+**Now drafted in `confirm-cancel.md`**, which puts the question in the path definition and only the dialog in the shell, rather than the shell prop recommended below. Deferred, 2026-12-22, and still needed. Cancel discards the saved record by default (N2), and that stays the default. But until this lands, an accidental press of Cancel loses the user's draft, with no built-in way to ask first. We need a good solution, not a quick one; it is open, not dropped.
 
 What a good solution has to settle, found when the work was about to start:
 
