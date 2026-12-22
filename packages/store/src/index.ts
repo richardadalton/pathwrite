@@ -237,6 +237,21 @@ export interface PersistenceOptions {
   /** When to automatically save. Defaults to `"onNext"`. */
   strategy?: ObserverStrategy;
   /**
+   * What a top-level `cancel()` does to the saved record. Defaults to
+   * `"discard"`.
+   *
+   * - `"discard"`: delete it, so the next session starts fresh rather than
+   *   resuming a path the user threw away. Nothing is saved again until a
+   *   new path starts.
+   * - `"keep"`: leave it, so the next session resumes where the user left
+   *   off. Use when Cancel means "close for now".
+   *
+   * Cancelling a sub-path returns to its parent and never deletes anything.
+   * Under `"onComplete"` there is no resumable record to discard, so a cancel
+   * leaves an earlier audit record in place.
+   */
+  cancelBehaviour?: "discard" | "keep";
+  /**
    * Debounce window in milliseconds. When > 0, rapid events are collapsed into
    * a single save after the window expires. Only useful with `"onEveryChange"`.
    * Defaults to 0 (no debouncing).
@@ -291,6 +306,7 @@ export interface PersistenceObserver extends PathObserver {
 export function persistence(options: PersistenceOptions): PersistenceObserver {
   const strategy = options.strategy ?? "onNext";
   const debounceMs = options.debounceMs ?? 0;
+  const cancelBehaviour = options.cancelBehaviour ?? "discard";
 
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -319,13 +335,13 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
   // and offers a resume into a path whose onComplete has already run. Cleared
   // when a new path starts, so completionBehaviour "reset" persists again.
   let finished = false;
-  // Bumped on every completion. A save waits in the queue tagged with the
-  // session it was requested in, and one requested before completion never
-  // runs after it. That covers two cases: with the path finished it would
-  // write the finished path again after `completed`; and with
-  // completionBehaviour "reset" the new session's save request was folded
-  // into it (`saveQueued`), so it ran *ahead of* the completion delete,
-  // wrote the new session, and the delete then wiped it.
+  // Bumped on every completion and every discard. A save waits in the queue
+  // tagged with the session it was requested in, and one requested before a
+  // completion or a discard never runs after it. With the path finished it
+  // would write the finished path again after `completed`. And when a new
+  // path starts at once (completionBehaviour "reset", or "Start over" after a
+  // cancel), it would export the new session ahead of the delete and mark it
+  // saved; the delete then wiped it, and nothing wrote it again.
   let session = 0;
 
   /** Runs `op` after every previously queued operation, whether they succeeded or not. */
@@ -342,7 +358,7 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
     saveQueued = true;
     const requestedIn = session;
     return enqueue(async () => {
-      if (requestedIn !== session) return; // requested before a completion
+      if (requestedIn !== session) return; // requested before a completion or discard
       saveQueued = false;
       changedSinceSave = false;
       const state = engine.exportState();
@@ -394,6 +410,17 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
         await options.store.save(options.key, tombstone);
       } catch (err) {
         console.warn("[pathwrite] Failed to mark saved state completed after a failed delete:", err);
+      }
+    });
+
+  // A top-level cancel under "discard". No tombstone if the delete fails, as
+  // there is after a completion: resuming a cancelled path submits nothing.
+  const performDiscard = (): Promise<void> =>
+    enqueue(async () => {
+      try {
+        await options.store.delete(options.key);
+      } catch (err) {
+        console.warn("[pathwrite] Failed to delete saved state after cancel:", err);
       }
     });
 
@@ -464,6 +491,24 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
       session++;
       saveQueued = false;
       performDelete(event);
+      return;
+    }
+
+    if (event.type === "cancelled" && cancelBehaviour === "discard") {
+      // No latch is needed: after a top-level cancel the engine holds no
+      // path, so a debounce that fires or a flush() exports nothing and writes
+      // nothing. The queue needs telling, though, in case a new path starts
+      // before the saves already waiting have run ("Start over"):
+      //
+      // - A save requested before the cancel must not run (`session`). It
+      //   would export the new session ahead of this delete and mark it saved,
+      //   the delete would wipe it, and the next flush() would see nothing to
+      //   write.
+      // - The new session's save request must queue behind this delete, not
+      //   fold into a save waiting ahead of it (`saveQueued`).
+      session++;
+      saveQueued = false;
+      performDiscard();
       return;
     }
 

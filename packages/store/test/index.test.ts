@@ -1143,6 +1143,164 @@ describe("persistence — the record left by a failed completion delete holds no
   });
 });
 
+// A top-level cancel discards the saved record by default (N2,
+// docs/proposals/narrowing.md): the next session starts fresh rather than
+// resuming a path the user threw away. `cancelBehaviour: "keep"` is the old
+// behaviour, for apps whose Cancel means "close for now".
+describe("persistence — a top-level cancel discards the saved record", () => {
+  const threeSteps: PathDefinition = { id: "p", steps: [{ id: "s1" }, { id: "s2" }, { id: "s3" }] };
+
+  it("deletes the record, so the next session starts fresh (the default)", async () => {
+    const store = new MemoryStore();
+    const engine = new PathEngine({ observers: [persistence({ store, key: "k", strategy: "onNext" })] });
+    await engine.start(threeSteps, { name: "" });
+    await engine.setData("name", "Ada");
+    await engine.next();
+    await flush();
+    expect(store.records.has("k")).toBe(true);
+
+    await engine.cancel();
+    await flush();
+    expect(store.records.has("k"), "the cancelled path's record is still there").toBe(false);
+
+    const { restored } = await restoreOrStart({ store, key: "k", path: threeSteps });
+    expect(restored).toBe(false);
+  });
+
+  it('cancelBehaviour: "keep" leaves it, and the next session resumes', async () => {
+    const store = new MemoryStore();
+    const engine = new PathEngine({
+      observers: [persistence({ store, key: "k", strategy: "onNext", cancelBehaviour: "keep" })],
+    });
+    await engine.start(threeSteps);
+    await engine.next();
+    await engine.cancel();
+    await flush();
+    expect(store.deletes).toBe(0);
+
+    const { engine: second, restored } = await restoreOrStart({ store, key: "k", path: threeSteps });
+    expect(restored).toBe(true);
+    expect(second.snapshot()?.stepId).toBe("s2");
+  });
+
+  it("a save on the wire at cancel lands first, and the delete after it", async () => {
+    // A slow save and an instant delete: only the queue keeps them in order.
+    const store = new MemoryStore();
+    const save = store.save.bind(store);
+    let land: () => void = () => {};
+    store.save = (key, state) =>
+      new Promise<void>((resolve) => {
+        land = () => void save(key, state).then(resolve);
+      });
+    const engine = new PathEngine({ observers: [persistence({ store, key: "k", strategy: "onNext" })] });
+    await engine.start(threeSteps);
+    await engine.next(); // a save of s2, held on the wire
+    await engine.cancel();
+    await flush();
+    land();
+    await flush();
+    await flush();
+    expect(store.deletes).toBe(1);
+    expect(store.records.has("k"), "the save landed after the delete").toBe(false);
+  });
+
+  it("a debounced save pending at cancel does not bring the record back", async () => {
+    vi.useFakeTimers();
+    try {
+      const store = new MemoryStore();
+      const engine = new PathEngine({
+        observers: [persistence({ store, key: "k", strategy: "onEveryChange", debounceMs: 100 })],
+      });
+      await engine.start(threeSteps, { name: "" });
+      await vi.advanceTimersByTimeAsync(200);
+      await engine.setData("name", "Ada"); // arms the debounce
+      await engine.cancel();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(store.records.has("k"), "the debounced save re-created the record").toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // "Start over": cancel and start again while saves are still waiting. The
+  // new session's save must queue behind the delete; folded into a save
+  // already waiting ahead of it, it ran first and the delete wiped it.
+  it("a new path started right after a discard is saved, not wiped by the delete", async () => {
+    const store = new GatedStore();
+    const engine = new PathEngine({
+      observers: [persistence({ store, key: "k", strategy: "onEveryChange" })],
+    });
+    await engine.start(threeSteps, { name: "" }); // a save, held on the wire
+    await engine.setData("name", "Ada"); // a second save, waiting behind it
+    await engine.cancel(); // the delete, queued
+    await engine.start(threeSteps, { name: "Grace" }); // the new session
+    await store.releaseAll();
+    expect(store.records.get("k")?.data, "the new session was wiped").toEqual({ name: "Grace" });
+  });
+
+  // Found by P3 over generated runs. A save requested in one session and still
+  // waiting when it was discarded used to run after the next start: it wrote
+  // the new session ahead of the delete and marked it saved, the delete wiped
+  // it, and the next flush() had nothing to write.
+  it("a save waiting at a discard does not mark the next session saved", async () => {
+    const store = new GatedStore();
+    const obs = persistence({ store, key: "k", strategy: "onSubPathComplete" });
+    const engine = new PathEngine({ observers: [obs] });
+    await engine.start(threeSteps);
+    await engine.cancel(); // delete #1, held
+    await engine.start(threeSteps);
+    void obs.flush(); // a save, waiting behind delete #1
+    await engine.cancel(); // delete #2, behind the save
+    await engine.start(threeSteps, { name: "Grace" });
+    await store.releaseAll();
+    void obs.flush(); // beforeunload
+    await store.releaseAll();
+    expect(store.records.get("k")?.data, "the live session has no record").toEqual({ name: "Grace" });
+  });
+
+  it("flush() after a discard writes nothing; a new start saves again", async () => {
+    const store = new MemoryStore();
+    const obs = persistence({ store, key: "k", strategy: "onEveryChange" });
+    const engine = new PathEngine({ observers: [obs] });
+    await engine.start(threeSteps, { name: "" });
+    await engine.setData("name", "Ada");
+    await engine.cancel();
+    await obs.flush(); // beforeunload
+    expect(store.records.has("k"), "flush() re-created the discarded record").toBe(false);
+
+    await engine.start(threeSteps, { name: "" });
+    await obs.flush();
+    expect(store.records.get("k")?.currentStepIndex).toBe(0);
+  });
+
+  it("cancelling a sub-path deletes nothing: the parent is still in progress", async () => {
+    const store = new MemoryStore();
+    const sub: PathDefinition = { id: "sub", steps: [{ id: "x" }] };
+    const engine = new PathEngine({ observers: [persistence({ store, key: "k", strategy: "onNext" })] });
+    await engine.start(threeSteps);
+    await engine.next();
+    await engine.startSubPath(sub);
+    await engine.cancel(); // back to the parent
+    await flush();
+    expect(store.deletes).toBe(0);
+    expect(store.records.get("k")?.currentStepIndex).toBe(1);
+  });
+
+  it("under onComplete, a cancel leaves an earlier audit record in place", async () => {
+    const store = new MemoryStore();
+    const obs = persistence({ store, key: "k", strategy: "onComplete" });
+    const engine = new PathEngine({ observers: [obs] });
+    await engine.start({ id: "p", steps: [{ id: "a" }] });
+    await engine.next(); // completes; the audit record
+    await obs.flush();
+    await engine.start({ id: "p", steps: [{ id: "a" }, { id: "b" }] });
+    await engine.cancel();
+    await obs.flush();
+    expect(store.deletes).toBe(0);
+    expect(store.records.get("k")?._status).toBe("completed");
+  });
+});
+
 // ---------------------------------------------------------------------------
 // persistence().flush() / dispose() (review: debounce timer outlives the host)
 // ---------------------------------------------------------------------------

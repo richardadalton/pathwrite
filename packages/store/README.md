@@ -67,6 +67,8 @@ Pass `strategy` to `persistence()` to control when saves fire.
 | `"onComplete"` | When the path completes; does not delete the record afterward (the record is marked `completed`, and `restoreOrStart` starts fresh when it finds one) | 0 mid-flow, 1 at end |
 | `"manual"` | Never — call `store.save(key, engine.exportState()!)` yourself | 0 |
 
+When the user cancels the whole path (not a sub-path), the saved record is deleted, so the next session starts fresh rather than resuming a path the user threw away. Pass `cancelBehaviour: "keep"` if your Cancel means "close for now" and the user should come back to where they left off. Under `"onComplete"` there is no resumable record, so a cancel leaves an earlier audit record in place.
+
 ## restoreOrStart()
 
 The observer `persistence()` returns has two extra methods: `flush()` saves immediately (cancelling a pending debounce window) and resolves once every queued save has landed — call it on `beforeunload` or before unmount. If a save failed, the next `flush()` writes that state again. Under `"onComplete"` it writes nothing mid-path, since that strategy keeps an audit record rather than a resumable one; it only waits for queued writes. Once the path has completed it writes nothing; `dispose()` cancels a pending debounce window and ignores later events so a timer never outlives the host component.
