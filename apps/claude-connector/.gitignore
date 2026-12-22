@@ -1,0 +1,5 @@
+node_modules/
+.env
+.deploy.env
+# The Docker build installs from it; the repo ignores it for the other apps.
+!package-lock.json
