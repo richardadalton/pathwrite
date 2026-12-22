@@ -1,5 +1,5 @@
 import { expectTypeOf, test } from "vitest";
-import { errorPhaseMessage, type PendingPhase } from "../src/index";
+import { errorPhaseMessage, type PendingPhase, type StateChangeCause } from "../src/index";
 
 test("errorPhaseMessage takes a PendingPhase, not any string", () => {
   expectTypeOf(errorPhaseMessage).parameter(0).toEqualTypeOf<PendingPhase>();
@@ -8,4 +8,13 @@ test("errorPhaseMessage takes a PendingPhase, not any string", () => {
   errorPhaseMessage("loading");
   // @ts-expect-error — statuses are not phases
   errorPhaseMessage("idle" as "idle" | "error");
+});
+
+test('StateChangeCause has no "retry": a retried navigation carries its own action\'s cause', () => {
+  // `snapshot.error.retryCount` says a retry is under way; the cause says what
+  // the user did. A cause of "retry" told observers nothing they could act on,
+  // and an onNext persistence strategy missed the step it moved to (N5).
+  // @ts-expect-error — not a cause any more
+  const cause: StateChangeCause = "retry";
+  void cause;
 });

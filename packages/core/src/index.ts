@@ -506,7 +506,6 @@ export type StateChangeCause =
   | "resetStep"
   | "cancel"
   | "restart"
-  | "retry"
   | "suspend"
   | "validate";
 
@@ -725,7 +724,7 @@ export class PathEngine<TData extends PathData = PathData> {
   private _error: { message: string; action: PendingAction; phase: PendingPhase; retryCount: number } | null =
     null;
   /** Re-issues the failed navigation from the start. Null when no error is pending. */
-  private _failed: ((cause: StateChangeCause) => Promise<void>) | null = null;
+  private _failed: (() => Promise<void>) | null = null;
   /**
    * True while a navigation is running, from its first await to its commit or
    * failure. This is the busy guard: a navigation started while it is set is
@@ -1038,7 +1037,7 @@ export class PathEngine<TData extends PathData = PathData> {
   public retry(): Promise<void> {
     if (!this._failed || this._status !== "error" || this._busy) return Promise.resolve();
     this._retryCount++;
-    return this._failed("retry");
+    return this._failed();
   }
 
   /**
@@ -1431,20 +1430,17 @@ export class PathEngine<TData extends PathData = PathData> {
    * A failure drops the draft and records a retry that re-issues the whole
    * navigation, guard and hooks included.
    *
-   * `cause` labels the events emitted on the way: each phase, and a failure.
-   * `commitCause` labels the commit, and is always the cause of the action
-   * that was first issued. A retried `next()` emits its phases with cause
-   * "retry", but its commit says "next", because moving forward is what
-   * happened. Observers such as `matchesStrategy("onNext")` pick moves by
-   * that cause, and the position of a retried navigation changes only at
-   * its commit.
+   * `cause` labels every event it emits: each phase, a failure, and the
+   * commit. A retry re-issues the same navigation, so it carries the same
+   * cause: a retried `next()` says "next" throughout, which is what
+   * observers such as `matchesStrategy("onNext")` pick moves by.
+   * `snapshot.error.retryCount` is what says a retry is under way.
    */
   private async _navigate(
     action: PendingAction,
     firstPhase: PendingPhase,
     cause: StateChangeCause,
     op: (draft: Draft, phase: (p: PendingPhase) => void) => Promise<Outcome>,
-    commitCause: StateChangeCause = cause,
     fresh = true
   ): Promise<void> {
     if (this._busy || this._status === "completed" || !this.activePath) return;
@@ -1463,7 +1459,7 @@ export class PathEngine<TData extends PathData = PathData> {
       this._pending = { action, phase: p };
       this.emitStateChanged(cause);
     };
-    const retry = (c: StateChangeCause) => this._navigate(action, firstPhase, c, op, commitCause, false);
+    const retry = () => this._navigate(action, firstPhase, cause, op, false);
 
     phase(firstPhase);
     let outcome: Outcome;
@@ -1475,7 +1471,7 @@ export class PathEngine<TData extends PathData = PathData> {
       return;
     }
     if (this.isStale(gen)) return;
-    await this.commit(draft, outcome, commitCause);
+    await this.commit(draft, outcome, cause);
   }
 
   /** Clones the committed path and the stack under it. Hooks run against the clone. */
@@ -1573,7 +1569,7 @@ export class PathEngine<TData extends PathData = PathData> {
     err: unknown,
     action: PendingAction,
     phase: PendingPhase,
-    retry: (cause: StateChangeCause) => Promise<void>,
+    retry: () => Promise<void>,
     cause: StateChangeCause
   ): void {
     this._busy = false;

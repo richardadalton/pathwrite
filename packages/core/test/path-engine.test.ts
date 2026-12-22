@@ -4649,8 +4649,9 @@ describe("PathEngine — stateChanged cause reflects the method that triggered i
   // StateChangeCause "identifies the public method that triggered a
   // stateChanged event". _finishActivePathWithErrorHandling hard-coded
   // "next", so a completion failure reached from start() (every step
-  // skipped) or from retry() was reported as a Next click. The "retry" cause
-  // exists in the union but was never emitted.
+  // skipped) was reported as a Next click. A retry re-issues the action that
+  // failed, so it carries that action's cause throughout (N5,
+  // docs/proposals/narrowing.md); snapshot.error.retryCount says it is a retry.
 
   function causesOf(events: PathEvent[], status?: PathStatus): string[] {
     return events
@@ -4677,7 +4678,7 @@ describe("PathEngine — stateChanged cause reflects the method that triggered i
     expect(causesOf(events, "error")).toEqual(["start"]);
   });
 
-  it("retry() after a completion failure emits cause 'retry', not 'next'", async () => {
+  it("retry() after a completion failure carries the failed action's cause", async () => {
     let fail = true;
     const engine = new PathEngine();
     await engine.start({
@@ -4692,16 +4693,17 @@ describe("PathEngine — stateChanged cause reflects the method that triggered i
 
     const events = collectEvents(engine);
     await engine.retry(); // fails again
-    expect(causesOf(events, "error")).toEqual(["retry"]);
+    expect(causesOf(events, "error")).toEqual(["next"]);
+    expect(engine.snapshot()!.error?.retryCount).toBe(1);
 
     fail = false;
     events.length = 0;
     await engine.retry(); // succeeds
-    // The phases say "retry"; the commit is the completion, which says "complete".
-    expect(causesOf(events)).toEqual(["retry", "retry", "retry", "retry", "complete"]);
+    // The phases say "next"; the commit is the completion, which says "complete".
+    expect(causesOf(events)).toEqual(["next", "next", "next", "next", "complete"]);
   });
 
-  it("retry() after an onEnter failure emits cause 'retry' for each phase and 'next' for the commit", async () => {
+  it("retry() after an onEnter failure emits 'next' for each phase and for the commit", async () => {
     let fail = true;
     const engine = new PathEngine();
     await engine.start({
@@ -4723,15 +4725,14 @@ describe("PathEngine — stateChanged cause reflects the method that triggered i
     fail = false;
     await engine.retry();
 
-    // retry() re-issues the whole next(). Each phase it re-runs says "retry"; the
-    // commit says "next", because moving forward is what happened, and that is
+    // retry() re-issues the whole next(), so every event it emits says "next",
     // the cause the onNext persistence strategy saves on.
     expect(engine.snapshot()!.status).toBe("idle");
     expect(engine.snapshot()!.stepId).toBe("s2");
-    expect(causesOf(events)).toEqual(["retry", "retry", "retry", "next"]);
+    expect(causesOf(events)).toEqual(["next", "next", "next", "next"]);
   });
 
-  it("retry() after an onLeave failure emits cause 'retry' for every phase it re-runs and 'next' for the commit", async () => {
+  it("retry() after an onLeave failure emits 'next' for every phase it re-runs and for the commit", async () => {
     let fail = true;
     const engine = new PathEngine();
     await engine.start({
@@ -4754,7 +4755,33 @@ describe("PathEngine — stateChanged cause reflects the method that triggered i
     await engine.retry();
 
     expect(engine.snapshot()!.stepId).toBe("s2");
-    expect(causesOf(events)).toEqual(["retry", "retry", "retry", "next"]);
+    expect(causesOf(events)).toEqual(["next", "next", "next", "next"]);
+  });
+
+  it("retry() after a previous() failure says 'previous', not 'next'", async () => {
+    let fail = true;
+    const engine = new PathEngine();
+    await engine.start({
+      id: "w",
+      steps: [
+        { id: "s1" },
+        {
+          id: "s2",
+          onLeave: async () => {
+            if (fail) throw new Error("save failed");
+          },
+        },
+      ],
+    });
+    await engine.next();
+    await engine.previous();
+    expect(engine.snapshot()!.error?.action).toBe("previous");
+
+    const events = collectEvents(engine);
+    fail = false;
+    await engine.retry();
+    expect(engine.snapshot()!.stepId).toBe("s1");
+    expect(new Set(causesOf(events))).toEqual(new Set(["previous"]));
   });
 });
 

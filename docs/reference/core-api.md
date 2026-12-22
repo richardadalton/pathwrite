@@ -237,12 +237,11 @@ type StateChangeCause =
   | "resetStep"
   | "cancel"
   | "restart"
-  | "retry"
   | "suspend"
   | "validate";
 ```
 
-Each value names the public method that triggered the `stateChanged` event. `"complete"` is emitted when the path transitions to `status === "completed"` (i.e. `completionBehaviour: "stayOnFinal"`). It fires before the `completed` event so observers can distinguish the "engine is now in completed state" snapshot from subsequent navigation. `"cancel"` is the cause when a sub-path is cancelled and the parent becomes active again. `"retry"` is the cause of the events a navigation re-run via `retry()` emits while it is in flight, and of a repeat failure. Its commit carries the cause of the action that was originally issued (`"next"`, `"cancel"`, …), because that is the move that happened: observers such as `matchesStrategy("onNext")` pick moves by that cause.
+Each value names the public method that triggered the `stateChanged` event. `"complete"` is emitted when the path transitions to `status === "completed"` (i.e. `completionBehaviour: "stayOnFinal"`). It fires before the `completed` event so observers can distinguish the "engine is now in completed state" snapshot from subsequent navigation. `"cancel"` is the cause when a sub-path is cancelled and the parent becomes active again. A navigation re-run via `retry()` carries the cause of the action that was originally issued (`"next"`, `"cancel"`, …) on every event it emits, because it is that action again: observers such as `matchesStrategy("onNext")` pick moves by that cause. `snapshot.error.retryCount` says how many times it has been retried.
 
 ### Event reference
 
