@@ -689,10 +689,14 @@ export function errorPhaseMessage(phase: PendingPhase): string {
  * navigation begins. Hooks run against it; the commit swaps it in.
  */
 interface Draft {
+  /** The engine's generation when the draft was opened; a later one means it is abandoned. */
+  gen: number;
   active: ActivePath;
   stack: ActivePath[];
   /** Draft path → the committed path it was cloned from. */
   origin: Map<ActivePath, ActivePath>;
+  /** Draft path → its committed data when the draft was opened, to tell what was edited since. */
+  opened: Map<ActivePath, PathData>;
   /** Draft path → the data keys a hook patched, merged over committed data at commit. */
   patched: Map<ActivePath, Set<string>>;
 }
@@ -742,6 +746,9 @@ export class PathEngine<TData extends PathData = PathData> {
   private _busy = false;
   /** What `snapshot.pending` shows. Set and emitted together, one phase at a time. */
   private _pending: PendingNavigation | null = null;
+  /** Events emitted while another was being delivered, waiting their turn. See `emit`. */
+  private readonly _undelivered: PathEvent<TData>[] = [];
+  private _delivering = false;
   /** Callers of `settled()` waiting for the navigation in flight to finish. */
   private _settledWaiters: Array<() => void> = [];
   /**
@@ -770,6 +777,11 @@ export class PathEngine<TData extends PathData = PathData> {
    * awaits these normally.
    */
   private readonly _knownAsyncFns = new WeakSet<(...args: never[]) => unknown>();
+  /**
+   * Guards / fieldErrors functions a snapshot is evaluating right now. One may
+   * itself read `snapshot()`, which must not call it again.
+   */
+  private readonly _evaluating = new Set<(...args: never[]) => unknown>();
 
   constructor(options?: PathEngineOptions<TData>) {
     if (options?.observers) {
@@ -885,6 +897,14 @@ export class PathEngine<TData extends PathData = PathData> {
     return engine;
   }
 
+  /**
+   * Calls `listener` with every event, in the order they happened. A listener
+   * may act on the engine: the events that causes are delivered once every
+   * listener has had the current one, so they arrive after the call that
+   * caused them has returned, not during it.
+   *
+   * @returns A function that unsubscribes.
+   */
   public subscribe(listener: (event: PathEvent<TData>) => void): () => void {
     const untyped = listener as unknown as (event: PathEvent) => void;
     this.listeners.add(untyped);
@@ -909,7 +929,7 @@ export class PathEngine<TData extends PathData = PathData> {
     this.assertPathHasSteps(path);
     this._rootPath = path;
     this._rootInitialData = initialData;
-    this.teardownForStart();
+    if (!this.teardownForStart()) return Promise.resolve();
     return this._startRoot(path, initialData);
   }
 
@@ -928,8 +948,10 @@ export class PathEngine<TData extends PathData = PathData> {
     if (!this._rootPath) {
       throw new Error("Cannot restart: engine has not been started. Call start() first.");
     }
-    this.teardownForStart();
-    return this._startRoot(this._rootPath, { ...this._rootInitialData });
+    const path = this._rootPath;
+    const initialData = { ...this._rootInitialData };
+    if (!this.teardownForStart()) return Promise.resolve();
+    return this._startRoot(path, initialData);
   }
 
   /**
@@ -944,9 +966,13 @@ export class PathEngine<TData extends PathData = PathData> {
    * returns `null` with no event to say so. Instead the start is announced at
    * once as pending, over the old path, as any other navigation is. The new
    * path replaces it in `_startRoot`.
+   *
+   * Returns false when a subscriber answered that announcement with a
+   * `start()` or `restart()` of its own. That call came later, so it wins, and
+   * the caller must not go on to start its path.
    */
-  private teardownForStart(): void {
-    this._generation++;
+  private teardownForStart(): boolean {
+    const gen = ++this._generation;
     this._status = "idle";
     this._busy = false;
     this._pending = null;
@@ -960,6 +986,7 @@ export class PathEngine<TData extends PathData = PathData> {
       this._pending = { action: "start", phase: "entering" };
       this.emitStateChanged("start");
     }
+    return !this.isStale(gen);
   }
 
   /**
@@ -1018,6 +1045,16 @@ export class PathEngine<TData extends PathData = PathData> {
   /** True when `start()` / `restart()` has torn the engine down since `gen` was captured. */
   private isStale(gen: number): boolean {
     return gen !== this._generation;
+  }
+
+  /**
+   * Unwinds a navigation that `start()` / `restart()` has superseded. Called at
+   * the top of everything that runs a hook, rather than after each await: a
+   * superseding call can land between a check inside one function and its
+   * caller resuming, so the check has to be next to the hook it protects.
+   */
+  private assertLive(d: Draft): void {
+    if (this.isStale(d.gen)) throw STALE;
   }
 
   /**
@@ -1098,8 +1135,9 @@ export class PathEngine<TData extends PathData = PathData> {
     // change before signalling the app to dismiss the UI. `suspended` carries
     // no snapshot, and an adapter that refreshed only on stateChanged kept
     // showing the error.
-    if (active) this.emitStateChanged("suspend");
-    this.emit({ type: "suspended", pathId, data });
+    const suspended = { type: "suspended" as const, pathId, data };
+    if (active) this.emit(this.stateChanged("suspend"), suspended);
+    else this.emit(suspended);
     return Promise.resolve();
   }
 
@@ -1467,12 +1505,14 @@ export class PathEngine<TData extends PathData = PathData> {
       current = p;
       this._pending = { action, phase: p };
       this.emitStateChanged(cause);
+      // A subscriber may have called start()/restart() in answer to that event.
+      if (this.isStale(gen)) throw STALE;
     };
     const retry = () => this._navigate(action, firstPhase, cause, op, false);
 
-    phase(firstPhase);
     let outcome: Outcome;
     try {
+      phase(firstPhase);
       outcome = await op(draft, phase);
     } catch (err) {
       if (this.isStale(gen)) return;
@@ -1486,6 +1526,7 @@ export class PathEngine<TData extends PathData = PathData> {
   /** Clones the committed path and the stack under it. Hooks run against the clone. */
   private openDraft(): Draft {
     const origin = new Map<ActivePath, ActivePath>();
+    const opened = new Map<ActivePath, PathData>();
     const clone = (p: ActivePath): ActivePath => {
       const c: ActivePath = {
         ...p,
@@ -1497,12 +1538,15 @@ export class PathEngine<TData extends PathData = PathData> {
         subPathMeta: p.subPathMeta ? { ...p.subPathMeta } : undefined,
       };
       origin.set(c, p);
+      opened.set(c, { ...p.data });
       return c;
     };
     return {
+      gen: this._generation,
       active: clone(this.requireActivePath()),
       stack: this.pathStack.map(clone),
       origin,
+      opened,
       patched: new Map(),
     };
   }
@@ -1511,6 +1555,10 @@ export class PathEngine<TData extends PathData = PathData> {
    * Makes a draft the committed state and announces it. Data is merged rather
    * than replaced: a `setData` made while the navigation was in flight went to
    * committed data and is kept, and a key a hook patched wins over it.
+   *
+   * The exception is a top-level completion, which commits the data
+   * `onComplete` was given: a completed path must not show a value that was
+   * never submitted.
    */
   private async commit(draft: Draft, outcome: Outcome, cause: StateChangeCause): Promise<void> {
     this._busy = false;
@@ -1524,16 +1572,28 @@ export class PathEngine<TData extends PathData = PathData> {
     }
     if (outcome.kind === "cancelled") {
       // previous() found every earlier step of a top-level path skipped.
-      await this.cancelTopLevel(this.requireActivePath());
-      this.flushSettled();
+      try {
+        await this.cancelTopLevel(this.requireActivePath());
+      } finally {
+        // The path is gone whether or not onCancel succeeded.
+        this.flushSettled();
+      }
       return;
     }
 
     for (const p of [draft.active, ...draft.stack]) {
       const from = draft.origin.get(p);
       if (!from) continue; // a path this navigation created keeps its own data
+      if (outcome.kind === "completed") continue; // keeps what onComplete was given
+      const patched = draft.patched.get(p) ?? new Set<string>();
+      // A new step's entry data was copied from the draft. Bring in what was
+      // edited since, so resetStep() on it does not undo what the user typed
+      // while it was loading.
+      if (p.currentStepIndex !== from.currentStepIndex) {
+        PathEngine.carryEdits(draft.opened.get(p)!, from.data, p.stepEntryData, patched);
+      }
       const data = { ...from.data };
-      for (const key of draft.patched.get(p) ?? []) PathEngine.setOwn(data, key, p.data[key]);
+      for (const key of patched) PathEngine.setOwn(data, key, p.data[key]);
       p.data = data;
     }
     this.activePath = draft.active;
@@ -1565,12 +1625,34 @@ export class PathEngine<TData extends PathData = PathData> {
         } else {
           // "stayOnFinal" (default) — keep the path, surface via completed status
           this._status = "completed";
-          this.emitStateChanged("complete");
-          this.emit({ type: "completed", pathId: outcome.pathId, data: outcome.data });
+          this.emit(this.stateChanged("complete"), {
+            type: "completed",
+            pathId: outcome.pathId,
+            data: outcome.data,
+          });
         }
         break;
     }
     this.flushSettled();
+  }
+
+  /** Applies to `target` every difference between `before` and `after`, except in keys a hook patched. */
+  private static carryEdits(
+    before: PathData,
+    after: PathData,
+    target: PathData,
+    patched: ReadonlySet<string>
+  ): void {
+    const [had, has] = [new Set(Object.keys(before)), new Set(Object.keys(after))];
+    for (const key of has) {
+      if (patched.has(key)) continue;
+      if (had.has(key) && Object.is(before[key], after[key])) continue;
+      PathEngine.setOwn(target, key, after[key]);
+    }
+    // resetStep() can also remove a key that was added since the step was entered.
+    for (const key of had) {
+      if (!has.has(key) && !patched.has(key)) delete target[key];
+    }
   }
 
   /** Drops the draft: committed state is untouched apart from the error. */
@@ -1677,6 +1759,7 @@ export class PathEngine<TData extends PathData = PathData> {
    * runs `onComplete`.
    */
   private async completeOp(d: Draft): Promise<Outcome> {
+    this.assertLive(d);
     const finished = d.active;
     const finishedPathId = finished.definition.id;
     const finishedData = { ...finished.data };
@@ -1711,6 +1794,7 @@ export class PathEngine<TData extends PathData = PathData> {
 
   /** Pops a sub-path back into its parent, running the parent step's `onSubPathCancel`. */
   private async cancelSubPathOp(d: Draft): Promise<Outcome> {
+    this.assertLive(d);
     const cancelled = d.active;
     const parent = d.stack.pop()!;
     d.active = parent;
@@ -1745,7 +1829,27 @@ export class PathEngine<TData extends PathData = PathData> {
     }
   }
 
-  private emit(event: PathEvent<TData>): void {
+  /**
+   * Announces events to every subscriber, in the order they were emitted.
+   *
+   * A subscriber may act on the engine, which emits again. Those events wait
+   * until every subscriber has had the current one; delivering them at once
+   * would give later subscribers the newer event first, and leave them holding
+   * the older snapshot. Events that belong together are passed together, so
+   * nothing a subscriber does can come between them.
+   */
+  private emit(...events: PathEvent<TData>[]): void {
+    this._undelivered.push(...events);
+    if (this._delivering) return; // the call already delivering will get to them
+    this._delivering = true;
+    try {
+      for (let next = this._undelivered.shift(); next; next = this._undelivered.shift()) this.deliver(next);
+    } finally {
+      this._delivering = false;
+    }
+  }
+
+  private deliver(event: PathEvent<TData>): void {
     for (const listener of this.listeners) {
       // A subscriber that throws must not abort the emit loop or unwind into
       // the navigation that emitted the event — that would leave the engine
@@ -1786,7 +1890,11 @@ export class PathEngine<TData extends PathData = PathData> {
   }
 
   private emitStateChanged(cause: StateChangeCause): void {
-    this.emit({ type: "stateChanged", cause, snapshot: this.snapshot()! });
+    this.emit(this.stateChanged(cause));
+  }
+
+  private stateChanged(cause: StateChangeCause): PathEvent<TData> {
+    return { type: "stateChanged", cause, snapshot: this.snapshot()! };
   }
 
   /** Returns the raw item at the current index — either a PathStep or a StepChoice. */
@@ -1916,6 +2024,7 @@ export class PathEngine<TData extends PathData = PathData> {
 
   /** Enters the step `active` points at, in the draft: entry data, timestamp, choice, visit, `onEnter`. */
   private async enterStep(d: Draft, active: ActivePath): Promise<void> {
+    this.assertLive(d);
     // Saved for resetStep(): the data as it was when this step was entered.
     active.stepEntryData = { ...active.data };
     active.stepEnteredAt = Date.now();
@@ -1934,6 +2043,7 @@ export class PathEngine<TData extends PathData = PathData> {
   }
 
   private async leaveStep(d: Draft, active: ActivePath, step: PathStep): Promise<void> {
+    this.assertLive(d);
     if (!step.onLeave) return;
     const patch = await step.onLeave(PathEngine.makeCtx(active, this.getCurrentItem(active).id));
     this.applyPatch(d, active, patch);
@@ -2025,8 +2135,11 @@ export class PathEngine<TData extends PathData = PathData> {
     if (!guard) return true;
     // Already known to be async: don't call it again, return the optimistic default.
     if (this._knownAsyncFns.has(guard)) return true;
+    // Called from inside this very guard: its answer is not known yet.
+    if (this._evaluating.has(guard)) return true;
     const item = this.getCurrentItem(active);
     const ctx = PathEngine.makeCtx(active, item.id);
+    this._evaluating.add(guard);
     try {
       const result = guard(ctx);
       if (result === true) return true;
@@ -2053,6 +2166,8 @@ export class PathEngine<TData extends PathData = PathData> {
         err
       );
       return true;
+    } finally {
+      this._evaluating.delete(guard);
     }
   }
 
@@ -2072,8 +2187,11 @@ export class PathEngine<TData extends PathData = PathData> {
     if (!fn) return {};
     // Already known to be async: don't call it again, return the safe default.
     if (this._knownAsyncFns.has(fn)) return {};
+    // Called from inside this very function: its answer is not known yet.
+    if (this._evaluating.has(fn)) return {};
     const item = this.getCurrentItem(active);
     const ctx = PathEngine.makeCtx(active, item.id);
+    this._evaluating.add(fn);
     try {
       const result = fn(ctx);
       if (
@@ -2108,6 +2226,8 @@ export class PathEngine<TData extends PathData = PathData> {
         err
       );
       return {};
+    } finally {
+      this._evaluating.delete(fn);
     }
   }
 

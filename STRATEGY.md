@@ -50,7 +50,7 @@ behaviours that cost more than they served. It was released in 0.17.0,
 and breaks six things on purpose (see there). 0.17.0 has 1124 Vitest
 tests and the same 17 on real React Native.
 
-Nothing else has changed. Workstream 5 is what remains of the 1.0 gate.
+Workstream 5 is done on its branch and not yet released (see there).
 A conversational front end, where an LLM walks the user through a path, is
 proposed in `docs/proposals/conversational-agent.md`; it is outside the
 gate.
@@ -192,7 +192,7 @@ or `aria-disabled`; it now requires both.
 
 ### 3. Real React Native coverage — done
 
-Merged in pull request #4 (not yet released); the plan, decisions and recorded
+Released in 0.16.2 (pull request #4); the plan, decisions and recorded
 results are in `docs/proposals/real-react-native.md`. Vitest cannot load React
 Native's Flow source, so `*.native.test.tsx` in the React Native adapter runs
 under Jest with React Native's own preset and `@testing-library/react-native`
@@ -263,7 +263,20 @@ of order; nothing is written after completion.
 **Done when** those four hold across generated strategy and latency
 combinations, and the file is renamed to reflect that it is generated.
 
-### 5. Concurrency invariants
+### 5. Concurrency invariants — done, not yet released
+
+On the `concurrency` branch; the rules, decisions and recorded results are in
+`docs/proposals/concurrency.md`. Six properties run over generated
+interleavings, including calls made by subscribers and hooks that never
+return. They and their examples found seven defects in the engine, all fixed:
+abandoned navigations still ran hooks, `settled()` could hang, subscribers
+could be left on an old snapshot, and `resetStep()` lost typing. Twelve
+planted defects were each caught in 5 of 5 runs.
+
+With this, workstreams 1 to 5 are complete once released. What is left of the
+1.0 gate is one release cycle without a regression introduced by its own fixes.
+
+The original plan, for reference:
 
 **Why.** The engine has generation counters and a busy guard, both added to fix
 real races, both covered by three example tests.
@@ -348,7 +361,7 @@ belongs with the documentation compile gate (workstream 7).
 
 ### 11. Narrowing before 1.0 — done, released in 0.17.0
 
-On the `narrowing` branch, not yet released; the analysis, decisions and
+Released in 0.17.0 (pull request #6); the analysis, decisions and
 per-item results are in `docs/proposals/narrowing.md`. **Why:** an audit
 found behaviours that served little and had each needed fixes and
 workarounds of their own, the way a mid-path `flush()` under `onComplete`
