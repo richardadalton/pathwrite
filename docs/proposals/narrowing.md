@@ -1,6 +1,6 @@
 # Narrow what serves no one
 
-A proposal to remove or narrow nine behaviours before 1.0, and add one (N10) that the new N2 default makes necessary. Status: **approved 2026-12-22**: done before workstream 5 (D3); N2 with `"discard"` as the default; N10 added. The rest as recommended.
+A proposal to remove or narrow nine behaviours before 1.0, and add one (N10) that the new N2 default makes necessary. Status: **approved 2026-12-22**: done before workstream 5 (D3); N2 with `"discard"` as the default; N10 added; N4 dropped (see N4). The rest as recommended.
 
 This is not one of the workstreams in `STRATEGY.md`. If approved, it becomes workstream 11 and runs before workstream 5. It changes what workstream 5 tests (the retry cause, `suspend()`), so doing it first means that suite is written once.
 
@@ -105,7 +105,13 @@ Each item gives what the behaviour is for, who it serves, what it has cost, the 
 
 **Breaks.** Custom footers that read `snapshot.canMoveNext`. None of the shells or demos do.
 
-### N4. `suspend()` changes engine state (core)
+### N4. `suspend()` changes engine state (core): dropped 2026-12-22
+
+**Dropped, because the premise was wrong.** Every shell's error panel offers "Save and come back later" when the store is configured, and it calls `suspend()`. No shell or demo listens for `suspended`, so clearing the error is the button's only visible effect; the async guide documents it ("so the shell drops its error panel"). Without the state change, the button would do nothing visible. The guard and the extra emit are legitimate: the emit is the rule that every state change emits, and the guard stops real defects (a navigation landing after a suspend; a completed path made submittable again).
+
+**Open, separate from narrowing:** the button says "Save", but `suspend()` saves only under `onEveryChange`, the one strategy that saves on the `stateChanged` it emits. Under the default `onNext` it saves nothing new. Either the observer saves on `suspended`, or the label changes.
+
+The original analysis, for reference:
 
 **What it does.** `suspend()` exists to emit `suspended` so the app can dismiss its UI. It also clears the error and the stored retry and sets status to `idle` (`packages/core/src/index.ts:1088`).
 
