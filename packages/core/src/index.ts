@@ -2602,3 +2602,62 @@ export function confirmThenCancel<TData extends PathData = PathData>(
   questions.set(runId, question);
   return question;
 }
+
+/** A question a shell is showing in place of its footer. */
+export interface CancelQuestion {
+  message: string;
+  /** The run it is about. */
+  runId: number;
+}
+
+/** Holds the question a shell shows when the app supplies no `confirm`. See `createCancelPrompt()`. */
+export interface CancelPrompt {
+  /** Shows the question. Pass this to `confirmThenCancel()` as its `confirm`. */
+  ask: (message: string, snapshot: { runId: number }) => Promise<boolean>;
+  /** Answers the question and takes it down. Does nothing if none is showing. */
+  answer: (yes: boolean) => void;
+  /**
+   * Takes the question down, unanswered, if it no longer applies to `snapshot`.
+   * A shell calls this whenever its snapshot changes.
+   */
+  update: (snapshot: PathSnapshot | null) => void;
+}
+
+/** Whether `question` belongs in the footer's place for `snapshot`: its run is active, and has neither failed nor completed. */
+export function cancelQuestionApplies(
+  question: CancelQuestion | null,
+  snapshot: PathSnapshot | null
+): question is CancelQuestion {
+  return question !== null && snapshot?.runId === question.runId && snapshot.status === "idle";
+}
+
+/**
+ * The state behind the shells' "Discard? Keep / Discard" panel, kept here so
+ * that all of them follow the same rules. A shell draws the question given to
+ * `onChange`, calls `answer` from its two buttons, `update` when its snapshot
+ * changes, and `answer(false)` when it unmounts: a question left open would
+ * stop the next shell on the same engine from asking.
+ */
+export function createCancelPrompt(onChange: (question: CancelQuestion | null) => void): CancelPrompt {
+  let showing: { question: CancelQuestion; resolve: (yes: boolean) => void } | null = null;
+  const answer = (yes: boolean) => {
+    if (!showing) return;
+    const { resolve } = showing;
+    showing = null;
+    onChange(null);
+    resolve(yes);
+  };
+  return {
+    ask: (message, { runId }) => {
+      answer(false);
+      return new Promise((resolve) => {
+        showing = { question: { message, runId }, resolve };
+        onChange(showing.question);
+      });
+    },
+    answer,
+    update: (snapshot) => {
+      if (showing && !cancelQuestionApplies(showing.question, snapshot)) answer(false);
+    },
+  };
+}

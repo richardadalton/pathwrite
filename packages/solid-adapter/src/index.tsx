@@ -26,6 +26,10 @@ import {
   RootProgress,
   formatFieldKey,
   errorPhaseMessage,
+  type CancelQuestion,
+  cancelQuestionApplies,
+  confirmThenCancel,
+  createCancelPrompt,
 } from "@daltonr/pathwrite-core";
 
 // ---------------------------------------------------------------------------
@@ -302,6 +306,17 @@ export interface PathShellProps {
   completeLabel?: string;
   loadingLabel?: string;
   cancelLabel?: string;
+  /**
+   * How to ask before the Cancel button cancels a path that has a
+   * `confirmCancel` question. Only `true` cancels. By default the shell asks
+   * in a panel in place of its footer; supply this to use a dialog of your
+   * own. Not used for a `cancel` you call yourself.
+   */
+  confirm?: (message: string, snapshot: PathSnapshot) => boolean | Promise<boolean>;
+  /** Label for the button that keeps the path, in the panel that asks a `confirmCancel` question. Defaults to "Keep". */
+  keepLabel?: string;
+  /** Label for the button that cancels the path, in the same panel. Defaults to "Discard". */
+  discardLabel?: string;
   hideCancel?: boolean;
   hideProgress?: boolean;
   /** If true, hide the footer (navigation buttons). The error panel is still shown on async failure regardless of this prop. */
@@ -427,6 +442,24 @@ export const PathShell: Component<PathShellProps> = (props) => {
     restart: () => restart(),
     retry: () => retry(),
     suspend: () => suspend(),
+  };
+
+  // The question shown in place of the footer when Cancel needs confirming.
+  const [question, setQuestion] = createSignal<CancelQuestion | null>(null);
+  const prompt = createCancelPrompt(setQuestion);
+  createEffect(() => prompt.update(snapshot()));
+  onCleanup(() => prompt.answer(false));
+  const asking = createMemo(() => {
+    const q = question();
+    return cancelQuestionApplies(q, snapshot()) ? q : null;
+  });
+  // The app's own cancels stay direct; only the shell's Cancel buttons ask.
+  const pressCancel = () => void confirmThenCancel(currentEngine(), props.confirm ?? prompt.ask);
+  // After Keep, focus goes back to the Cancel button that asked.
+  let cancelButton: HTMLButtonElement | undefined;
+  const keep = () => {
+    prompt.answer(false);
+    cancelButton?.focus();
   };
 
   // Convenience — non-null snapshot, only valid inside <Show when={snapshot()}>
@@ -610,17 +643,33 @@ export const PathShell: Component<PathShellProps> = (props) => {
                   {props.renderFooter ? (
                     props.renderFooter(snap(), actions)
                   ) : (
-                    <SolidFooter
-                      snapshot={snap()}
-                      actions={actions}
-                      backLabel={props.backLabel ?? "Previous"}
-                      nextLabel={props.nextLabel ?? "Next"}
-                      completeLabel={props.completeLabel ?? "Complete"}
-                      loadingLabel={props.loadingLabel}
-                      cancelLabel={props.cancelLabel ?? "Cancel"}
-                      hideCancel={props.hideCancel ?? false}
-                      layout={resolvedFooterLayout()}
-                    />
+                    <Show
+                      when={asking()}
+                      fallback={
+                        <SolidFooter
+                          snapshot={snap()}
+                          actions={actions}
+                          backLabel={props.backLabel ?? "Previous"}
+                          nextLabel={props.nextLabel ?? "Next"}
+                          completeLabel={props.completeLabel ?? "Complete"}
+                          loadingLabel={props.loadingLabel}
+                          cancelLabel={props.cancelLabel ?? "Cancel"}
+                          hideCancel={props.hideCancel ?? false}
+                          layout={resolvedFooterLayout()}
+                          onCancel={pressCancel}
+                          cancelRef={(el) => (cancelButton = el)}
+                        />
+                      }
+                    >
+                      <SolidConfirmPanel
+                        message={asking()!.message}
+                        busy={snap().pending !== null}
+                        keepLabel={props.keepLabel ?? "Keep"}
+                        discardLabel={props.discardLabel ?? "Discard"}
+                        onKeep={keep}
+                        onDiscard={() => prompt.answer(true)}
+                      />
+                    </Show>
                   )}
                 </Show>
               }
@@ -726,6 +775,56 @@ function SolidErrorPanel(props: { snapshot: PathSnapshot; actions: PathShellActi
 }
 
 // ---------------------------------------------------------------------------
+// Default confirm panel — asks a path's confirmCancel question
+// ---------------------------------------------------------------------------
+
+function SolidConfirmPanel(props: {
+  message: string;
+  busy: boolean;
+  keepLabel: string;
+  discardLabel: string;
+  onKeep: () => void;
+  onDiscard: () => void;
+}) {
+  return (
+    <div
+      class="pw-shell__confirm"
+      role="group"
+      aria-label={props.message}
+      // on:, not onKeyDown: Solid delegates that to the document, which is too
+      // late to stop Escape from also closing a dialog around the shell.
+      on:keydown={(e: KeyboardEvent) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        props.onKeep();
+      }}
+    >
+      <p class="pw-shell__confirm-message">{props.message}</p>
+      <div class="pw-shell__confirm-actions">
+        <button
+          type="button"
+          // Focus moves to Keep, the harmless choice, when the panel appears.
+          ref={(el) => onMount(() => el.focus())}
+          class="pw-shell__btn pw-shell__btn--keep"
+          onClick={() => props.onKeep()}
+        >
+          {props.keepLabel}
+        </button>
+        <button
+          type="button"
+          class="pw-shell__btn pw-shell__btn--discard"
+          disabled={props.busy}
+          onClick={() => props.onDiscard()}
+        >
+          {props.discardLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Default footer (navigation buttons)
 // ---------------------------------------------------------------------------
 
@@ -739,6 +838,8 @@ function SolidFooter(props: {
   cancelLabel: string;
   hideCancel: boolean;
   layout: "wizard" | "form";
+  onCancel: () => void;
+  cancelRef: (el: HTMLButtonElement) => void;
 }) {
   const isFormMode = () => props.layout === "form";
   const isLoading = () => props.snapshot.pending !== null;
@@ -758,7 +859,8 @@ function SolidFooter(props: {
             type="button"
             class="pw-shell__btn pw-shell__btn--cancel"
             disabled={isLoading()}
-            onClick={props.actions.cancel}
+            ref={(el) => props.cancelRef(el)}
+            onClick={() => props.onCancel()}
           >
             {props.cancelLabel}
           </button>
@@ -782,7 +884,8 @@ function SolidFooter(props: {
             type="button"
             class="pw-shell__btn pw-shell__btn--cancel"
             disabled={isLoading()}
-            onClick={props.actions.cancel}
+            ref={(el) => props.cancelRef(el)}
+            onClick={() => props.onCancel()}
           >
             {props.cancelLabel}
           </button>
@@ -820,4 +923,4 @@ export type {
   RestoreKeyValue,
 } from "@daltonr/pathwrite-core";
 
-export { PathEngine } from "@daltonr/pathwrite-core";
+export { PathEngine, confirmThenCancel } from "@daltonr/pathwrite-core";

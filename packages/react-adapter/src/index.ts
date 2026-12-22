@@ -28,7 +28,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { ChangeEvent, PropsWithChildren, ReactElement, ReactNode } from "react";
+import type { ChangeEvent, KeyboardEvent, PropsWithChildren, ReactElement, ReactNode, Ref } from "react";
 import {
   PathData,
   PathDefinition,
@@ -41,6 +41,10 @@ import {
   RootProgress,
   formatFieldKey,
   errorPhaseMessage,
+  type CancelQuestion,
+  cancelQuestionApplies,
+  confirmThenCancel,
+  createCancelPrompt,
 } from "@daltonr/pathwrite-core";
 
 // ---------------------------------------------------------------------------
@@ -529,6 +533,17 @@ export interface PathShellProps {
   loadingLabel?: string;
   /** Label for the Cancel button. Defaults to `"Cancel"`. */
   cancelLabel?: string;
+  /**
+   * How to ask before the Cancel button cancels a path that has a
+   * `confirmCancel` question. Only `true` cancels. By default the shell asks
+   * in a panel in place of its footer; supply this to use a dialog of your
+   * own. Not used for a `cancel` you call yourself.
+   */
+  confirm?: (message: string, snapshot: PathSnapshot) => boolean | Promise<boolean>;
+  /** Label for the button that keeps the path, in the panel that asks a `confirmCancel` question. Defaults to "Keep". */
+  keepLabel?: string;
+  /** Label for the button that cancels the path, in the same panel. Defaults to "Discard". */
+  discardLabel?: string;
   /** If true, hide the Cancel button. Defaults to `false`. */
   hideCancel?: boolean;
   /** If true, hide the progress indicator. Also hidden automatically when the path has only one step. Defaults to `false`. */
@@ -647,6 +662,9 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     completeLabel = "Complete",
     loadingLabel,
     cancelLabel = "Cancel",
+    confirm,
+    keepLabel = "Keep",
+    discardLabel = "Discard",
     hideCancel = false,
     hideProgress = false,
     hideFooter = false,
@@ -721,6 +739,28 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   useImperativeHandle(ref, () => ({
     restart: () => restart(),
   }));
+
+  // The question shown in place of the footer when Cancel needs confirming.
+  const [question, setQuestion] = useState<CancelQuestion | null>(null);
+  const [prompt] = useState(() => createCancelPrompt(setQuestion));
+  useEffect(() => prompt.update(snapshot), [snapshot]);
+  useEffect(() => () => prompt.answer(false), []);
+  // The app's own cancels stay direct; only the shell's Cancel buttons ask.
+  const pressCancel = () => confirmThenCancel(engine, confirm ?? prompt.ask);
+  const asking = cancelQuestionApplies(question, snapshot) ? question : null;
+  // Focus moves to Keep, the harmless choice, and back to Cancel after it.
+  const keepRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const kept = useRef(false);
+  useEffect(() => {
+    if (asking) keepRef.current?.focus();
+    else if (kept.current) cancelRef.current?.focus();
+    kept.current = false;
+  }, [asking]);
+  const keep = () => {
+    kept.current = true;
+    prompt.answer(false);
+  };
 
   // Auto-start on mount — skipped when an external engine is provided since
   // the caller is responsible for starting it (e.g. via restoreOrStart).
@@ -913,15 +953,25 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
             !effectiveHideFooter
             ? renderFooter
               ? renderFooter(snapshot, actions)
-              : defaultFooter(snapshot, actions, {
-                  backLabel,
-                  nextLabel,
-                  completeLabel,
-                  loadingLabel,
-                  cancelLabel,
-                  hideCancel,
-                  layout,
-                })
+              : asking
+                ? defaultConfirmPanel(asking.message, snapshot, {
+                    keepLabel,
+                    discardLabel,
+                    keepRef,
+                    onKeep: keep,
+                    onDiscard: () => prompt.answer(true),
+                  })
+                : defaultFooter(snapshot, actions, {
+                    backLabel,
+                    nextLabel,
+                    completeLabel,
+                    loadingLabel,
+                    cancelLabel,
+                    hideCancel,
+                    layout,
+                    onCancel: pressCancel,
+                    cancelRef,
+                  })
             : null
       )
     )
@@ -1064,6 +1114,66 @@ function defaultErrorPanel(snapshot: PathSnapshot, actions: PathShellActions): R
 }
 
 // ---------------------------------------------------------------------------
+// Default confirm panel — asks a path's confirmCancel question
+// ---------------------------------------------------------------------------
+
+function defaultConfirmPanel(
+  message: string,
+  snapshot: PathSnapshot,
+  panel: {
+    keepLabel: string;
+    discardLabel: string;
+    keepRef: Ref<HTMLButtonElement>;
+    onKeep: () => void;
+    onDiscard: () => void;
+  }
+): ReactElement {
+  return createElement(
+    "div",
+    {
+      // Keyed, so that the footer's elements are not reused for it: focus has to
+      // move to a new button for a screen reader to announce the panel.
+      key: "confirm",
+      className: "pw-shell__confirm",
+      role: "group",
+      "aria-label": message,
+      onKeyDown: (e: KeyboardEvent) => {
+        if (e.key !== "Escape") return;
+        // Not also for a dialog around the shell.
+        e.preventDefault();
+        e.stopPropagation();
+        panel.onKeep();
+      },
+    },
+    createElement("p", { className: "pw-shell__confirm-message" }, message),
+    createElement(
+      "div",
+      { className: "pw-shell__confirm-actions" },
+      createElement(
+        "button",
+        {
+          type: "button",
+          ref: panel.keepRef,
+          className: "pw-shell__btn pw-shell__btn--keep",
+          onClick: panel.onKeep,
+        },
+        panel.keepLabel
+      ),
+      createElement(
+        "button",
+        {
+          type: "button",
+          className: "pw-shell__btn pw-shell__btn--discard",
+          disabled: snapshot.pending !== null,
+          onClick: panel.onDiscard,
+        },
+        panel.discardLabel
+      )
+    )
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Default footer (navigation buttons)
 // ---------------------------------------------------------------------------
 
@@ -1075,6 +1185,8 @@ interface FooterLabels {
   cancelLabel: string;
   hideCancel: boolean;
   layout: "wizard" | "form" | "auto" | "tabs";
+  onCancel: () => void;
+  cancelRef: Ref<HTMLButtonElement>;
 }
 
 function defaultFooter(
@@ -1107,7 +1219,8 @@ function defaultFooter(
             type: "button",
             className: "pw-shell__btn pw-shell__btn--cancel",
             disabled: snapshot.pending !== null,
-            onClick: actions.cancel,
+            ref: labels.cancelRef,
+            onClick: labels.onCancel,
           },
           labels.cancelLabel
         ),
@@ -1137,7 +1250,8 @@ function defaultFooter(
             type: "button",
             className: "pw-shell__btn pw-shell__btn--cancel",
             disabled: snapshot.pending !== null,
-            onClick: actions.cancel,
+            ref: labels.cancelRef,
+            onClick: labels.onCancel,
           },
           labels.cancelLabel
         ),
@@ -1191,4 +1305,4 @@ export type {
   StepStatus,
 } from "@daltonr/pathwrite-core";
 
-export { PathEngine } from "@daltonr/pathwrite-core";
+export { PathEngine, confirmThenCancel } from "@daltonr/pathwrite-core";

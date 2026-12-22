@@ -400,4 +400,4 @@ export type {
   RestoreKeyValue,
 } from "@daltonr/pathwrite-core";
 
-export { PathEngine } from "@daltonr/pathwrite-core";
+export { PathEngine, confirmThenCancel } from "@daltonr/pathwrite-core";

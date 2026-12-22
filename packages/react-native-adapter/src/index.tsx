@@ -12,6 +12,7 @@ import {
 } from "react";
 import type { PropsWithChildren, ReactElement, ReactNode } from "react";
 import {
+  AccessibilityInfo,
   View,
   Text,
   Pressable,
@@ -34,6 +35,10 @@ import {
   RootProgress,
   formatFieldKey,
   errorPhaseMessage,
+  CancelQuestion,
+  cancelQuestionApplies,
+  confirmThenCancel,
+  createCancelPrompt,
 } from "@daltonr/pathwrite-core";
 
 // ---------------------------------------------------------------------------
@@ -375,6 +380,17 @@ export interface PathShellProps {
   loadingLabel?: string;
   /** Label for the Cancel button. Defaults to "Cancel". */
   cancelLabel?: string;
+  /**
+   * How to ask before the Cancel button cancels a path that has a
+   * `confirmCancel` question. Only `true` cancels. By default the shell asks
+   * in a panel in place of its footer; supply this to use a dialog of your
+   * own. Not used for a `cancel` you call yourself.
+   */
+  confirm?: (message: string, snapshot: PathSnapshot) => boolean | Promise<boolean>;
+  /** Label for the button that keeps the path, in the panel that asks a `confirmCancel` question. Defaults to "Keep". */
+  keepLabel?: string;
+  /** Label for the button that cancels the path, in the same panel. Defaults to "Discard". */
+  discardLabel?: string;
   /** If true, hide the Cancel button. */
   hideCancel?: boolean;
   /** If true, hide the progress dots. Also hidden automatically when the path has only one step. */
@@ -476,6 +492,9 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     completeLabel = "Complete",
     loadingLabel,
     cancelLabel = "Cancel",
+    confirm,
+    keepLabel = "Keep",
+    discardLabel = "Discard",
     hideCancel = false,
     hideProgress = false,
     progressLayout = "merged",
@@ -549,6 +568,25 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   useImperativeHandle(ref, () => ({
     restart: () => restart(),
   }));
+
+  // The question shown in place of the footer when Cancel needs confirming.
+  const [question, setQuestion] = useState<CancelQuestion | null>(null);
+  const [prompt] = useState(() => createCancelPrompt(setQuestion));
+  useEffect(() => prompt.update(snapshot), [snapshot]);
+  useEffect(() => () => prompt.answer(false), []);
+  // The app's own cancels stay direct; only the shell's Cancel buttons ask.
+  const pressCancel = () => confirmThenCancel(engine, confirm ?? prompt.ask);
+  const asking = cancelQuestionApplies(question, snapshot) ? question : null;
+  // iOS has no live regions, so a panel that takes the footer's place is
+  // announced here. On Android its accessibilityLiveRegion does it.
+  const errorMessage = snapshot?.status === "error" ? (snapshot.error?.message ?? "") : null;
+  const errorPhase = snapshot?.error?.phase;
+  const announcement =
+    asking?.message ??
+    (errorMessage !== null && errorPhase ? `${errorPhaseMessage(errorPhase)} ${errorMessage}`.trim() : null);
+  useEffect(() => {
+    if (announcement && Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(announcement);
+  }, [announcement]);
 
   const startedRef = useRef(false);
   useEffect(() => {
@@ -844,13 +882,42 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
         ) : !effectiveHideFooter ? (
           renderFooter ? (
             renderFooter(snapshot, actions)
+          ) : asking ? (
+            <View
+              key="confirm"
+              style={styles.confirmPanel}
+              testID="pw-confirm"
+              accessibilityLiveRegion="assertive"
+            >
+              <Text style={styles.confirmMessage}>{asking.message}</Text>
+              <View style={styles.confirmActions}>
+                <Pressable
+                  style={[styles.btn, styles.btnBack]}
+                  onPress={() => prompt.answer(false)}
+                  accessibilityRole="button"
+                  accessibilityLabel={keepLabel}
+                >
+                  <Text style={styles.btnBackText}>{keepLabel}</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.btn, styles.btnRetry, snapshot.pending !== null && styles.btnDisabled]}
+                  onPress={() => prompt.answer(true)}
+                  disabled={snapshot.pending !== null}
+                  accessibilityRole="button"
+                  accessibilityLabel={discardLabel}
+                  accessibilityState={{ disabled: snapshot.pending !== null }}
+                >
+                  <Text style={styles.btnPrimaryText}>{discardLabel}</Text>
+                </Pressable>
+              </View>
+            </View>
           ) : (
             <View style={styles.footer}>
               <View style={styles.footerLeft}>
                 {isFormMode && !hideCancel && (
                   <Pressable
                     style={[styles.btn, styles.btnCancel, snapshot.pending !== null && styles.btnDisabled]}
-                    onPress={cancel}
+                    onPress={pressCancel}
                     disabled={snapshot.pending !== null}
                     accessibilityRole="button"
                     accessibilityLabel={cancelLabel}
@@ -882,7 +949,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
                 {!isFormMode && !hideCancel && (
                   <Pressable
                     style={[styles.btn, styles.btnCancel, snapshot.pending !== null && styles.btnDisabled]}
-                    onPress={cancel}
+                    onPress={pressCancel}
                     disabled={snapshot.pending !== null}
                     accessibilityRole="button"
                     accessibilityLabel={cancelLabel}
@@ -1067,6 +1134,22 @@ const styles = StyleSheet.create({
     borderTopColor: "#f3f4f6",
     gap: 8,
   },
+  confirmPanel: {
+    padding: 16,
+    borderTopWidth: 1,
+    borderTopColor: "#f3f4f6",
+    gap: 12,
+  },
+  confirmMessage: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#1f2937",
+  },
+  confirmActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 8,
+  },
   footerLeft: {
     flexDirection: "row",
     gap: 8,
@@ -1166,4 +1249,4 @@ export type {
   StepStatus,
 } from "@daltonr/pathwrite-core";
 // A value export, like the React adapter — `new PathEngine()` without a second import.
-export { PathEngine } from "@daltonr/pathwrite-core";
+export { PathEngine, confirmThenCancel } from "@daltonr/pathwrite-core";

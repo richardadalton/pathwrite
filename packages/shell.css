@@ -474,6 +474,42 @@
 }
 
 /* ------------------------------------------------------------------ */
+/* Confirm panel — asks a path's confirmCancel question, in place of   */
+/* the footer                                                         */
+/* ------------------------------------------------------------------ */
+.pw-shell__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pw-shell__confirm-message {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--pw-color-text);
+}
+
+.pw-shell__confirm-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.pw-shell__btn--discard {
+  background: var(--pw-color-error);
+  border-color: var(--pw-color-error);
+  color: #fff;
+}
+
+.pw-shell__btn--discard:hover:not(:disabled) {
+  background: var(--pw-color-error);
+  opacity: 0.9;
+}
+
+/* ------------------------------------------------------------------ */
 /* Error panel — replaces footer when status === "error"              */
 /* ------------------------------------------------------------------ */
 .pw-shell__error {
