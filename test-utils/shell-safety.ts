@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { PathEngine } from "@daltonr/pathwrite-core";
 import type { PathDefinition, PathSnapshot } from "@daltonr/pathwrite-core";
-import { arbScenario, buildPaths, perform } from "./scenarios";
+import { COMPLETING_SCENARIO, arbScenario, buildPaths, perform } from "./scenarios";
 import type { Scenario } from "./scenarios";
 import { propertyRuns } from "./parity";
 
@@ -297,24 +297,6 @@ export async function runShellScenario(
   }
   return violations;
 }
-
-const plainStep = { guard: "allow", onLeave: "none", onEnter: "none", skip: "none" } as const;
-
-/**
- * Run on every property run besides the generated scenarios: a path that keeps
- * its completed state (`stayOnFinal`) and finishes, through a sub-path and a
- * StepChoice, so the completion panel is always checked. Generated scenarios
- * reach it only a few times in 30 runs.
- */
-export const COMPLETING_SCENARIO: Scenario = {
-  root: [plainStep, { ...plainStep, guard: "asyncAllow", onEnter: "ok" }],
-  sub: [plainStep],
-  choiceAt: 1,
-  subComplete: "ok",
-  subCancel: "none",
-  completionBehaviour: "stayOnFinal",
-  actions: [{ kind: "startSubPath" }, { kind: "next" }],
-};
 
 /** Default runs for P2 (D5): each run mounts a shell, so it is far costlier than P1. */
 export const SHELL_RUNS = 30;

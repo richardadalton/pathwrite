@@ -145,6 +145,24 @@ export function arbOverlapScenario(): fc.Arbitrary<Scenario> {
     });
 }
 
+const plainStep = { guard: "allow", onLeave: "none", onEnter: "none", skip: "none" } as const;
+
+/**
+ * Run on every property run besides the generated scenarios: a path that keeps
+ * its completed state (`stayOnFinal`) and finishes, through a sub-path and a
+ * StepChoice. Generated scenarios finish a sub-path only about 4 times in 500
+ * runs, sometimes never, and reach the completion panel only a few times in 30.
+ */
+export const COMPLETING_SCENARIO: Scenario = {
+  root: [plainStep, { ...plainStep, guard: "asyncAllow", onEnter: "ok" }],
+  sub: [plainStep],
+  choiceAt: 1,
+  subComplete: "ok",
+  subCancel: "none",
+  completionBehaviour: "stayOnFinal",
+  actions: [{ kind: "startSubPath" }, { kind: "next" }],
+};
+
 /** Lets a caller see each callback begin, and count failures per run of the path. */
 export interface Trace {
   /** Called synchronously as a guard, hook or shouldSkip begins. */
