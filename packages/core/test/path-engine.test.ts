@@ -3279,15 +3279,20 @@ describe("PathEngine — stepEnteredAt", () => {
   });
 
   it("can be used to compute duration on a step", async () => {
-    const engine = new PathEngine();
-    await engine.start(twoStepPath("test"), { name: "Alice" });
-    const snapshot = engine.snapshot();
+    // Fake time: a real 50 ms timer can read as 49 ms on Date.now(), which
+    // made this test fail now and then on a fast machine.
+    vi.useFakeTimers();
+    try {
+      const engine = new PathEngine();
+      await engine.start(twoStepPath("test"), { name: "Alice" });
+      const snapshot = engine.snapshot();
 
-    await new Promise((resolve) => setTimeout(resolve, 50));
+      vi.advanceTimersByTime(50);
 
-    const duration = Date.now() - snapshot!.stepEnteredAt;
-    expect(duration).toBeGreaterThanOrEqual(50);
-    expect(duration).toBeLessThan(200); // reasonable upper bound
+      expect(Date.now() - snapshot!.stepEnteredAt).toBe(50);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
