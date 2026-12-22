@@ -213,6 +213,8 @@ interface StepChoice<TData = PathData> {
 
 Subscribe with `engine.subscribe(listener)`. The listener receives a `PathEvent` on every meaningful engine state change.
 
+Events are delivered in the order they happened. A listener may act on the engine; the events that causes are delivered once every listener has had the current one, so they arrive after the listener's own call returns, not during it.
+
 ```typescript
 type PathEvent =
   | { type: "stateChanged"; cause: StateChangeCause; snapshot: PathSnapshot }
@@ -253,6 +255,26 @@ Each value names the public method that triggered the `stateChanged` event. `"co
 | `resumed` | When a sub-path **completes** and the parent path is restored. Not emitted for a sub-path cancel. | `resumedPathId: string` (parent path ID), `fromSubPathId: string`, `snapshot: PathSnapshot` |
 
 > Cancelling a sub-path emits neither `cancelled` nor `resumed`: the parent is restored and `stateChanged` fires with cause `"cancel"` (once with `pending: { action: "cancel", phase: "leaving" }` while the sub-path is still showing and `onSubPathCancel` runs, then with the parent committed and `pending: null`). The top-level `cancelled` event is only for the root path being cancelled.
+
+---
+
+## Overlapping calls
+
+What a call does while a navigation is in flight (`snapshot.pending !== null`):
+
+| Call | Effect |
+|---|---|
+| `next`, `previous`, `goToStep`, `goToStepChecked`, `startSubPath`, `cancel`, `retry`, `validate`, `suspend` | **Dropped.** The call returns at once, changes nothing, runs no hook and emits nothing. |
+| `start`, `restart` | **Supersede** the navigation in flight. It commits nothing, emits nothing more and begins no further hook. A hook already running is not stopped, but its result is ignored. |
+| `setData`, `resetStep` | **Applied at once** to committed data. When the navigation commits, a key that one of its hooks patched wins. |
+| `snapshot`, `exportState` | Read committed state. |
+| `settled` | Waits for whatever is in flight, including a `start` that supersedes it. |
+
+So a navigation the engine accepts always ends in one of four ways: it commits, it is blocked, it fails with an error, or a later `start()` or `restart()` supersedes it.
+
+- **Editing during completion.** A completed path shows the data `onComplete` was given, which is the data as it was when the final `next()` began. An edit made after that is not submitted, and is dropped when the path completes. If the navigation is blocked or fails, the edit is kept.
+- **The promise from a superseded call** resolves when its abandoned hook finishes, so it never resolves if that hook hangs. To wait for the engine, use [`settled()`](#settled).
+- **During the very first `start()`**, while an async `shouldSkip` runs, there is no path yet: `snapshot()` is `null`, and calls that need a path fail with "No active path."
 
 ---
 
@@ -389,7 +411,7 @@ Update a single data value. Emits `stateChanged` with cause `"setData"`. Sets `i
 engine.resetStep(): Promise<void>
 ```
 
-Revert the current step's data to the values it had when the step was entered. Sets `isDirty` to `false`. Emits `stateChanged` with cause `"resetStep"`. Does not re-run `onEnter`. No-op once the path has `completed`. Useful for "Clear" or "Undo Changes" buttons.
+Revert the current step's data to the values it had when the step was entered, before its `onEnter` patch. Anything typed while the step was still loading counts as part of those values, so it is kept. Sets `isDirty` to `false`. Emits `stateChanged` with cause `"resetStep"`. Does not re-run `onEnter`. No-op once the path has `completed`. Useful for "Clear" or "Undo Changes" buttons.
 
 ---
 
