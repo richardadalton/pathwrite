@@ -17,7 +17,7 @@
     PathShellActions,
   } from "./index.svelte.js";
   import { PathEngine as PathEngineClass } from "@daltonr/pathwrite-core";
-  import type { SerializedPathState } from "@daltonr/pathwrite-core";
+  import type { RestoreKeyValue, SerializedPathState } from "@daltonr/pathwrite-core";
   import type { Snippet, Component } from "svelte";
 
   interface Props {
@@ -28,6 +28,12 @@
      * When set, this shell automatically saves its state into the nearest outer `PathShell`'s
      * data under this key on every change, and restores from that stored state on remount.
      * No-op when used on a top-level shell with no outer `PathShell` ancestor.
+     *
+     * The stored value is `{ data, serializedState }` (`RestoreKeyValue`): the inner path's
+     * data, for the outer path to read, and the inner engine's `exportState()`, which a
+     * remount restores from. When there is no usable stored state (none yet, a value written
+     * before 0.13, or a path definition the state no longer fits), the shell starts its path
+     * afresh from `initialData`.
      */
     restoreKey?: string;
     autoStart?: boolean;
@@ -154,10 +160,13 @@
       if (event.type === "completed") oncomplete?.(event.data);
       if (event.type === "cancelled") oncancel?.(event.data);
       if (restoreKey && outerCtx && event.type === "stateChanged") {
-        void outerCtx.setData(restoreKey, {
-          ...event.snapshot,
-          serializedState: currentEngine().exportState(),
-        });
+        const serializedState = currentEngine().exportState();
+        if (serializedState) {
+          void outerCtx.setData(restoreKey, {
+            data: event.snapshot.data,
+            serializedState,
+          } satisfies RestoreKeyValue);
+        }
       }
     },
   });
@@ -231,18 +240,9 @@
     if (autoStart && !started && !engineProp && !restoredEngine) {
       if (!path) throw new Error('[PathShell] "path" is required when no "engine" is provided');
       started = true;
-      let startData: PathData = initialData ?? {};
-      let restoreStepId: string | undefined;
-      if (restoreKey && outerCtx) {
-        const stored = outerCtx.snapshot?.data[restoreKey] as PathSnapshot | undefined;
-        if (stored != null && typeof stored === "object" && "stepId" in stored) {
-          startData = stored.data as PathData;
-          if (stored.stepIndex > 0) restoreStepId = stored.stepId as string;
-        }
-      }
-      void Promise.resolve(start(path, startData)).then(() =>
-        restoreStepId ? goToStep(restoreStepId) : undefined
-      );
+      // Nothing usable under restoreKey (none stored, or a definition the
+      // stored state no longer fits): start fresh.
+      void start(path, initialData ?? {});
     }
   });
 

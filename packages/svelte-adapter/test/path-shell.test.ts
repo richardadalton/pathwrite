@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mount, unmount, flushSync } from "svelte";
 import { PathEngine } from "@daltonr/pathwrite-core";
-import type { PathDefinition } from "@daltonr/pathwrite-core";
+import type { PathDefinition, RestoreKeyValue } from "@daltonr/pathwrite-core";
 import PathShell from "../src/PathShell.svelte";
 import StepA from "./fixtures/StepA.svelte";
 import StepB from "./fixtures/StepB.svelte";
@@ -150,7 +150,8 @@ describe("PathShell (Svelte) — restart from the completion panel", () => {
 
 import InnerHost from "./fixtures/InnerHost.svelte";
 import AfterStep from "./fixtures/AfterStep.svelte";
-import { calls, resetCalls } from "./fixtures/nested-fixture";
+import TabsHost from "./fixtures/TabsHost.svelte";
+import { calls, outerSeen, resetCalls, twoTabs } from "./fixtures/nested-fixture";
 
 describe("PathShell (Svelte) — restoreKey remount fidelity", () => {
   const click = async (label: string) => {
@@ -187,6 +188,36 @@ describe("PathShell (Svelte) — restoreKey remount fidelity", () => {
     expect(container.querySelector(".step-b")).not.toBeNull();
     expect(container.textContent).toContain("City required");
     expect(calls).toEqual({ enterA: 1, leaveA: 1, enterB: 1 });
+  });
+
+  // The value under restoreKey is { data, serializedState } (N7).
+  const outerOne: PathDefinition = { id: "outer", steps: [{ id: "host" }] };
+
+  it("stores only the inner data and its serialized state under restoreKey", async () => {
+    render({ path: outerOne, hideFooter: true, steps: { "outer:host": TabsHost } });
+    await tick();
+    await click("InnerNext");
+    expect(container.querySelector(".step-b")).not.toBeNull();
+    const stored = outerSeen.stored() as RestoreKeyValue;
+    expect(Object.keys(stored).sort()).toEqual(["data", "serializedState"]);
+    expect(stored.data).toEqual({ city: "Fresh" });
+    expect(stored.serializedState.currentStepIndex).toBe(1);
+  });
+
+  it("starts the inner path fresh from a stored value without serializedState (written before 0.13)", async () => {
+    const legacyEngine = new PathEngine();
+    await legacyEngine.start(twoTabs, { city: "Old" });
+    await legacyEngine.next();
+    render({
+      path: outerOne,
+      hideFooter: true,
+      initialData: { inner: legacyEngine.snapshot() },
+      steps: { "outer:host": TabsHost },
+    });
+    await tick();
+    await tick();
+    expect(container.textContent).toContain("Inner Content A Fresh");
+    expect(container.querySelector(".step-b")).toBeNull();
   });
 });
 

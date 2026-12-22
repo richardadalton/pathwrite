@@ -2,7 +2,13 @@
 import { createElement } from "react";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { render, screen, act, cleanup } from "@testing-library/react";
-import { PathDefinition, PathEngine, PathSnapshot, StepChoice } from "@daltonr/pathwrite-core";
+import {
+  PathDefinition,
+  PathEngine,
+  PathSnapshot,
+  RestoreKeyValue,
+  StepChoice,
+} from "@daltonr/pathwrite-core";
 import { FieldError, PathShell, PathShellActions, useField, usePathContext } from "../src/index";
 
 afterEach(() => cleanup());
@@ -876,7 +882,9 @@ describe("PathShell — restoreKey", () => {
     };
   }
 
-  it("syncs the inner snapshot to outer data under restoreKey on each state change", async () => {
+  // The value under restoreKey is { data, serializedState } (N7): the inner
+  // data, for the outer path to read, and the engine state to restore from.
+  it("stores only the inner data and its serialized state under restoreKey", async () => {
     let capturedOuterCtx: ReturnType<typeof usePathContext> | undefined;
 
     function OuterStep() {
@@ -884,12 +892,12 @@ describe("PathShell — restoreKey", () => {
       return createElement(PathShell, {
         path: innerTwoStepPath(),
         restoreKey: "inner",
-        hideFooter: false,
+        initialData: { city: "Cork" },
         steps: {
           "inner:inner-a": createElement("div", null, "Inner Content A"),
           "inner:inner-b": createElement("div", null, "Inner Content B"),
         },
-      } as any);
+      } as never);
     }
 
     await act(async () =>
@@ -898,37 +906,33 @@ describe("PathShell — restoreKey", () => {
           path: outerSingleStepPath(),
           hideFooter: true,
           steps: { "outer:outer-step": createElement(OuterStep) },
-        } as any)
+        } as never)
       )
     );
-
-    // Navigate inner shell to step-b
     await act(async () => screen.getByText("Next").click());
 
     expect(screen.getByText("Inner Content B")).toBeTruthy();
-    const stored = capturedOuterCtx?.snapshot?.data.inner as PathSnapshot | undefined;
-    expect(stored?.stepId).toBe("inner-b");
+    const stored = capturedOuterCtx?.snapshot?.data.inner as RestoreKeyValue;
+    expect(Object.keys(stored).sort()).toEqual(["data", "serializedState"]);
+    expect(stored.data).toEqual({ city: "Cork" });
+    expect(stored.serializedState.currentStepIndex).toBe(1);
   });
 
   it("restores inner shell to the stored step on mount when restoreKey data is present", async () => {
-    const { PathEngine } = await import("@daltonr/pathwrite-core");
-
-    // Build a pre-existing inner snapshot at step inner-b
     const innerEngine = new PathEngine();
     await innerEngine.start(innerTwoStepPath(), {});
     await innerEngine.next();
-    const storedSnapshot = innerEngine.snapshot();
+    const stored = { data: {}, serializedState: innerEngine.exportState() };
 
     function OuterStep() {
       return createElement(PathShell, {
         path: innerTwoStepPath(),
         restoreKey: "inner",
-        hideFooter: false,
         steps: {
           "inner:inner-a": createElement("div", null, "Inner Content A"),
           "inner:inner-b": createElement("div", null, "Inner Content B"),
         },
-      } as any);
+      } as never);
     }
 
     await act(async () =>
@@ -936,15 +940,53 @@ describe("PathShell — restoreKey", () => {
         createElement(PathShell, {
           path: outerSingleStepPath(),
           hideFooter: true,
-          initialData: { inner: storedSnapshot },
+          initialData: { inner: stored },
           steps: { "outer:outer-step": createElement(OuterStep) },
-        } as any)
+        } as never)
       )
     );
 
     // Inner shell should have restored to inner-b, not started at inner-a
     expect(screen.getByText("Inner Content B")).toBeTruthy();
     expect(screen.queryByText("Inner Content A")).toBeNull();
+  });
+
+  it("starts the inner path fresh from a stored value without serializedState (written before 0.13)", async () => {
+    // What 0.12 stored: the inner snapshot alone, here on inner-b.
+    const innerEngine = new PathEngine();
+    await innerEngine.start(innerTwoStepPath(), { city: "Old" });
+    await innerEngine.next();
+    const legacy = innerEngine.snapshot();
+
+    function InnerA() {
+      const { snapshot } = usePathContext();
+      return createElement("div", null, `Inner Content A ${String(snapshot.data.city)}`);
+    }
+    function OuterStep() {
+      return createElement(PathShell, {
+        path: innerTwoStepPath(),
+        restoreKey: "inner",
+        initialData: { city: "Fresh" },
+        steps: {
+          "inner:inner-a": createElement(InnerA),
+          "inner:inner-b": createElement("div", null, "Inner Content B"),
+        },
+      } as never);
+    }
+
+    await act(async () =>
+      render(
+        createElement(PathShell, {
+          path: outerSingleStepPath(),
+          hideFooter: true,
+          initialData: { inner: legacy },
+          steps: { "outer:outer-step": createElement(OuterStep) },
+        } as never)
+      )
+    );
+
+    expect(screen.getByText("Inner Content A Fresh")).toBeTruthy();
+    expect(screen.queryByText("Inner Content B")).toBeNull();
   });
 
   it("restoreKey is a no-op when there is no outer PathShell ancestor", async () => {

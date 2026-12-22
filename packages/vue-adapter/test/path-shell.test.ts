@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick, shallowRef } from "vue";
 import { mount, flushPromises, VueWrapper } from "@vue/test-utils";
-import { PathDefinition, PathEngine, PathSnapshot } from "@daltonr/pathwrite-core";
+import { PathDefinition, PathEngine, PathSnapshot, RestoreKeyValue } from "@daltonr/pathwrite-core";
 import { PathShell, PathShellActions, usePathContext } from "../src/index";
 
 // ---------------------------------------------------------------------------
@@ -862,6 +862,70 @@ describe("PathShell (Vue) — restoreKey remount fidelity", () => {
     expect(enterA).toHaveBeenCalledTimes(1);
     expect(leaveA).toHaveBeenCalledTimes(1);
     expect(enterB).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+
+  // The value under restoreKey is { data, serializedState } (N7).
+  const twoTabs: PathDefinition = { id: "inner", steps: [{ id: "inner-a" }, { id: "inner-b" }] };
+  const outerOne: PathDefinition = { id: "outer", steps: [{ id: "host" }] };
+  const InnerA = defineComponent({
+    setup() {
+      const { snapshot } = usePathContext();
+      return () => h("div", `Inner Content A ${String(snapshot.value.data.city)}`);
+    },
+  });
+  async function mountNested(outerData: Record<string, unknown>) {
+    let outerSnapshot: () => PathSnapshot | null = () => null;
+    const Host = defineComponent({
+      setup() {
+        const outerCtx = usePathContext();
+        outerSnapshot = () => outerCtx.snapshot.value as PathSnapshot;
+        return () =>
+          h(
+            PathShell,
+            { path: twoTabs, restoreKey: "inner", initialData: { city: "Fresh" }, nextLabel: "InnerNext" },
+            { "inner:inner-a": () => h(InnerA), "inner:inner-b": () => h("div", "Inner Content B") }
+          );
+      },
+    });
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          return () =>
+            h(
+              PathShell,
+              { path: outerOne, hideFooter: true, initialData: outerData },
+              { "outer:host": () => h(Host) }
+            );
+        },
+      }),
+      { attachTo: document.body }
+    );
+    await settled(wrapper);
+    return { wrapper, stored: () => outerSnapshot()?.data.inner as RestoreKeyValue };
+  }
+
+  it("stores only the inner data and its serialized state under restoreKey", async () => {
+    const { wrapper, stored } = await mountNested({});
+    await wrapper
+      .findAll("button")
+      .find((b) => b.text() === "InnerNext")!
+      .trigger("click");
+    await settled(wrapper);
+    expect(wrapper.text()).toContain("Inner Content B");
+    expect(Object.keys(stored()).sort()).toEqual(["data", "serializedState"]);
+    expect(stored().data).toEqual({ city: "Fresh" });
+    expect(stored().serializedState.currentStepIndex).toBe(1);
+    wrapper.unmount();
+  });
+
+  it("starts the inner path fresh from a stored value without serializedState (written before 0.13)", async () => {
+    const legacyEngine = new PathEngine();
+    await legacyEngine.start(twoTabs, { city: "Old" });
+    await legacyEngine.next();
+    const { wrapper } = await mountNested({ inner: legacyEngine.snapshot() });
+    expect(wrapper.text()).toContain("Inner Content A Fresh");
+    expect(wrapper.text()).not.toContain("Inner Content B");
     wrapper.unmount();
   });
 });

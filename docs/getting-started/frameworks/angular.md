@@ -317,9 +317,9 @@ Each `<ng-template pwStep="<pathId>:<stepId>">` is rendered when it matches the 
 | Input | Type | Default | Description |
 |-------|------|---------|-------------|
 | `path` | `PathDefinition` | — | The path definition to drive. Required unless `[engine]` is provided. |
-| `initialData` | `PathData` | `{}` | Initial data passed to `facade.start()`. Overridden by the stored snapshot when `restoreKey` is set. |
+| `initialData` | `PathData` | `{}` | Initial data passed to `facade.start()` when the shell starts its path; not used when it restores one under `restoreKey`. |
 | `engine` | `PathEngine` | — | An externally-managed engine (e.g. from `restoreOrStart()`). When provided, `autoStart` is suppressed. Use `@if (engine)` to gate mounting until the engine is ready. May be provided after mount (e.g. once an async `restoreOrStart()` resolves): the shell adopts it, re-subscribing and re-seeding from the new engine. Set `autoStart` to `false` if the shell should not start its own path in the meantime. |
-| `restoreKey` | `string` | — | Save this shell's full state (data + active step) into the nearest outer `<pw-shell>`'s data under this key on every change, and restore from it on remount. No-op on a top-level shell. |
+| `restoreKey` | `string` | — | Keep this shell's state in the nearest outer `<pw-shell>`'s data under this key, as `{ data, serializedState }` (`RestoreKeyValue`), updated on every change. On remount the shell restores from `serializedState`: same step, data and attempted state, and no `onEnter` / `onLeave` re-runs. The outer path reads inner values from `data[restoreKey].data`. Without usable stored state (none yet, a value written before 0.13, or a definition the state no longer fits), the shell starts afresh from `initialData`. No-op on a shell with no outer `<pw-shell>`. |
 | `autoStart` | `boolean` | `true` | Start the path automatically on `ngOnInit`. Ignored when `[engine]` is provided. |
 | `backLabel` | `string` | `"Previous"` | Previous button label. |
 | `nextLabel` | `string` | `"Next"` | Next button label. |

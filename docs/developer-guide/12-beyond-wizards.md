@@ -204,7 +204,7 @@ The two patterns above — wizard and tabbed form — compose naturally. A wizar
 
 The challenge is state preservation. When the user navigates away from the wizard step that contains the tabbed shell and then returns, React (and every other framework) remounts the inner shell, losing both the tab the user was on and any data they had entered.
 
-`restoreKey` solves this with no wiring code. Pass it to the inner `PathShell` with a key that names the slot in the outer path's data where the inner snapshot should be stored:
+`restoreKey` solves this with no wiring code. Pass it to the inner `PathShell` with a key that names the slot in the outer path's data where the inner shell's state should be stored:
 
 ```tsx
 // Inside a step component rendered by the outer wizard
@@ -230,28 +230,28 @@ export function DetailsStep() {
 }
 ```
 
-On every state change, the inner shell writes its full `PathSnapshot` — including the active tab ID and all field data — into the outer path's data under `"details"`. When the outer path navigates away and back, the inner shell remounts and reads `data.details` from the outer context before starting. If a stored snapshot is found, it restores both the data and the active tab; if not, it starts fresh from `initialData`.
+On every state change, the inner shell writes `{ data, serializedState }` (`RestoreKeyValue`) into the outer path's data under `"details"`: the inner data, and the inner engine's `exportState()`. When the outer path navigates away and back, the inner shell remounts and rebuilds its engine from `data.details.serializedState`, so the user is back on the same tab with the same data and attempted state, and no `onEnter` or `onLeave` hook runs again. If nothing usable is stored (the first visit, a value written before 0.13, or a path definition the stored state no longer fits), it starts fresh from `initialData`.
 
 Later steps in the outer wizard can read inner field values directly through the snapshot:
 
 ```typescript
 // In the outer path definition:
 fieldErrors: ({ data }) => {
-  const d = data.details?.data;  // the inner PathSnapshot's data
+  const d = data.details?.data;  // the inner path's data
   return {
     _: !d?.firstName ? "First name is required (Personal tab)." : undefined,
   };
 },
 ```
 
-The outer data type declares `details` as an optional `PathSnapshot`:
+The outer data type declares `details` as an optional `RestoreKeyValue`:
 
 ```typescript
-import type { PathSnapshot } from "@daltonr/pathwrite-core";
+import type { RestoreKeyValue } from "@daltonr/pathwrite-core";
 
 type OnboardingData = {
   employeeName: string;
-  details?: PathSnapshot<EmployeeDetails>;
+  details?: RestoreKeyValue<EmployeeDetails>;
 };
 ```
 

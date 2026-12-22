@@ -46,7 +46,7 @@ export default function App() {
       {isCompleted &&
         completedData &&
         (() => {
-          const d = (completedData.details ?? {}) as EmployeeDetails;
+          const d = (completedData.details?.data ?? {}) as EmployeeDetails;
           const laptopLabel = LAPTOP_TYPES.find((l) => l.value === d.laptopType)?.label ?? d.laptopType;
           const activePerms = [
             d.permAdmin === "yes" && "Admin",

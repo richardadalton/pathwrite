@@ -36,6 +36,7 @@ import {
   PathEvent,
   PathSnapshot,
   SerializedPathState,
+  RestoreKeyValue,
   ProgressLayout,
   RootProgress,
   formatFieldKey,
@@ -485,7 +486,7 @@ export interface PathShellProps {
   engine?: PathEngine;
   /** Map of `"pathId:stepId"` → content for each step the shell can show, including sub-path steps. For a StepChoice, `stepId` is the selected inner step's id (`formId`). */
   steps: Record<string, ReactNode>;
-  /** Initial data passed to `engine.start()`. Used on first visit. Overridden by a stored snapshot when `restoreKey` is set. */
+  /** Initial data passed to `engine.start()`. Used when the shell starts its path: not when it restores one under `restoreKey`. */
   initialData?: PathData;
   /**
    * When set, this shell automatically saves its state into the nearest outer `PathShell`'s
@@ -498,13 +499,14 @@ export interface PathShellProps {
    * <PathShell path={detailsPath} restoreKey="details" initialData={DETAILS_INITIAL} ... />
    * ```
    *
-   * The outer path stores the inner `PathSnapshot` under `data[restoreKey]` — later steps
-   * in the outer path can read inner field values via `data.details?.data.fieldName` —
-   * plus a `serializedState` field (the inner engine's `exportState()`). On remount the
-   * inner engine is rebuilt from that state with `PathEngine.fromState()`, so the user
-   * resumes exactly where they were: same step, data, attempted / visited state, and no
-   * `onEnter` / `onLeave` hooks re-run. A stored value without `serializedState` (written
-   * by an older version) still restores, by starting the path and jumping to the step.
+   * The outer path stores `{ data, serializedState }` under `data[restoreKey]`
+   * (`RestoreKeyValue`): the inner path's data — later steps in the outer path read inner
+   * field values via `data.details?.data.fieldName` — and the inner engine's
+   * `exportState()`. On remount the inner engine is rebuilt from that state with
+   * `PathEngine.fromState()`, so the user resumes exactly where they were: same step, data,
+   * attempted / visited state, and no `onEnter` / `onLeave` hooks re-run. When there is no
+   * usable stored state (none yet, a value written before 0.13, or a path definition the
+   * state no longer fits), the shell starts its path afresh from `initialData`.
    *
    * No-op when used on a top-level shell with no outer `PathShell` ancestor.
    */
@@ -689,12 +691,15 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
       onEvent?.(event);
       if (event.type === "completed") onComplete?.(event.data);
       if (event.type === "cancelled") onCancel?.(event.data);
-      // Auto-sync inner snapshot to the parent shell's data under restoreKey.
+      // Keep the outer data under restoreKey up to date: { data, serializedState }.
       if (restoreKey && outerCtx && event.type === "stateChanged") {
-        void outerCtx.path.setData(restoreKey, {
-          ...event.snapshot,
-          serializedState: engine.exportState(),
-        });
+        const serializedState = engine.exportState();
+        if (serializedState) {
+          void outerCtx.path.setData(restoreKey, {
+            data: event.snapshot.data,
+            serializedState,
+          } satisfies RestoreKeyValue);
+        }
       }
     },
   });
@@ -723,18 +728,9 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   useEffect(() => {
     if (autoStart && !startedRef.current && !externalEngine && !restoredEngine) {
       startedRef.current = true;
-      let startData: PathData = initialData;
-      let restoreStepId: string | undefined;
-      if (restoreKey && outerCtx) {
-        const stored = outerCtx.path.snapshot?.data[restoreKey] as PathSnapshot | undefined;
-        if (stored != null && typeof stored === "object" && "stepId" in stored) {
-          startData = stored.data as PathData;
-          if (stored.stepIndex > 0) restoreStepId = stored.stepId as string;
-        }
-      }
-      void Promise.resolve(start(pathDef, startData)).then(() =>
-        restoreStepId ? goToStep(restoreStepId) : undefined
-      );
+      // Nothing usable under restoreKey (none stored, or a definition the
+      // stored state no longer fits): start fresh.
+      void start(pathDef, initialData);
     }
   }, []);
 
@@ -1190,6 +1186,7 @@ export type {
   ProgressLayout,
   RootProgress,
   SerializedPathState,
+  RestoreKeyValue,
   StepChoice,
   StepStatus,
 } from "@daltonr/pathwrite-core";

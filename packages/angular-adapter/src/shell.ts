@@ -24,6 +24,7 @@ import {
   PathDefinition,
   PathEngine,
   SerializedPathState,
+  RestoreKeyValue,
   PathEvent,
   PathSnapshot,
   ProgressLayout,
@@ -433,12 +434,18 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
    * ```
    */
   @Input() engine?: PathEngine;
-  /** Initial data merged into the path engine on start. Used on first visit; overridden by stored snapshot when `restoreKey` is set. */
+  /** Initial data passed to the engine when the shell starts its path: not when it restores one under `restoreKey`. */
   @Input() initialData: PathData = {};
   /**
    * When set, this shell automatically saves its state into the nearest outer `pw-shell`'s
    * data under this key on every change, and restores from that stored state on remount.
    * No-op when used on a top-level shell with no outer `pw-shell` ancestor.
+   *
+   * The stored value is `{ data, serializedState }` (`RestoreKeyValue`): the inner path's
+   * data, for the outer path to read, and the inner engine's `exportState()`, which a
+   * remount restores from. When there is no usable stored state (none yet, a value written
+   * before 0.13, or a path definition the state no longer fits), the shell starts its path
+   * afresh from `initialData`.
    */
   @Input() restoreKey?: string;
   /** Start the path automatically on ngOnInit. Set to false to call doStart() manually. */
@@ -556,10 +563,13 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
         this.started = false;
       }
       if (this.restoreKey && this.outerFacade && event.type === "stateChanged") {
-        this.outerFacade.setData(this.restoreKey, {
-          ...event.snapshot,
-          serializedState: this.facade.engine.exportState(),
-        });
+        const serializedState = this.facade.engine.exportState();
+        if (serializedState) {
+          void this.outerFacade.setData(this.restoreKey, {
+            data: event.snapshot.data,
+            serializedState,
+          } satisfies RestoreKeyValue);
+        }
       }
     });
 
@@ -596,18 +606,7 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
   public doStart(): void {
     if (!this.path) throw new Error("[pw-shell] [path] is required when no [engine] is provided");
     this.started = true;
-    let startData: PathData = this.initialData;
-    let restoreStepId: string | undefined;
-    if (this.restoreKey && this.outerFacade) {
-      const stored = this.outerFacade.snapshot()?.data[this.restoreKey] as PathSnapshot | undefined;
-      if (stored != null && typeof stored === "object" && "stepId" in stored) {
-        startData = stored.data as PathData;
-        if (stored.stepIndex > 0) restoreStepId = stored.stepId as string;
-      }
-    }
-    void this.facade
-      .start(this.path, startData)
-      .then(() => (restoreStepId ? this.facade.goToStep(restoreStepId) : undefined));
+    void this.facade.start(this.path, this.initialData);
   }
 
   /**

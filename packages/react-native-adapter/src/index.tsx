@@ -29,6 +29,7 @@ import {
   PathEvent,
   PathSnapshot,
   SerializedPathState,
+  RestoreKeyValue,
   ProgressLayout,
   RootProgress,
   formatFieldKey,
@@ -340,19 +341,20 @@ export interface PathShellProps {
   engine?: PathEngine;
   /** Map of `"pathId:stepId"` → React Native content for each step the shell can show, including sub-path steps. For a StepChoice, `stepId` is the selected inner step's id (`formId`). */
   steps: Record<string, ReactNode>;
-  /** Initial data passed to `engine.start()`. Used on first visit. Overridden by a stored snapshot when `restoreKey` is set. */
+  /** Initial data passed to `engine.start()`. Used when the shell starts its path: not when it restores one under `restoreKey`. */
   initialData?: PathData;
   /**
    * When set, this shell automatically saves its state into the nearest outer `PathShell`'s
    * data under this key on every change, and restores from that stored state on remount.
    * No-op when used on a top-level shell with no outer `PathShell` ancestor.
    *
-   * The stored value is the inner `PathSnapshot` plus a `serializedState` field (the inner
-   * engine's `exportState()`). On remount the inner engine is rebuilt from that state with
-   * `PathEngine.fromState()`, so the user resumes exactly where they were: same step, data,
-   * attempted / visited state, and no `onEnter` / `onLeave` hooks re-run. A stored value
-   * without `serializedState` (written by an older version) still restores, by starting the
-   * path and jumping to the step.
+   * The stored value is `{ data, serializedState }` (`RestoreKeyValue`): the inner path's
+   * data, for the outer path to read, and the inner engine's `exportState()`. On remount the
+   * inner engine is rebuilt from that state with `PathEngine.fromState()`, so the user
+   * resumes exactly where they were: same step, data, attempted / visited state, and no
+   * `onEnter` / `onLeave` hooks re-run. When there is no usable stored state (none yet, a
+   * value written before 0.13, or a path definition the state no longer fits), the shell
+   * starts its path afresh from `initialData`.
    */
   restoreKey?: string;
   /** If true, the path is started automatically on mount. Defaults to true. */
@@ -519,10 +521,13 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
       if (event.type === "completed") onComplete?.(event.data);
       if (event.type === "cancelled") onCancel?.(event.data);
       if (restoreKey && outerCtx && event.type === "stateChanged") {
-        void outerCtx.path.setData(restoreKey, {
-          ...event.snapshot,
-          serializedState: engine.exportState(),
-        });
+        const serializedState = engine.exportState();
+        if (serializedState) {
+          void outerCtx.path.setData(restoreKey, {
+            data: event.snapshot.data,
+            serializedState,
+          } satisfies RestoreKeyValue);
+        }
       }
     },
   });
@@ -549,18 +554,9 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   useEffect(() => {
     if (autoStart && !startedRef.current && !externalEngine && !restoredEngine) {
       startedRef.current = true;
-      let startData: PathData = initialData;
-      let restoreStepId: string | undefined;
-      if (restoreKey && outerCtx) {
-        const stored = outerCtx.path.snapshot?.data[restoreKey] as PathSnapshot | undefined;
-        if (stored != null && typeof stored === "object" && "stepId" in stored) {
-          startData = stored.data as PathData;
-          if (stored.stepIndex > 0) restoreStepId = stored.stepId as string;
-        }
-      }
-      void Promise.resolve(start(pathDef, startData)).then(() =>
-        restoreStepId ? goToStep(restoreStepId) : undefined
-      );
+      // Nothing usable under restoreKey (none stored, or a definition the
+      // stored state no longer fits): start fresh.
+      void start(pathDef, initialData);
     }
   }, []);
 
@@ -1165,6 +1161,7 @@ export type {
   ProgressLayout,
   RootProgress,
   SerializedPathState,
+  RestoreKeyValue,
   StepChoice,
   StepStatus,
 } from "@daltonr/pathwrite-core";

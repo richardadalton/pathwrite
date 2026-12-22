@@ -46,7 +46,7 @@ export class AppComponent {
   }
 
   protected details(): EmployeeDetails {
-    const d = this.completedData?.details as EmployeeDetails | undefined;
+    const d = this.completedData?.details?.data as EmployeeDetails | undefined;
     return d ?? ({} as EmployeeDetails);
   }
 

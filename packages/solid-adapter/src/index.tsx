@@ -21,6 +21,7 @@ import {
   PathEvent,
   PathSnapshot,
   SerializedPathState,
+  RestoreKeyValue,
   ProgressLayout,
   RootProgress,
   formatFieldKey,
@@ -261,6 +262,12 @@ export interface PathShellProps {
    * When set, this shell automatically saves its state into the nearest outer `PathShell`'s
    * data under this key on every change, and restores from that stored state on remount.
    * No-op when used on a top-level shell with no outer `PathShell` ancestor.
+   *
+   * The stored value is `{ data, serializedState }` (`RestoreKeyValue`): the inner path's
+   * data, for the outer path to read, and the inner engine's `exportState()`, which a
+   * remount restores from. When there is no usable stored state (none yet, a value written
+   * before 0.13, or a path definition the state no longer fits), the shell starts its path
+   * afresh from `initialData`.
    */
   restoreKey?: string;
   autoStart?: boolean;
@@ -368,10 +375,13 @@ export const PathShell: Component<PathShellProps> = (props) => {
       if (event.type === "completed") props.onComplete?.(event.data as PathData);
       if (event.type === "cancelled") props.onCancel?.(event.data as PathData);
       if (props.restoreKey && outerCtx && event.type === "stateChanged") {
-        void outerCtx.path.setData(props.restoreKey, {
-          ...event.snapshot,
-          serializedState: currentEngine().exportState(),
-        });
+        const serializedState = currentEngine().exportState();
+        if (serializedState) {
+          void outerCtx.path.setData(props.restoreKey, {
+            data: event.snapshot.data,
+            serializedState,
+          } satisfies RestoreKeyValue);
+        }
       }
     },
   });
@@ -392,18 +402,9 @@ export const PathShell: Component<PathShellProps> = (props) => {
 
   onMount(() => {
     if (props.autoStart !== false && !props.engine && !restoredEngine) {
-      let startData: PathData = props.initialData ?? {};
-      let restoreStepId: string | undefined;
-      if (props.restoreKey && outerCtx) {
-        const stored = outerCtx.path.snapshot()?.data[props.restoreKey] as PathSnapshot | undefined;
-        if (stored != null && typeof stored === "object" && "stepId" in stored) {
-          startData = stored.data as PathData;
-          if (stored.stepIndex > 0) restoreStepId = stored.stepId as string;
-        }
-      }
-      void Promise.resolve(start(props.path, startData)).then(() =>
-        restoreStepId ? goToStep(restoreStepId) : undefined
-      );
+      // Nothing usable under restoreKey (none stored, or a definition the
+      // stored state no longer fits): start fresh.
+      void start(props.path, props.initialData ?? {});
     }
   });
 
@@ -816,6 +817,7 @@ export type {
   ProgressLayout,
   RootProgress,
   SerializedPathState,
+  RestoreKeyValue,
 } from "@daltonr/pathwrite-core";
 
 export { PathEngine } from "@daltonr/pathwrite-core";

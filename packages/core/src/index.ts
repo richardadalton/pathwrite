@@ -81,6 +81,17 @@ export interface SerializedPathState {
 }
 
 /**
+ * What a nested `PathShell` with `restoreKey` stores under `data[restoreKey]`
+ * in the outer path: the inner path's data, for the outer path to read, and
+ * the inner engine's `exportState()`, which the shell restores from when it
+ * remounts.
+ */
+export interface RestoreKeyValue<TData extends PathData = PathData> {
+  data: TData;
+  serializedState: SerializedPathState;
+}
+
+/**
  * The interface every path state store must implement.
  *
  * `HttpStore` from `@daltonr/pathwrite-store` is the reference

@@ -563,6 +563,19 @@ Every optional field is written by the current engine but may be absent from sta
 
 ---
 
+## RestoreKeyValue
+
+What a nested shell with `restoreKey` stores under `data[restoreKey]` in the outer path, updated on every change of the inner path:
+
+```typescript
+interface RestoreKeyValue<TData extends PathData = PathData> {
+  data: TData;                          // the inner path's data, for the outer path to read
+  serializedState: SerializedPathState; // what the inner shell restores from on remount
+}
+```
+
+---
+
 ## PathStore interface
 
 `PathStore` is the interface that persistence backends must implement. Provide it to `persistence()` / `restoreOrStart()` from `@daltonr/pathwrite-store`, or use it directly with `engine.exportState()` / `PathEngine.fromState()`.

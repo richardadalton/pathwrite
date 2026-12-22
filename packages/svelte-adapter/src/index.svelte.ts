@@ -17,6 +17,7 @@ export type {
   ProgressLayout,
   RootProgress,
   SerializedPathState,
+  RestoreKeyValue,
 } from "@daltonr/pathwrite-core";
 
 // ---------------------------------------------------------------------------

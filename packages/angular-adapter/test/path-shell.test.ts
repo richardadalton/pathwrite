@@ -10,7 +10,7 @@ import {
   BrowserDynamicTestingModule,
   platformBrowserDynamicTesting,
 } from "@angular/platform-browser-dynamic/testing";
-import type { PathDefinition } from "@daltonr/pathwrite-core";
+import type { PathDefinition, RestoreKeyValue } from "@daltonr/pathwrite-core";
 import { PathEngine } from "@daltonr/pathwrite-core";
 import { PathShellComponent, PathStepDirective, PathShellHeaderDirective } from "../src/shell";
 import { usePathContext } from "../src/index";
@@ -382,6 +382,75 @@ describe("PathShell (Angular) — restoreKey remount fidelity", () => {
     expect(el.querySelector(".inner-b")).not.toBeNull();
     expect(el.textContent).toContain("City required");
     expect(calls).toEqual({ enterA: 1, leaveA: 1, enterB: 1 });
+  });
+
+  // The value under restoreKey is { data, serializedState } (N7).
+  const twoTabs: PathDefinition = { id: "inner", steps: [{ id: "inner-a" }, { id: "inner-b" }] };
+  const outerOne: PathDefinition = { id: "outer", steps: [{ id: "host" }] };
+
+  @Component({
+    standalone: true,
+    selector: "city-step",
+    template: `<div class="city">Inner Content A {{ ctx.snapshot()?.data?.["city"] }}</div>`,
+  })
+  class CityStep {
+    protected readonly ctx = usePathContext();
+  }
+
+  async function mountNested(outerData: Record<string, unknown>) {
+    @Component({
+      standalone: true,
+      imports: [PathShellComponent, PathStepDirective, CityStep],
+      template: `
+        <pw-shell #outerShell [path]="outer" [initialData]="outerData" [hideFooter]="true">
+          <ng-template pwStep="outer:host">
+            <pw-shell [path]="inner" restoreKey="inner" [initialData]="innerData" nextLabel="InnerNext">
+              <ng-template pwStep="inner:inner-a"><city-step /></ng-template>
+              <ng-template pwStep="inner:inner-b"><div class="inner-b">Inner Content B</div></ng-template>
+            </pw-shell>
+          </ng-template>
+        </pw-shell>
+      `,
+    })
+    class Host {
+      outer = outerOne;
+      inner = twoTabs;
+      outerData = outerData;
+      innerData = { city: "Fresh" };
+    }
+    const fixture = TestBed.createComponent(Host);
+    const settle = async () => {
+      for (let i = 0; i < 4; i++) {
+        fixture.detectChanges();
+        await tick();
+      }
+      fixture.detectChanges();
+    };
+    await settle();
+    const el: HTMLElement = fixture.nativeElement;
+    const outerShell = fixture.debugElement.queryAll(By.directive(PathShellComponent))[0]
+      .componentInstance as PathShellComponent;
+    return { el, settle, stored: () => outerShell.facade.snapshot()?.data["inner"] as RestoreKeyValue };
+  }
+
+  it("stores only the inner data and its serialized state under restoreKey", async () => {
+    const { el, settle, stored } = await mountNested({});
+    const next = Array.from(el.querySelectorAll("button")).find((b) => b.textContent?.trim() === "InnerNext");
+    (next as HTMLButtonElement).click();
+    await settle();
+    expect(el.querySelector(".inner-b")).not.toBeNull();
+    expect(Object.keys(stored()).sort()).toEqual(["data", "serializedState"]);
+    expect(stored().data).toEqual({ city: "Fresh" });
+    expect(stored().serializedState.currentStepIndex).toBe(1);
+  });
+
+  it("starts the inner path fresh from a stored value without serializedState (written before 0.13)", async () => {
+    const legacyEngine = new PathEngine();
+    await legacyEngine.start(twoTabs, { city: "Old" });
+    await legacyEngine.next();
+    const { el } = await mountNested({ inner: legacyEngine.snapshot() });
+    expect(el.textContent).toContain("Inner Content A Fresh");
+    expect(el.querySelector(".inner-b")).toBeNull();
   });
 });
 

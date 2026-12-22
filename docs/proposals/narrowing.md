@@ -175,6 +175,10 @@ The original analysis, for reference:
 
 **Breaks.** A step component that reads `snapshot.hasValidated` to honour `validateWhen` must read the context value instead. The four nested demos do this and would be updated.
 
+### N7. The pre-0.13 `restoreKey` restore branch (adapters): done, 2026-12-22
+
+**Done as recommended,** in all six shells: the shell writes `{ data, serializedState }`, typed by a new `RestoreKeyValue<TData>` in core (re-exported by every adapter) so the outer data type and the shells agree, and the start-then-`goToStep` branch is gone; with no usable stored state the shell starts from `initialData`. That includes a state `fromState()` rejects because the definition changed, which the legacy branch used to catch by restoring the stored data at the stored step; it now starts fresh, as `restoreOrStart()` does. The write skips a `stateChanged` with no exportable state rather than storing `serializedState: null`. One defect found on the way: four nested demos' completion screens read `details` as the inner data, so their laptop and permissions were always empty; they read `details.data` now.
+
 ### N7. The pre-0.13 `restoreKey` restore branch (adapters)
 
 **What it does.** All six shells keep the original restore path for "stored values from older versions": start, then `goToStep`. For example, `packages/react-adapter/src/index.ts:723-733`.

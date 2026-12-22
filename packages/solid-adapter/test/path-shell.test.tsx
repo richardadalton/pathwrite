@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { PathShell, usePathContext } from "../src/index.js";
 import { createRoot, createSignal } from "solid-js";
 import { PathEngine } from "@daltonr/pathwrite-core";
-import type { PathDefinition, PathSnapshot } from "@daltonr/pathwrite-core";
+import type { PathDefinition, PathSnapshot, RestoreKeyValue } from "@daltonr/pathwrite-core";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -924,6 +924,66 @@ describe("PathShell (Solid) — restoreKey remount fidelity", () => {
     expect(enterA).toHaveBeenCalledTimes(1);
     expect(leaveA).toHaveBeenCalledTimes(1);
     expect(enterB).toHaveBeenCalledTimes(1);
+  });
+
+  // The value under restoreKey is { data, serializedState } (N7).
+  const twoTabs: PathDefinition = { id: "inner", steps: [{ id: "inner-a" }, { id: "inner-b" }] };
+  const outerOne: PathDefinition = { id: "outer", steps: [{ id: "host" }] };
+  function InnerA() {
+    const { snapshot } = usePathContext();
+    return <div>{`Inner Content A ${String(snapshot().data.city)}`}</div>;
+  }
+  function mountNested(outerData: Record<string, unknown>) {
+    let outerSnapshot: () => PathSnapshot | null = () => null;
+    function Host() {
+      const outerCtx = usePathContext();
+      outerSnapshot = outerCtx.snapshot;
+      return (
+        <PathShell
+          path={twoTabs}
+          restoreKey="inner"
+          initialData={{ city: "Fresh" }}
+          nextLabel="InnerNext"
+          steps={{ "inner:inner-a": () => <InnerA />, "inner:inner-b": () => <div>Inner Content B</div> }}
+        />
+      );
+    }
+    dispose = render(
+      () => (
+        <PathShell
+          path={outerOne}
+          hideFooter
+          initialData={outerData}
+          steps={{ "outer:host": () => <Host /> }}
+        />
+      ),
+      container
+    );
+    return () => outerSnapshot()?.data.inner as RestoreKeyValue;
+  }
+
+  it("stores only the inner data and its serialized state under restoreKey", async () => {
+    const stored = mountNested({});
+    await tick();
+    const next = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "InnerNext"
+    );
+    (next as HTMLButtonElement).click();
+    await tick();
+    expect(container.textContent).toContain("Inner Content B");
+    expect(Object.keys(stored()).sort()).toEqual(["data", "serializedState"]);
+    expect(stored().data).toEqual({ city: "Fresh" });
+    expect(stored().serializedState.currentStepIndex).toBe(1);
+  });
+
+  it("starts the inner path fresh from a stored value without serializedState (written before 0.13)", async () => {
+    const legacyEngine = new PathEngine();
+    await legacyEngine.start(twoTabs, { city: "Old" });
+    await legacyEngine.next();
+    mountNested({ inner: legacyEngine.snapshot() });
+    await tick();
+    expect(container.textContent).toContain("Inner Content A Fresh");
+    expect(container.textContent).not.toContain("Inner Content B");
   });
 });
 
