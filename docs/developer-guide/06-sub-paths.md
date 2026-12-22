@@ -174,6 +174,8 @@ The approval workflow pattern shows both hooks together:
 }
 ```
 
+To ask the user before the shell's Cancel button cancels a sub-path, give the sub-path's own definition a `confirmCancel` question. The parent's question does not cover it, and Back on the first step does not ask. See [Confirming a cancel](02-adapters.md#confirming-a-cancel).
+
 Graceful cancel handling is important when the sub-path is optional. If the user declines to go through the sub-flow, `onSubPathCancel` lets you record a `"skipped"` or `"declined"` outcome rather than leaving a gap in the data.
 
 ---

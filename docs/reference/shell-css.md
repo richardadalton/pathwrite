@@ -59,6 +59,17 @@ import "@daltonr/pathwrite-react/styles.css";     // or -vue / -svelte / -solid
 | `--pw-btn-padding` | `8px 16px` | Button padding |
 | `--pw-btn-radius` | `6px` | Button border radius |
 
+## The confirm panel
+
+When a path has a [`confirmCancel`](../developer-guide/02-adapters.md#confirming-a-cancel) question, the footer gives way to a panel that asks it. The panel uses the properties above, with `--pw-color-error` for the Discard button, and has these classes:
+
+| Class | Element |
+|---|---|
+| `.pw-shell__confirm` | The panel |
+| `.pw-shell__confirm-message` | The question |
+| `.pw-shell__confirm-actions` | The two buttons |
+| `.pw-shell__btn--keep` / `.pw-shell__btn--discard` | Each button, also `.pw-shell__btn` |
+
 ## Example: brand theme
 
 ```css

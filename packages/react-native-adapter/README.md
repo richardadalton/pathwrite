@@ -156,6 +156,9 @@ All returned callbacks are referentially stable.
 | `completeLabel` | `string` | `"Complete"` | Label for the next button on the last step. |
 | `loadingLabel` | `string` | `undefined` | Label for the Next/Complete button while an async operation is in progress. When unset, an `ActivityIndicator` spinner is shown instead. |
 | `cancelLabel` | `string` | `"Cancel"` | Label for the cancel button. |
+| `confirm` | `(message: string, snapshot: PathSnapshot) => boolean \| Promise<boolean>` | — | Your own dialog for a path with a [`confirmCancel`](https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/02-adapters.md#confirming-a-cancel) question, in place of the shell's Keep / Discard panel. Only `true` cancels. |
+| `keepLabel` | `string` | `"Keep"` | Label for the button that keeps the path, in that panel. |
+| `discardLabel` | `string` | `"Discard"` | Label for the button that cancels it, in that panel. |
 | `hideCancel` | `boolean` | `false` | Hide the cancel button. |
 | `hideProgress` | `boolean` | `false` | Hide the progress header. Also hidden automatically for single-step paths. |
 | `progressLayout` | `"merged" \| "rootOnly" \| "activeOnly"` | `"merged"` | Which progress indicators to show while a sub-path is active: the root path\'s bar above the active dots, only the root bar, or only the active dots. |

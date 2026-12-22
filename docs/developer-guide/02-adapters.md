@@ -163,7 +163,11 @@ The navigation buttons have sensible defaults. Override them all individually:
 | `nextLabel` | `"Next"` |
 | `completeLabel` | `"Complete"` |
 | `cancelLabel` | `"Cancel"` |
+| `keepLabel` | `"Keep"` |
+| `discardLabel` | `"Discard"` |
 | `loadingLabel` | `undefined` (spinner only) |
+
+`keepLabel` and `discardLabel` name the buttons shown when a cancel needs confirming; see [Confirming a cancel](#confirming-a-cancel).
 
 `loadingLabel` is shown on the Next/Complete button while an async operation is in progress. If omitted, the button keeps its normal label and gains a CSS loading spinner class.
 
@@ -240,6 +244,40 @@ The `renderFooter` prop replaces the entire navigation footer. It receives both 
 
 `PathShellActions` contains: `next`, `previous`, `cancel`, `goToStep`, `goToStepChecked`, `setData`, `restart`, `retry`, `suspend`.
 
+### Confirming a cancel
+
+Cancel is immediate by default. To ask first, give the path a question:
+
+```typescript
+const applicationPath: PathDefinition = {
+  id: "application",
+  confirmCancel: "Discard this application?",
+  steps: [ /* ... */ ],
+};
+```
+
+Pressing the shell's Cancel button now swaps the footer for the question, with two buttons. **Keep** brings the footer back, and so does Escape on the web. **Discard** cancels the path. The step stays on screen and can still be edited. Rename the buttons with `keepLabel` and `discardLabel`.
+
+A sub-path needs a `confirmCancel` of its own; without one, its Cancel returns to the parent at once.
+
+A question is about one run of one path. If that run ends, a sub-path opens on top of it or a navigation fails, the question goes away as if the user had pressed Keep.
+
+**Using your own dialog.** Pass `confirm` to replace the panel. It gets the question and the snapshot, and returns `true` to cancel, or a promise of it:
+
+```tsx
+<PathShell path={applicationPath} steps={mySteps} confirm={(message) => window.confirm(message)} />
+```
+
+If the path can end while your dialog is open, closing the dialog is up to you. A late "yes" is ignored, so it can never cancel a different path.
+
+**Your own Cancel buttons do not ask.** Only the shell's button does. A `cancel` you call yourself, from a step, a custom footer or `usePath()`, cancels at once, and so does Back on the first step of a sub-path. To ask the path's question from a button of your own, call `confirmThenCancel`, which every adapter exports:
+
+```tsx
+import { confirmThenCancel } from "@daltonr/pathwrite-react";
+
+<button onClick={() => confirmThenCancel(engine, (message) => window.confirm(message))}>Cancel</button>
+```
+
 ### Inline validation
 
 When you want to render field errors inside your step components rather than in a shell-level summary, set `validationDisplay="inline"` and read `snapshot.fieldErrors` directly:
@@ -308,6 +346,7 @@ Key class names:
 | `.pw-shell__btn--back` / `--next` / `--cancel` | Navigation buttons |
 | `.pw-shell__btn--loading` | Added to Next button during async operations |
 | `.pw-shell__error` | Async error panel |
+| `.pw-shell__confirm` | Keep / Discard panel, shown in place of the footer; see [Confirming a cancel](#confirming-a-cancel) |
 | `.pw-shell__empty` | Pre-start empty state |
 
 ---
