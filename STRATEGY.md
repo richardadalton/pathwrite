@@ -46,12 +46,14 @@ Six classes of defect are now closed:
   three built-in stores (workstream 4, released in 0.16.3).
 
 Since 0.16.3, the narrowing work (workstream 11) has removed or narrowed
-behaviours that cost more than they served. It is finished on the
-`narrowing` branch, for 0.17.0, and breaks six things on purpose (see
-there). The branch has 1124 Vitest tests and the same 17 on real React
-Native.
+behaviours that cost more than they served. It was released in 0.17.0,
+and breaks six things on purpose (see there). 0.17.0 has 1124 Vitest
+tests and the same 17 on real React Native.
 
 Nothing else has changed. Workstream 5 is what remains of the 1.0 gate.
+A conversational front end, where an LLM walks the user through a path, is
+proposed in `docs/proposals/conversational-agent.md`; it is outside the
+gate.
 
 ---
 
@@ -234,7 +236,7 @@ queued at completion swallowed the new session's save, which the completion
 delete then wiped.
 
 **Decided since: the two persistence behaviours this left open.** Both are
-settled by the narrowing work (`docs/proposals/narrowing.md`, for 0.17.0):
+settled by the narrowing work (`docs/proposals/narrowing.md`, released in 0.17.0):
 under `onComplete`, `flush()` writes nothing mid-path (N1), so a failed audit
 write leaves nothing to resume; and a top-level `cancel()` discards the saved
 record by default (N2), with `cancelBehaviour: "keep"` to keep it.
@@ -344,7 +346,7 @@ about 2,450 lines and each adapter about 800:
 extraction marker no longer matches, so it cannot drift silently. That check
 belongs with the documentation compile gate (workstream 7).
 
-### 11. Narrowing before 1.0 — done, for 0.17.0
+### 11. Narrowing before 1.0 — done, released in 0.17.0
 
 On the `narrowing` branch, not yet released; the analysis, decisions and
 per-item results are in `docs/proposals/narrowing.md`. **Why:** an audit
