@@ -195,6 +195,8 @@ export function usePath<TData extends PathData = PathData>(
 interface PathContextValue {
   path: UsePathReturn;
   services: unknown;
+  /** Whether to show errors now; see `usePathContext().showErrors`. */
+  showErrors: Accessor<boolean>;
 }
 
 const PathContext = createContext<PathContextValue | undefined>(undefined);
@@ -206,11 +208,16 @@ const PathContext = createContext<PathContextValue | undefined>(undefined);
  * Both generics are type-level assertions, not runtime guarantees:
  * - `TData` narrows `snapshot().data`
  * - `TServices` types the `services` value — must match what was passed to `PathShell`
+ *
+ * `showErrors()` says whether to show `fieldErrors` now: true once the user has
+ * attempted Next, after `validate()`, or while the shell's `validateWhen` prop
+ * is true. Read it rather than `snapshot().hasAttemptedNext`, so a nested
+ * shell's steps honour `validateWhen`.
  */
 export function usePathContext<TData extends PathData = PathData, TServices = unknown>(): Omit<
   UsePathReturn<TData>,
   "snapshot"
-> & { snapshot: Accessor<PathSnapshot<TData>>; services: TServices } {
+> & { snapshot: Accessor<PathSnapshot<TData>>; services: TServices; showErrors: Accessor<boolean> } {
   const ctx = useContext(PathContext);
   if (!ctx) {
     throw new Error("usePathContext must be used within a PathShell component.");
@@ -220,6 +227,7 @@ export function usePathContext<TData extends PathData = PathData, TServices = un
       snapshot: Accessor<PathSnapshot<TData>>;
     }),
     services: ctx.services as TServices,
+    showErrors: ctx.showErrors,
   };
 }
 
@@ -319,7 +327,7 @@ export interface PathShellProps {
    * Step components access it via `usePathContext<TData, TServices>()`.
    */
   services?: object | null;
-  /** When true, calls `validate()` on the engine so all steps show inline errors simultaneously. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. */
+  /** While true, the shell and its steps show errors (`usePathContext().showErrors()`) before the user attempts Next. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. It does not touch the engine. */
   validateWhen?: boolean;
   class?: string;
   /**
@@ -380,7 +388,6 @@ export const PathShell: Component<PathShellProps> = (props) => {
     restart,
     retry,
     suspend,
-    validate,
   } = pathReturn;
 
   onMount(() => {
@@ -394,23 +401,20 @@ export const PathShell: Component<PathShellProps> = (props) => {
           if (stored.stepIndex > 0) restoreStepId = stored.stepId as string;
         }
       }
-      // start() resets the engine's validated flag, and validate() is a no-op
-      // while the first step's navigation is pending, so a validateWhen that
-      // is already true at mount is re-applied once the path (and any
-      // restore jump) has settled.
-      Promise.resolve(start(props.path, startData))
-        .then(() => (restoreStepId ? goToStep(restoreStepId) : undefined))
-        .then(() => {
-          if (props.validateWhen) validate();
-        });
+      void Promise.resolve(start(props.path, startData)).then(() =>
+        restoreStepId ? goToStep(restoreStepId) : undefined
+      );
     }
   });
 
-  createEffect(() => {
-    if (props.validateWhen) validate();
-  });
+  // Errors show once the user has attempted Next, after validate(), or while
+  // validateWhen is true.
+  const showErrors = () => {
+    const s = snapshot();
+    return !!props.validateWhen || (!!s && (s.hasAttemptedNext || s.hasValidated));
+  };
 
-  const contextValue: PathContextValue = { path: pathReturn, services: props.services ?? null };
+  const contextValue: PathContextValue = { path: pathReturn, services: props.services ?? null, showErrors };
 
   const actions: PathShellActions = {
     next,
@@ -499,17 +503,13 @@ export const PathShell: Component<PathShellProps> = (props) => {
   };
 
   const showValidation = () =>
-    props.validationDisplay !== "inline" &&
-    (snap().hasAttemptedNext || snap().hasValidated) &&
-    Object.keys(snap().fieldErrors).length > 0;
+    props.validationDisplay !== "inline" && showErrors() && Object.keys(snap().fieldErrors).length > 0;
 
   const showWarnings = () =>
     props.validationDisplay !== "inline" && Object.keys(snap().fieldWarnings).length > 0;
 
   const showBlockingError = () =>
-    props.validationDisplay !== "inline" &&
-    (snap().hasAttemptedNext || snap().hasValidated) &&
-    !!snap().blockingError;
+    props.validationDisplay !== "inline" && showErrors() && !!snap().blockingError;
 
   const resolvedFooterLayout = () => {
     const fl = props.layout ?? "auto";

@@ -1,6 +1,7 @@
 import {
   ref,
   shallowRef,
+  computed,
   readonly,
   toRaw,
   toValue,
@@ -199,6 +200,8 @@ export function usePath<TData extends PathData = PathData>(
 interface PathContextValue {
   path: UsePathReturn;
   services: unknown;
+  /** Whether to show errors now; see `usePathContext().showErrors`. */
+  showErrors: Readonly<Ref<boolean>>;
 }
 
 /** Injection key used by PathShell and usePathContext. */
@@ -211,11 +214,20 @@ const PathInjectionKey: InjectionKey<PathContextValue> = Symbol("PathContext");
  * Both generics are type-level assertions, not runtime guarantees:
  * - `TData` narrows `snapshot.data`
  * - `TServices` types the `services` value — must match what was passed to `PathShell`
+ *
+ * `showErrors` says whether to show `fieldErrors` now: true once the user has
+ * attempted Next, after `validate()`, or while the shell's `validateWhen` prop
+ * is true. Read it rather than `snapshot.hasAttemptedNext`, so a nested shell's
+ * steps honour `validateWhen`.
  */
 export function usePathContext<TData extends PathData = PathData, TServices = unknown>(): Omit<
   UsePathReturn<TData>,
   "snapshot"
-> & { snapshot: DeepReadonly<Ref<PathSnapshot<TData>>>; services: TServices } {
+> & {
+  snapshot: DeepReadonly<Ref<PathSnapshot<TData>>>;
+  services: TServices;
+  showErrors: Readonly<Ref<boolean>>;
+} {
   const ctx = inject(PathInjectionKey, null);
   if (ctx === null) {
     throw new Error("usePathContext must be used within a PathShell component.");
@@ -225,6 +237,7 @@ export function usePathContext<TData extends PathData = PathData, TServices = un
       snapshot: DeepReadonly<Ref<PathSnapshot<TData>>>;
     }),
     services: ctx.services as TServices,
+    showErrors: ctx.showErrors,
   };
 }
 
@@ -316,7 +329,7 @@ export const PathShell = defineComponent({
      * Step components access it via `usePathContext<TData, TServices>()`.
      */
     services: { type: Object as PropType<object | null>, default: null },
-    /** When true, calls `validate()` on the engine so all steps show inline errors simultaneously. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. */
+    /** While true, the shell and its steps show errors (`usePathContext().showErrors`) before the user attempts Next. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. It does not touch the engine. */
     validateWhen: { type: Boolean, default: false },
   },
   emits: ["complete", "cancel", "event"],
@@ -370,11 +383,17 @@ export const PathShell = defineComponent({
       restart,
       retry,
       suspend,
-      validate,
     } = pathReturn;
 
+    // Errors show once the user has attempted Next, after validate(), or
+    // while validateWhen is true.
+    const showErrors = computed(() => {
+      const snap = snapshot.value;
+      return props.validateWhen || (!!snap && (snap.hasAttemptedNext || snap.hasValidated));
+    });
+
     // Provide context so child components can use usePathContext()
-    provide(PathInjectionKey, { path: pathReturn, services: props.services ?? null });
+    provide(PathInjectionKey, { path: pathReturn, services: props.services ?? null, showErrors });
 
     const started = ref(false);
     onMounted(() => {
@@ -391,24 +410,9 @@ export const PathShell = defineComponent({
             if (stored.stepIndex > 0) restoreStepId = stored.stepId as string;
           }
         }
-        // start() resets the engine's validated flag, so a validateWhen that
-        // is already true at mount is re-applied once the path (and any
-        // restore jump) has settled.
-        start(props.path, startData)
-          .then(() => (restoreStepId ? goToStep(restoreStepId) : undefined))
-          .then(() => {
-            if (props.validateWhen) validate();
-          });
+        void start(props.path, startData).then(() => (restoreStepId ? goToStep(restoreStepId) : undefined));
       }
     });
-
-    watch(
-      () => props.validateWhen,
-      (val) => {
-        if (val) validate();
-      },
-      { immediate: true }
-    );
 
     const actions: PathShellActions = {
       next,
@@ -504,9 +508,7 @@ export const PathShell = defineComponent({
         // Body — step content
         h("div", { class: "pw-shell__body" }, stepContent ?? []),
         // Validation messages — suppressed when validationDisplay="inline"
-        props.validationDisplay !== "inline" &&
-        (snap.hasAttemptedNext || snap.hasValidated) &&
-        Object.keys(snap.fieldErrors).length > 0
+        props.validationDisplay !== "inline" && showErrors.value && Object.keys(snap.fieldErrors).length > 0
           ? h(
               "ul",
               { class: "pw-shell__validation" },
@@ -534,9 +536,7 @@ export const PathShell = defineComponent({
             )
           : null,
         // Blocking error — guard returned { allowed: false, reason }
-        props.validationDisplay !== "inline" &&
-        (snap.hasAttemptedNext || snap.hasValidated) &&
-        snap.blockingError
+        props.validationDisplay !== "inline" && showErrors.value && snap.blockingError
           ? h("p", { class: "pw-shell__blocking-error" }, snap.blockingError)
           : null,
         // Error panel — replaces footer when an async operation has failed

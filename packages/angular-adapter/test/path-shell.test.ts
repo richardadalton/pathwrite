@@ -13,6 +13,7 @@ import {
 import type { PathDefinition } from "@daltonr/pathwrite-core";
 import { PathEngine } from "@daltonr/pathwrite-core";
 import { PathShellComponent, PathStepDirective, PathShellHeaderDirective } from "../src/shell";
+import { usePathContext } from "../src/index";
 
 beforeAll(() => {
   // vitest compiles TypeScript with esbuild, which emits no decorator
@@ -67,6 +68,88 @@ describe("PathShell (Angular) — validateWhen true at mount", () => {
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector(".step-a")).not.toBeNull();
     expect(el.querySelector(".pw-shell__validation")).not.toBeNull();
+    expect(el.textContent).toContain("Required");
+  });
+});
+
+// validateWhen is a render input (N6): the shell passes it to its step
+// components as usePathContext().showErrors and reads it for its own summary.
+// It never calls validate(), so nothing depends on when the engine starts.
+describe("PathShell (Angular) — validateWhen is a render input", () => {
+  const formPath: PathDefinition = {
+    id: "p",
+    steps: [
+      { id: "step-a", title: "Step A", fieldErrors: () => ({ name: "Required" }) },
+      { id: "step-b", title: "Step B" },
+    ],
+  };
+
+  @Component({
+    standalone: true,
+    selector: "show-errors-step",
+    template: `<div data-testid="show">{{ ctx.showErrors() }}</div>`,
+  })
+  class ShowErrorsStep {
+    protected readonly ctx = usePathContext();
+  }
+
+  async function mountForm(validateWhen: boolean, engine: PathEngine | null = null) {
+    @Component({
+      standalone: true,
+      imports: [PathShellComponent, PathStepDirective, ShowErrorsStep],
+      template: `
+        <pw-shell [path]="path" [engine]="engine" [validateWhen]="vw" validationDisplay="summary">
+          <ng-template pwStep="p:step-a"><show-errors-step /></ng-template>
+          <ng-template pwStep="p:step-b"><div class="step-b">B</div></ng-template>
+        </pw-shell>
+      `,
+    })
+    class Host {
+      path = formPath;
+      engine: PathEngine | null = engine;
+      vw = validateWhen;
+    }
+    const fixture = TestBed.createComponent(Host);
+    const settle = async () => {
+      for (let i = 0; i < 3; i++) {
+        fixture.detectChanges();
+        await tick();
+      }
+      fixture.detectChanges();
+    };
+    await settle();
+    const el: HTMLElement = fixture.nativeElement;
+    const show = () => el.querySelector('[data-testid="show"]')?.textContent;
+    return { fixture, settle, el, show };
+  }
+
+  it("shows errors on an engine started after mount, without touching the engine", async () => {
+    const engine = new PathEngine();
+    const { settle, el, show } = await mountForm(true, engine);
+    await engine.start(formPath);
+    await settle();
+
+    expect(el.textContent).toContain("Required");
+    expect(show()).toBe("true");
+    expect(engine.snapshot()!.hasValidated).toBe(false);
+  });
+
+  it("hides the errors again when validateWhen goes false", async () => {
+    const { fixture, settle, el, show } = await mountForm(true);
+    expect(el.textContent).toContain("Required");
+
+    fixture.componentInstance.vw = false;
+    await settle();
+    expect(el.textContent).not.toContain("Required");
+    expect(show()).toBe("false");
+  });
+
+  it("shows errors once the user attempts Next, with validateWhen false", async () => {
+    const { settle, el, show } = await mountForm(false);
+    expect(show()).toBe("false");
+    (el.querySelector(".pw-shell__btn--next") as HTMLButtonElement).click();
+    await settle();
+    expect(show()).toBe("true");
     expect(el.textContent).toContain("Required");
   });
 });

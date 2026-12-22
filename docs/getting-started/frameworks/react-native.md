@@ -187,6 +187,8 @@ export function DetailsStep() {
 
 `usePathContext()` throws if called outside a `<PathProvider>` or `<PathShell>`. Its `snapshot` is typed `PathSnapshot` — never null — because both providers render their children only while a path is active. `PathProvider` is a headless shell: give it a `path` (started on mount with `initialData`) or an `engine` the parent owns, and it renders `children` while a path is active and `fallback` otherwise.
 
+It also returns `showErrors`: whether to show field errors now. It is true once the user has attempted Next on the step, after `validate()`, or while the shell's `validateWhen` prop is true. Gate inline errors on `showErrors` rather than on `snapshot.hasAttemptedNext`, so a step inside a nested shell shows its errors when the outer step is attempted.
+
 ---
 
 ## `PathShell` — default UI component
@@ -215,7 +217,7 @@ export function DetailsStep() {
 | `hideProgress` | `boolean` | `false` | Hide the progress header (dots, title, progress bar). Also hidden automatically for single-step top-level paths. |
 | `progressLayout` | `"merged" \| "rootOnly" \| "activeOnly"` | `"merged"` | Which progress indicators to show while a sub-path is active: the root path\'s bar above the active dots, only the root bar, or only the active dots. |
 | `hideFooter` | `boolean` | `false` | Hide the footer (navigation buttons). The error panel is still shown on async failure. |
-| `validateWhen` | `boolean` | `false` | When `true` (including already at mount), calls `validate()` on the engine so all steps show inline errors at once. Bind to the outer snapshot's `hasAttemptedNext` when this shell is nested inside a step of an outer shell. |
+| `validateWhen` | `boolean` | `false` | While `true` (including already at mount), the shell's summary and its steps show errors before the user attempts Next; step components read `usePathContext().showErrors`. Bind to the outer snapshot's `hasAttemptedNext` when this shell is nested inside a step of an outer shell. It does not change the engine. |
 | `disableBodyScroll` | `boolean` | `false` | Replace the `ScrollView` body wrapper with a plain `View`. Use when the step content contains a `FlatList` or other virtualized list to avoid the "VirtualizedList inside ScrollView" warning. The step is then responsible for its own scrolling. |
 | `keyboardVerticalOffset` | `number` | `0` | Passed to the internal `KeyboardAvoidingView`. Set it to the height of any header or navigation bar above the shell (e.g. a React Navigation header) so inputs are not hidden behind the keyboard. |
 | `layout` | `"wizard" \| "form" \| "auto" \| "tabs"` | `"auto"` | `"wizard"`: Back on left, Cancel+Submit on right. `"form"`: Cancel on left, Submit on right, no Back. `"tabs"`: No progress header or footer — for tabbed interfaces. `"auto"` picks `"form"` for single-step paths. |

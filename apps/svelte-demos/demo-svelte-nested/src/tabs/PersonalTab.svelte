@@ -9,9 +9,7 @@
 
   const snapshot = $derived(ctx.snapshot!);
 
-  let errors = $derived(
-    snapshot.hasAttemptedNext || snapshot.hasValidated ? (snapshot.fieldErrors ?? {}) : {}
-  );
+  let errors = $derived(ctx.showErrors ? (snapshot.fieldErrors ?? {}) : {});
 </script>
 
 <div class="tab-content">

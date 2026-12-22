@@ -1,4 +1,13 @@
-import { Injectable, OnDestroy, DestroyRef, signal, Signal, inject } from "@angular/core";
+import {
+  Injectable,
+  OnDestroy,
+  DestroyRef,
+  computed,
+  signal,
+  Signal,
+  WritableSignal,
+  inject,
+} from "@angular/core";
 import { BehaviorSubject, Observable, Subject } from "rxjs";
 import { PathData, PathDefinition, PathEngine, PathEvent, PathSnapshot } from "@daltonr/pathwrite-core";
 
@@ -35,10 +44,27 @@ export class PathFacade<TData extends PathData = PathData> implements OnDestroy 
    */
   public services: unknown = null;
 
+  /**
+   * The `[validateWhen]` input of the `<pw-shell>` that provides this facade.
+   * Set by `PathShellComponent` — do not set this manually.
+   */
+  public readonly validateWhen: WritableSignal<boolean> = signal(false);
+
   public readonly state$: Observable<PathSnapshot<TData> | null> = this._state$.asObservable();
   public readonly events$: Observable<PathEvent<TData>> = this._events$.asObservable();
   /** Signal version of state$. Updates on every path state change. Requires Angular 16+. */
   public readonly stateSignal: Signal<PathSnapshot<TData> | null> = this._stateSignal.asReadonly();
+
+  /**
+   * Whether to show `fieldErrors` now: true once the user has attempted Next,
+   * after `validate()`, or while the shell's `[validateWhen]` is true. Read it
+   * rather than `snapshot.hasAttemptedNext`, so a nested shell's steps honour
+   * `validateWhen`.
+   */
+  public readonly showErrors: Signal<boolean> = computed(() => {
+    const s = this._stateSignal();
+    return this.validateWhen() || (!!s && (s.hasAttemptedNext || s.hasValidated));
+  });
 
   public constructor() {
     this.connectEngine(this._engine);
@@ -208,7 +234,8 @@ export type FacadeContextMethod =
 /**
  * What step components receive from `usePathContext()`: the facade's methods
  * (types picked from `PathFacade`, so signatures cannot drift), the snapshot
- * signal, and the `services` object given to `<pw-shell>`.
+ * signal, the `services` object given to `<pw-shell>`, and the `showErrors`
+ * signal (see `PathFacade.showErrors`).
  */
 export type UsePathContextReturn<TData extends PathData = PathData, TServices = unknown> = Pick<
   PathFacade<TData>,
@@ -216,6 +243,7 @@ export type UsePathContextReturn<TData extends PathData = PathData, TServices = 
 > & {
   snapshot: Signal<PathSnapshot<TData> | null>;
   services: TServices;
+  showErrors: Signal<boolean>;
 };
 
 /**
@@ -283,6 +311,7 @@ export function usePathContext<
     suspend: () => facade.suspend(),
     validate: () => facade.validate(),
     services: facade.services as TServices,
+    showErrors: facade.showErrors,
   };
 }
 

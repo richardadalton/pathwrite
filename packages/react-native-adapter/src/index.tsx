@@ -224,6 +224,17 @@ export function usePath<TData extends PathData = PathData>(
 interface PathContextValue {
   path: UsePathReturn;
   services: unknown;
+  /** The shell's `validateWhen` prop; false under `PathProvider`. */
+  validateWhen: boolean;
+}
+
+/**
+ * Whether step components should show `fieldErrors` and `blockingError` now:
+ * once the user has attempted Next, after `validate()`, or while the shell's
+ * `validateWhen` prop is true.
+ */
+function errorsShown(snapshot: PathSnapshot | null, validateWhen: boolean): boolean {
+  return validateWhen || (!!snapshot && (snapshot.hasAttemptedNext || snapshot.hasValidated));
 }
 
 const PathContext = createContext<PathContextValue | null>(null);
@@ -264,7 +275,7 @@ export function PathProvider({
   }, []);
   return createElement(
     PathContext.Provider,
-    { value: { path, services: services ?? null } },
+    { value: { path, services: services ?? null, validateWhen: false } },
     path.snapshot ? children : fallback
   );
 }
@@ -274,11 +285,16 @@ export function PathProvider({
  * Throws if used outside of a `<PathProvider>` or `<PathShell>`.
  *
  * `TData` narrows `snapshot.data`; `TServices` types the `services` value.
+ *
+ * `showErrors` says whether to show `fieldErrors` now: true once the user has
+ * attempted Next, after `validate()`, or while the shell's `validateWhen` prop
+ * is true. Read it rather than `snapshot.hasAttemptedNext`, so a nested shell's
+ * steps honour `validateWhen`.
  */
 export function usePathContext<TData extends PathData = PathData, TServices = unknown>(): Omit<
   UsePathReturn<TData>,
   "snapshot"
-> & { snapshot: PathSnapshot<TData>; services: TServices } {
+> & { snapshot: PathSnapshot<TData>; services: TServices; showErrors: boolean } {
   const ctx = useContext(PathContext);
   if (ctx === null) {
     throw new Error("usePathContext must be used within a <PathProvider>.");
@@ -292,6 +308,7 @@ export function usePathContext<TData extends PathData = PathData, TServices = un
       services: TServices;
     }),
     services: ctx.services as TServices,
+    showErrors: errorsShown(ctx.path.snapshot, ctx.validateWhen),
   };
 }
 
@@ -368,7 +385,7 @@ export interface PathShellProps {
   progressLayout?: ProgressLayout;
   /** If true, hide the footer (navigation buttons). Defaults to `false`. The error panel is still shown on async failure regardless of this prop. */
   hideFooter?: boolean;
-  /** When true, calls `validate()` on the engine so all steps show inline errors simultaneously. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. */
+  /** While true, the shell and its steps show errors (`usePathContext().showErrors`) before the user attempts Next. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. It does not touch the engine. */
   validateWhen?: boolean;
   /**
    * Shell layout mode:
@@ -522,19 +539,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     restart,
     retry,
     suspend,
-    validate,
   } = pathReturn;
-
-  useEffect(() => {
-    if (validateWhen) validate();
-  }, [validateWhen, validate]);
-  // The effect above runs before the mount start() below, and start() resets
-  // the engine's validated flag — so a validateWhen that is already true at
-  // mount has to be re-applied once the path (and any restore jump) has
-  // settled. Read the latest value through a ref: the prop may have changed
-  // by the time start() resolves.
-  const validateWhenRef = useRef(validateWhen);
-  validateWhenRef.current = validateWhen;
 
   useImperativeHandle(ref, () => ({
     restart: () => restart(),
@@ -553,11 +558,9 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
           if (stored.stepIndex > 0) restoreStepId = stored.stepId as string;
         }
       }
-      Promise.resolve(start(pathDef, startData))
-        .then(() => (restoreStepId ? goToStep(restoreStepId) : undefined))
-        .then(() => {
-          if (validateWhenRef.current) validate();
-        });
+      void Promise.resolve(start(pathDef, startData)).then(() =>
+        restoreStepId ? goToStep(restoreStepId) : undefined
+      );
     }
   }, []);
 
@@ -566,7 +569,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     ? (steps[`${snapshot.pathId}:${snapshot.formId ?? snapshot.stepId}`] ?? null)
     : null;
 
-  const contextValue: PathContextValue = { path: pathReturn, services: services ?? null };
+  const contextValue: PathContextValue = { path: pathReturn, services: services ?? null, validateWhen };
 
   const actions: PathShellActions = {
     next,
@@ -719,6 +722,8 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
       ? true
       : (snapshot.stepCount > 1 || snapshot.nestingLevel > 0) && progressLayout !== "rootOnly");
 
+  const showErrors = errorsShown(snapshot, validateWhen);
+
   return (
     <PathContext.Provider value={contextValue}>
       <KeyboardAvoidingView
@@ -741,26 +746,24 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
         )}
 
         {/* Validation messages */}
-        {validationDisplay !== "inline" &&
-          (snapshot.hasAttemptedNext || snapshot.hasValidated) &&
-          Object.keys(snapshot.fieldErrors).length > 0 && (
-            <View
-              style={styles.validation}
-              testID="pw-validation"
-              // The summary appears in response to pressing Next, after focus
-              // has already moved on. Without a live region a screen reader
-              // never mentions it.
-              accessibilityLiveRegion="polite"
-              accessibilityRole="alert"
-            >
-              {Object.entries(snapshot.fieldErrors).map(([key, msg]) => (
-                <Text key={key} style={styles.validationItem}>
-                  {key !== "_" && <Text style={styles.validationLabel}>{formatFieldKey(key)}: </Text>}
-                  {msg}
-                </Text>
-              ))}
-            </View>
-          )}
+        {validationDisplay !== "inline" && showErrors && Object.keys(snapshot.fieldErrors).length > 0 && (
+          <View
+            style={styles.validation}
+            testID="pw-validation"
+            // The summary appears in response to pressing Next, after focus
+            // has already moved on. Without a live region a screen reader
+            // never mentions it.
+            accessibilityLiveRegion="polite"
+            accessibilityRole="alert"
+          >
+            {Object.entries(snapshot.fieldErrors).map(([key, msg]) => (
+              <Text key={key} style={styles.validationItem}>
+                {key !== "_" && <Text style={styles.validationLabel}>{formatFieldKey(key)}: </Text>}
+                {msg}
+              </Text>
+            ))}
+          </View>
+        )}
 
         {/* Warning messages */}
         {validationDisplay !== "inline" && Object.keys(snapshot.fieldWarnings).length > 0 && (
@@ -775,18 +778,16 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
         )}
 
         {/* Blocking error — guard returned { allowed: false, reason } */}
-        {validationDisplay !== "inline" &&
-          (snapshot.hasAttemptedNext || snapshot.hasValidated) &&
-          snapshot.blockingError && (
-            <Text
-              style={styles.blockingError}
-              testID="pw-blocking-error"
-              accessibilityLiveRegion="polite"
-              accessibilityRole="alert"
-            >
-              {snapshot.blockingError}
-            </Text>
-          )}
+        {validationDisplay !== "inline" && showErrors && snapshot.blockingError && (
+          <Text
+            style={styles.blockingError}
+            testID="pw-blocking-error"
+            accessibilityLiveRegion="polite"
+            accessibilityRole="alert"
+          >
+            {snapshot.blockingError}
+          </Text>
+        )}
 
         {/* Error panel — replaces footer when an async operation has failed */}
         {snapshot.status === "error" && snapshot.error ? (

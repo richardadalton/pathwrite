@@ -159,7 +159,7 @@ export class PersonalTabComponent {
 
   protected readonly errors = computed(() => {
     const s = this.path.snapshot();
-    return s?.hasAttemptedNext || s?.hasValidated ? (s?.fieldErrors ?? {}) : {};
+    return this.path.showErrors() ? (s?.fieldErrors ?? {}) : {};
   });
 
   protected get data(): EmployeeDetails {

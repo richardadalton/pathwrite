@@ -498,6 +498,7 @@ describe("usePathContext / setPathContext", () => {
       retry: async () => {},
       suspend: async () => {},
       services: null,
+      showErrors: false,
     };
 
     setPathContext(ctx);
@@ -527,6 +528,7 @@ describe("usePathContext / setPathContext", () => {
       retry: async () => {},
       suspend: async () => {},
       services: null,
+      showErrors: false,
     });
 
     const ctx = usePathContext();

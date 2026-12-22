@@ -296,13 +296,9 @@ export interface PathShellActions {
 const PATH_CONTEXT_KEY = Symbol("pathwrite-context");
 
 /**
- * What step components receive from `usePathContext()`: everything `usePath()`
- * returns (derived from `UsePathReturn`, so the two cannot drift apart) plus
- * the `services` object given to `<PathShell>`.
- */
-/**
  * What `usePathContext()` hands a step component: everything `usePath()`
- * returns except `destroy`, plus the shell's `services`.
+ * returns except `destroy` (derived from `UsePathReturn`, so the two cannot
+ * drift apart), plus the shell's `services` and `showErrors`.
  *
  * `destroy` is deliberately excluded. It is the owner's handle on the
  * subscription, and the owner is whoever called `usePath()` — normally the
@@ -314,6 +310,13 @@ export interface PathContext<TData extends PathData = PathData, TServices = unkn
   "destroy"
 > {
   services: TServices;
+  /**
+   * Whether to show `fieldErrors` now: true once the user has attempted Next,
+   * after `validate()`, or while the shell's `validateWhen` prop is true. Read
+   * it rather than `snapshot.hasAttemptedNext`, so a nested shell's steps
+   * honour `validateWhen`.
+   */
+  readonly showErrors: boolean;
 }
 
 /**

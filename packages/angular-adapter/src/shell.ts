@@ -279,11 +279,7 @@ export class PathShellCompletionDirective {
         <!-- Validation messages — suppressed when validationDisplay="inline" -->
         <ul
           class="pw-shell__validation"
-          *ngIf="
-            validationDisplay !== 'inline' &&
-            (s.hasAttemptedNext || s.hasValidated) &&
-            fieldEntries(s).length > 0
-          "
+          *ngIf="validationDisplay !== 'inline' && facade.showErrors() && fieldEntries(s).length > 0"
         >
           <li
             *ngFor="let entry of fieldEntries(s); trackBy: trackByFieldKey"
@@ -312,7 +308,7 @@ export class PathShellCompletionDirective {
         <!-- Blocking error — guard returned { allowed: false, reason } -->
         <p
           class="pw-shell__blocking-error"
-          *ngIf="validationDisplay !== 'inline' && (s.hasAttemptedNext || s.hasValidated) && s.blockingError"
+          *ngIf="validationDisplay !== 'inline' && facade.showErrors() && s.blockingError"
         >
           {{ s.blockingError }}
         </p>
@@ -463,7 +459,7 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
   @Input() hideProgress = false;
   /** Hide the footer (navigation buttons). The error panel is still shown on async failure regardless of this input. */
   @Input() hideFooter = false;
-  /** When true, calls `validate()` on the facade so all steps show inline errors simultaneously. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. */
+  /** While true, the shell and its steps show errors (`usePathContext().showErrors()`) before the user attempts Next. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. It does not touch the engine. */
   @Input() validateWhen = false;
   /**
    * Arbitrary services object made available to all step components via
@@ -539,8 +535,8 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
     if (changes["engine"] && this.engine) {
       this.facade.adoptEngine(this.engine);
     }
-    if (changes["validateWhen"] && this.validateWhen) {
-      this.facade.validate();
+    if (changes["validateWhen"]) {
+      this.facade.validateWhen.set(this.validateWhen);
     }
     if (changes["services"]) {
       this.facade.services = this.services;
@@ -589,7 +585,6 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
       return false; // unusable state (e.g. the path definition changed): start fresh
     }
     this.started = true;
-    if (this.validateWhen) this.facade.validate();
     return true;
   }
 
@@ -610,15 +605,9 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
         if (stored.stepIndex > 0) restoreStepId = stored.stepId as string;
       }
     }
-    // ngOnChanges applied validateWhen before ngOnInit started the path, and
-    // start() resets the engine's validated flag — re-apply it once the path
-    // (and any restore jump) has settled.
-    this.facade
+    void this.facade
       .start(this.path, startData)
-      .then(() => (restoreStepId ? this.facade.goToStep(restoreStepId) : undefined))
-      .then(() => {
-        if (this.validateWhen) this.facade.validate();
-      });
+      .then(() => (restoreStepId ? this.facade.goToStep(restoreStepId) : undefined));
   }
 
   /**

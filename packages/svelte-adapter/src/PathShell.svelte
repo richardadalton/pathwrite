@@ -40,7 +40,7 @@
     hideProgress?: boolean;
     /** If true, hide the footer (navigation buttons). The error panel is still shown on async failure regardless of this prop. */
     hideFooter?: boolean;
-    /** When true, calls `validate()` on the engine so all steps show inline errors simultaneously. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. */
+    /** While true, the shell and its steps show errors (`usePathContext().showErrors`) before the user attempts Next. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. It does not touch the engine. */
     validateWhen?: boolean;
     /**
      * Shell layout mode:
@@ -199,6 +199,9 @@
     get services() {
       return services;
     },
+    get showErrors() {
+      return showErrors;
+    },
   });
 
   // Dev-mode warning: camelCase callback props are silently ignored in Svelte.
@@ -237,20 +240,10 @@
           if (stored.stepIndex > 0) restoreStepId = stored.stepId as string;
         }
       }
-      // start() resets the engine's validated flag, and validate() is a no-op
-      // while the first step's navigation is pending, so a validateWhen that
-      // is already true at mount is re-applied once the path (and any
-      // restore jump) has settled.
-      Promise.resolve(start(path, startData))
-        .then(() => (restoreStepId ? goToStep(restoreStepId) : undefined))
-        .then(() => {
-          if (validateWhen) validate();
-        });
+      void Promise.resolve(start(path, startData)).then(() =>
+        restoreStepId ? goToStep(restoreStepId) : undefined
+      );
     }
-  });
-
-  $effect(() => {
-    if (validateWhen) pathReturn.validate();
   });
 
   function warnMissingStep(key: string): void {
@@ -258,6 +251,9 @@
   }
 
   let snap = $derived(pathReturn.snapshot);
+  // Errors show once the user has attempted Next, after validate(), or while
+  // validateWhen is true.
+  let showErrors = $derived(validateWhen || (!!snap && (snap.hasAttemptedNext || snap.hasValidated)));
   let stepKey = $derived(snap ? `${snap.pathId}:${snap.formId ?? snap.stepId}` : "");
   let actions: PathShellActions = $derived({
     next,
@@ -394,7 +390,7 @@
     </div>
 
     <!-- Validation messages — suppressed when validationDisplay="inline" -->
-    {#if validationDisplay !== "inline" && (snap.hasAttemptedNext || snap.hasValidated) && Object.keys(snap.fieldErrors).length > 0}
+    {#if validationDisplay !== "inline" && showErrors && Object.keys(snap.fieldErrors).length > 0}
       <ul class="pw-shell__validation">
         {#each Object.entries(snap.fieldErrors) as [key, msg]}
           <li class="pw-shell__validation-item">
@@ -416,7 +412,7 @@
     {/if}
 
     <!-- Blocking error — guard returned { allowed: false, reason } -->
-    {#if validationDisplay !== "inline" && (snap.hasAttemptedNext || snap.hasValidated) && snap.blockingError}
+    {#if validationDisplay !== "inline" && showErrors && snap.blockingError}
       <p class="pw-shell__blocking-error">{snap.blockingError}</p>
     {/if}
 

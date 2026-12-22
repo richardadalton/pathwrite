@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mount, unmount, flushSync } from "svelte";
+import { PathEngine } from "@daltonr/pathwrite-core";
 import type { PathDefinition } from "@daltonr/pathwrite-core";
 import PathShell from "../src/PathShell.svelte";
 import StepA from "./fixtures/StepA.svelte";
 import StepB from "./fixtures/StepB.svelte";
+import ShowErrors from "./fixtures/ShowErrors.svelte";
+import { validateWhenProps } from "./fixtures/validate-when-props.svelte";
 
 // Mounted with Svelte's own mount() rather than @testing-library/svelte: that
 // library's props helper is itself a .svelte.js module under node_modules,
@@ -57,6 +60,63 @@ describe("PathShell (Svelte) — validateWhen true at mount", () => {
     await tick();
     expect(container.querySelector(".step-a")).not.toBeNull();
     expect(container.querySelector(".pw-shell__validation")).not.toBeNull();
+    expect(container.textContent).toContain("Required");
+  });
+});
+
+// validateWhen is a render input (N6): the shell passes it to its step
+// components as context.showErrors and reads it for its own summary. It never
+// calls validate(), so nothing depends on when the engine starts.
+describe("PathShell (Svelte) — validateWhen is a render input", () => {
+  const formPath: PathDefinition = {
+    id: "p",
+    steps: [
+      { id: "step-a", title: "Step A", fieldErrors: () => ({ name: "Required" }) },
+      { id: "step-b", title: "Step B" },
+    ],
+  };
+  const mountForm = (validateWhen: boolean, engine?: PathEngine) => {
+    const props = validateWhenProps(validateWhen, {
+      path: formPath,
+      ...(engine ? { engine } : {}),
+      validationDisplay: "summary",
+      steps: { "p:step-a": ShowErrors, "p:step-b": StepB },
+    });
+    render(props);
+    return props;
+  };
+  const show = () => container.querySelector('[data-testid="show"]')?.textContent;
+
+  it("shows errors on an engine started after mount, without touching the engine", async () => {
+    const engine = new PathEngine();
+    mountForm(true, engine);
+    await tick();
+    await engine.start(formPath);
+    await tick();
+
+    expect(container.textContent).toContain("Required");
+    expect(show()).toBe("true");
+    expect(engine.snapshot()!.hasValidated).toBe(false);
+  });
+
+  it("hides the errors again when validateWhen goes false", async () => {
+    const props = mountForm(true);
+    await tick();
+    expect(container.textContent).toContain("Required");
+
+    props.validateWhen = false;
+    await tick();
+    expect(container.textContent).not.toContain("Required");
+    expect(show()).toBe("false");
+  });
+
+  it("shows errors once the user attempts Next, with validateWhen false", async () => {
+    mountForm(false);
+    await tick();
+    expect(show()).toBe("false");
+    (container.querySelector(".pw-shell__btn--next") as HTMLButtonElement).click();
+    await tick();
+    expect(show()).toBe("true");
     expect(container.textContent).toContain("Required");
   });
 });
@@ -135,7 +195,6 @@ describe("PathShell (Svelte) — restoreKey remount fidelity", () => {
 // ---------------------------------------------------------------------------
 
 import LateEngineHost from "./fixtures/LateEngineHost.svelte";
-import { PathEngine } from "@daltonr/pathwrite-core";
 
 describe("PathShell (Svelte) — late engine prop", () => {
   it("shows the empty state until the engine arrives, then renders and drives that engine", async () => {

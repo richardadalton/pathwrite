@@ -151,6 +151,10 @@ The original analysis, for reference:
 
 **Breaks.** The type member, here and in the Angular adapter's copy (`packages/angular-adapter/src/index.ts:204`), and the tests that assert the `"retry"` phase sequence.
 
+### N6. `validateWhen` pushes a sticky flag into the engine (adapters): done, 2026-12-22
+
+**Done as recommended,** with one choice made: the context carries the derived `showErrors` (`hasAttemptedNext || hasValidated || validateWhen`), not the raw prop, so a step component reads one value instead of repeating the formula. The shells' summary and blocking error read it too, and so do React's `useField` and `FieldError`. Removed in all six shells: the effect (or watcher, or `ngOnChanges` branch) that called `validate()`, the ref, the re-apply after `start()` and after a restore. The tests found one more defect the re-apply had never covered: with an `engine` prop started after mount, `validate()` ran before there was a path and `validateWhen` was lost. Angular's shell writes the input into a `validateWhen` signal on the facade, the way it sets `services`; the facade's `showErrors` is computed from it. The five nested demos read the context value. `hasValidated` stays in the exported state, for apps that call `validate()`.
+
 ### N6. `validateWhen` pushes a sticky flag into the engine (adapters)
 
 **What it does.** The `validateWhen` prop says "show errors now". Each shell's effect turns it into an engine call, `validate()`, which sets `hasValidated`. Starting the path resets the flag, it is ignored while pending or completed, and it is never cleared when the prop goes false.

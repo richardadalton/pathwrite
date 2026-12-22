@@ -143,7 +143,7 @@ Step content is provided via `<ng-template pwStep="pathId:stepId">` directives i
 | `cancelLabel` | `string` | `"Cancel"` | Cancel button label. |
 | `hideCancel` | `boolean` | `false` | Hide the Cancel button. |
 | `services` | `unknown` | `null` | Arbitrary services object available to step components via `usePathContext<TData, TServices>().services`. |
-| `validateWhen` | `boolean` | `false` | When `true` (including already at mount), calls `validate()` on the facade so all steps show inline errors at once. Bind to the outer snapshot's `hasAttemptedNext` when this shell is nested inside a step of an outer shell. |
+| `validateWhen` | `boolean` | `false` | While `true` (including already at mount), the shell's summary and its steps show errors before the user attempts Next; step components read `usePathContext().showErrors()`. Bind to the outer snapshot's `hasAttemptedNext` when this shell is nested inside a step of an outer shell. It does not change the engine. |
 | `restoreKey` | `string` | — | When set, the shell automatically saves its full state (data + active step) into the nearest outer `<pw-shell>`'s data under this key on every change, and restores from it on remount. No-op on a top-level shell. The stored value also carries the inner engine's serialized state, so a remount restores in place: no `onEnter` / `onLeave` re-run, attempted / visited state kept. |
 
 ### Outputs
@@ -217,7 +217,7 @@ export class DetailsStepComponent {
 }
 ```
 
-`validate()` is not on this object — bind the shell's `[validateWhen]` input, or call `inject(PathFacade).validate()` directly.
+It also carries `showErrors`, a signal that is true once the user has attempted Next, after `validate()`, or while the shell's `[validateWhen]` input is true. Gate inline errors on it rather than on `snapshot().hasAttemptedNext`, so a nested shell's steps honour `[validateWhen]`.
 
 ### Passing services to step components
 
@@ -246,7 +246,7 @@ export class DetailsStepComponent {
 
 ### Nested shells and `validateWhen`
 
-When `<pw-shell>` is nested inside a step of an outer shell, bind `[validateWhen]` to the outer snapshot's `hasAttemptedNext`. This triggers `validate()` on the inner engine when the outer shell's user attempts to proceed, surfacing all inner field errors at once:
+When `<pw-shell>` is nested inside a step of an outer shell, bind `[validateWhen]` to the outer snapshot's `hasAttemptedNext`. When the user attempts to proceed in the outer shell, the inner shell's summary and its steps show all their errors at once; a step component gates its own error display on `usePathContext().showErrors()`:
 
 ```typescript
 @Component({

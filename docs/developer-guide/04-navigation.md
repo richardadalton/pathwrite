@@ -207,7 +207,7 @@ Pressing Next on an invalid step does not navigate: it marks the step attempted,
 **If you want "disabled until valid".** It works only when the user can see why without pressing anything, so show the errors from the start and disable on `fieldErrors`, which are shown beside each field:
 
 ```tsx
-// validateWhen sets hasValidated, so the shell shows every field error at once.
+// validateWhen shows every field error from the start.
 <PathShell
   path={signup}
   validateWhen

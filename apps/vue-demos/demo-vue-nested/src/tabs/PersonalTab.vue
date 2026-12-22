@@ -4,9 +4,8 @@ import { usePathContext } from "@daltonr/pathwrite-vue";
 import type { EmployeeDetails } from "../employee-details";
 import TabBar from "./TabBar.vue";
 
-const { snapshot, setData } = usePathContext<EmployeeDetails>();
+const { snapshot, setData, showErrors } = usePathContext<EmployeeDetails>();
 
-const showErrors = computed(() => snapshot.value.hasAttemptedNext || snapshot.value.hasValidated);
 const errors = computed(() => (showErrors.value ? snapshot.value.fieldErrors : {}));
 </script>
 

@@ -182,7 +182,7 @@ The navigation buttons have sensible defaults. Override them all individually:
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `validationDisplay` | `"summary" \| "inline" \| "both"` | `"summary"` | `"summary"`: shell renders a labeled error list below the step body after Next is clicked. `"inline"`: suppress the summary — handle errors inside your step component instead. `"both"`: render both. |
-| `validateWhen` | `boolean` | `false` | When `true`, calls `validate()` on the engine so all steps show inline errors simultaneously. Useful when this shell is nested inside a step of an outer shell — bind to the outer `snapshot.hasAttemptedNext`. |
+| `validateWhen` | `boolean` | `false` | While `true` (including already at mount), the shell's summary and its steps show errors before the user attempts Next; step components read `usePathContext().showErrors`. Bind to the outer snapshot's `hasAttemptedNext` when this shell is nested inside a step of an outer shell. It does not change the engine. |
 
 ### Services prop
 
@@ -344,6 +344,8 @@ function OfficeStep() {
 ```
 
 `usePathContext` throws at runtime if called outside of a `PathShell` or `PathProvider`. This is intentional — it is a programming error that should be caught during development, not silently produce a null value.
+
+`usePathContext()` also returns `showErrors`: whether to show field errors now. It is true once the user has attempted Next on the step, after `validate()`, or while the shell's `validateWhen` prop is true. Gate inline errors on `showErrors` rather than on `snapshot.hasAttemptedNext`, so a step inside a nested shell shows its errors when the outer step is attempted. (Vue: a computed ref; Solid, Angular: call it.)
 
 ### When you do not want PathShell
 

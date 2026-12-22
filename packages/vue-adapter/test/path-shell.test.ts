@@ -710,6 +710,78 @@ describe("PathShell (Vue) — validateWhen true at mount", () => {
   });
 });
 
+// validateWhen is a render input (N6): the shell passes it to its step
+// components as context.showErrors and reads it for its own summary. It never
+// calls validate(), so nothing depends on when the engine starts.
+describe("PathShell (Vue) — validateWhen is a render input", () => {
+  const formPath: PathDefinition = {
+    id: "p",
+    steps: [
+      { id: "step-a", title: "Step A", fieldErrors: () => ({ name: "Required" }) },
+      { id: "step-b", title: "Step B" },
+    ],
+  };
+  const StepA = defineComponent({
+    setup() {
+      const { showErrors } = usePathContext();
+      return () => h("div", { "data-testid": "show" }, String(showErrors.value));
+    },
+  });
+  function mountForm(props: Record<string, unknown>) {
+    const vw = shallowRef(props.validateWhen as boolean);
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          return () =>
+            h(
+              PathShell,
+              { path: formPath, validationDisplay: "summary", ...props, validateWhen: vw.value },
+              { "p:step-a": () => h(StepA), "p:step-b": () => h("div", "B") }
+            );
+        },
+      }),
+      { attachTo: document.body }
+    );
+    return { wrapper, vw };
+  }
+  const show = (w: VueWrapper) => w.find('[data-testid="show"]').text();
+
+  it("shows errors on an engine started after mount, without touching the engine", async () => {
+    const engine = new PathEngine();
+    const { wrapper } = mountForm({ engine, validateWhen: true });
+    await engine.start(formPath);
+    await settled(wrapper);
+
+    expect(wrapper.text()).toContain("Required");
+    expect(show(wrapper)).toBe("true");
+    expect(engine.snapshot()!.hasValidated).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("hides the errors again when validateWhen goes false", async () => {
+    const { wrapper, vw } = mountForm({ validateWhen: true });
+    await settled(wrapper);
+    expect(wrapper.text()).toContain("Required");
+
+    vw.value = false;
+    await settled(wrapper);
+    expect(wrapper.text()).not.toContain("Required");
+    expect(show(wrapper)).toBe("false");
+    wrapper.unmount();
+  });
+
+  it("shows errors once the user attempts Next, with validateWhen false", async () => {
+    const { wrapper } = mountForm({ validateWhen: false });
+    await settled(wrapper);
+    expect(show(wrapper)).toBe("false");
+    await wrapper.find(".pw-shell__btn--next").trigger("click");
+    await settled(wrapper);
+    expect(show(wrapper)).toBe("true");
+    expect(wrapper.text()).toContain("Required");
+    wrapper.unmount();
+  });
+});
+
 // ---------------------------------------------------------------------------
 // restoreKey — remount restores without re-running hooks or losing state
 // ---------------------------------------------------------------------------

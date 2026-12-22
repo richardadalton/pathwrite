@@ -145,8 +145,7 @@ export class DetailsStepComponent {
 | `suspend()` | `Promise<void>` | Pause with intent to return, preserving all state. Emits `suspended`. |
 | `validate()` | `void` | Mark the engine validated so every step shows inline errors without navigating. |
 | `services` | `TServices` | Services object passed to the nearest `<pw-shell>` via `[services]`. |
-
-`validate()` is not part of this object. To trigger inline errors on every step at once, bind the shell's `[validateWhen]` input, or call `inject(PathFacade).validate()` on the facade directly.
+| `showErrors` | `Signal<boolean>` | Whether to show field errors now: true once the user has attempted Next, after `validate()`, or while the shell's `[validateWhen]` input is true. Gate inline errors on it. |
 
 ### Reading step data without local state
 
@@ -192,9 +191,7 @@ export class DetailsStepComponent {
 
 ### Nested shells — wiring `validateWhen` in Angular
 
-When an inner `<pw-shell>` is nested inside a step of an outer `<pw-shell>`, you need to propagate the outer shell's `hasAttemptedNext` into the inner shell's `[validateWhen]` input. This triggers `validate()` on the inner engine when the user tries to submit the outer shell, surfacing all inner field errors at once.
-
-**Option 1 — signal binding (recommended for signal-based components):**
+When an inner `<pw-shell>` is nested inside a step of an outer `<pw-shell>`, propagate the outer shell's `hasAttemptedNext` into the inner shell's `[validateWhen]` input. When the user tries to submit the outer shell, the inner shell's summary and its steps show all their errors at once. Inside the inner shell, step components gate their errors on `usePathContext().showErrors()`:
 
 ```typescript
 @Component({
@@ -220,24 +217,6 @@ export class ContactStepComponent {
 }
 ```
 
-**Option 2 — `effect()` (when the inner shell is driven manually rather than via `<pw-shell>`):**
-
-```typescript
-export class ContactStepComponent {
-  private readonly outerFacade = inject(PathFacade);
-  private readonly innerFacade = inject(PathFacade); // inner shell's scoped instance
-
-  constructor() {
-    effect(() => {
-      if (this.outerFacade.stateSignal()?.hasAttemptedNext) {
-        this.innerFacade.validate();
-      }
-    });
-  }
-}
-```
-
-Option 1 is simpler and preferred whenever you use `<pw-shell>` for both shells.
 
 ---
 
@@ -350,7 +329,7 @@ Each `<ng-template pwStep="<pathId>:<stepId>">` is rendered when it matches the 
 | `hideCancel` | `boolean` | `false` | Hide the Cancel button. |
 | `hideProgress` | `boolean` | `false` | Hide the progress indicator. Also hidden automatically for single-step top-level paths. |
 | `hideFooter` | `boolean` | `false` | Hide the footer (navigation buttons). The error panel is still shown on async failure. |
-| `validateWhen` | `boolean` | `false` | When `true` (including already at mount), calls `validate()` on the facade so all steps show inline errors at once. Bind to the outer snapshot's `hasAttemptedNext` when this shell is nested inside a step of an outer shell. |
+| `validateWhen` | `boolean` | `false` | While `true` (including already at mount), the shell's summary and its steps show errors before the user attempts Next; step components read `usePathContext().showErrors()`. Bind to the outer snapshot's `hasAttemptedNext` when this shell is nested inside a step of an outer shell. It does not change the engine. |
 | `layout` | `"wizard" \| "form" \| "auto" \| "tabs"` | `"auto"` | `"wizard"`: Back on left, Cancel+Submit on right. `"form"`: Cancel on left, Submit on right, no Back. `"tabs"`: No progress header or footer — for tabbed interfaces. `"auto"` picks `"form"` for single-step paths. |
 | `validationDisplay` | `"summary" \| "inline" \| "both"` | `"summary"` | Where `fieldErrors` are rendered. `"inline"` suppresses the shell's list so step components render errors themselves. |
 | `progressLayout` | `"merged" \| "split" \| "rootOnly" \| "activeOnly"` | `"merged"` | How the root and sub-path progress bars are arranged while a sub-path is active. |

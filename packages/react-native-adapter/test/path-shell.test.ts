@@ -7,6 +7,7 @@
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, act, cleanup } from "@testing-library/react";
+import { PathEngine } from "@daltonr/pathwrite-core";
 import type { PathDefinition } from "@daltonr/pathwrite-core";
 import { PathShell, usePathContext } from "../src/index";
 
@@ -133,6 +134,57 @@ describe("PathShell (React Native) — validateWhen true at mount", () => {
       ],
     };
     await renderShell(path, { validateWhen: true, validationDisplay: "summary" });
+    expect(screen.getByText("Required")).not.toBeNull();
+  });
+});
+
+// validateWhen is a render input (N6): the shell passes it to its step
+// components as context.showErrors and reads it for its own summary. It never
+// calls validate(), so nothing depends on when the engine starts.
+describe("PathShell (React Native) — validateWhen is a render input", () => {
+  const formPath: PathDefinition = {
+    id: "p",
+    steps: [
+      { id: "step-a", title: "Step A", fieldErrors: () => ({ name: "Required" }) },
+      { id: "step-b", title: "Step B" },
+    ],
+  };
+  function StepA() {
+    const { showErrors } = usePathContext();
+    return createElement("span", { "data-testid": "show" }, String(showErrors));
+  }
+  const shell = (props: Record<string, unknown>) =>
+    createElement(PathShell, {
+      path: formPath,
+      validationDisplay: "summary",
+      steps: { "p:step-a": createElement(StepA), "p:step-b": createElement("span", null, "B") },
+      ...props,
+    } as never);
+
+  it("shows errors on an engine started after mount, without touching the engine", async () => {
+    const engine = new PathEngine();
+    await act(async () => render(shell({ engine, validateWhen: true })));
+    await act(() => engine.start(formPath));
+
+    expect(screen.getByText("Required")).not.toBeNull();
+    expect(screen.getByTestId("show").textContent).toBe("true");
+    expect(engine.snapshot()!.hasValidated).toBe(false);
+  });
+
+  it("hides the errors again when validateWhen goes false", async () => {
+    const { rerender } = await act(async () => render(shell({ validateWhen: true })));
+    expect(screen.getByText("Required")).not.toBeNull();
+
+    await act(async () => rerender(shell({ validateWhen: false })));
+    expect(screen.queryByText("Required")).toBeNull();
+    expect(screen.getByTestId("show").textContent).toBe("false");
+  });
+
+  it("shows errors once the user attempts Next, with validateWhen false", async () => {
+    await act(async () => render(shell({ validateWhen: false })));
+    expect(screen.getByTestId("show").textContent).toBe("false");
+    await act(async () => nextButton().click());
+    expect(screen.getByTestId("show").textContent).toBe("true");
     expect(screen.getByText("Required")).not.toBeNull();
   });
 });

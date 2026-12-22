@@ -2,8 +2,8 @@
 import { createElement } from "react";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { render, screen, act, cleanup } from "@testing-library/react";
-import { PathDefinition, PathSnapshot, StepChoice } from "@daltonr/pathwrite-core";
-import { PathShell, PathShellActions, usePathContext } from "../src/index";
+import { PathDefinition, PathEngine, PathSnapshot, StepChoice } from "@daltonr/pathwrite-core";
+import { FieldError, PathShell, PathShellActions, useField, usePathContext } from "../src/index";
 
 afterEach(() => cleanup());
 
@@ -777,6 +777,80 @@ describe("PathShell — validateWhen", () => {
       )
     );
     expect(screen.getByText("Required")).toBeTruthy();
+  });
+});
+
+// validateWhen is a render input (N6): the shell passes it to its step
+// components as context.showErrors and reads it for its own summary. It never
+// calls validate(), so nothing depends on when the engine starts.
+describe("PathShell — validateWhen is a render input", () => {
+  const formPath: PathDefinition = {
+    id: "p",
+    steps: [
+      { id: "step-a", title: "Step A", fieldErrors: () => ({ name: "Required" }) },
+      { id: "step-b", title: "Step B" },
+    ],
+  };
+  function StepA() {
+    const { showErrors } = usePathContext();
+    return createElement("div", { "data-testid": "show" }, String(showErrors));
+  }
+  const shell = (props: Record<string, unknown>) =>
+    createElement(PathShell, {
+      path: formPath,
+      validationDisplay: "summary",
+      steps: { "p:step-a": createElement(StepA), "p:step-b": createElement("div", null, "B") },
+      ...props,
+    } as never);
+
+  it("shows errors on an engine started after mount, without touching the engine", async () => {
+    const engine = new PathEngine();
+    await act(async () => render(shell({ engine, validateWhen: true })));
+    await act(() => engine.start(formPath));
+
+    expect(screen.getByText("Required")).toBeTruthy();
+    expect(screen.getByTestId("show").textContent).toBe("true");
+    expect(engine.snapshot()!.hasValidated).toBe(false);
+  });
+
+  it("hides the errors again when validateWhen goes false", async () => {
+    const { rerender } = await act(async () => render(shell({ validateWhen: true })));
+    expect(screen.getByText("Required")).toBeTruthy();
+
+    await act(async () => rerender(shell({ validateWhen: false })));
+    expect(screen.queryByText("Required")).toBeNull();
+    expect(screen.getByTestId("show").textContent).toBe("false");
+  });
+
+  it("shows errors once the user attempts Next, with validateWhen false", async () => {
+    await act(async () => render(shell({ validateWhen: false })));
+    expect(screen.getByTestId("show").textContent).toBe("false");
+    await act(async () => screen.getByText("Next").click());
+    expect(screen.getByTestId("show").textContent).toBe("true");
+    expect(screen.getByText("Required")).toBeTruthy();
+  });
+
+  it("useField and FieldError show the error under validateWhen", async () => {
+    function Field() {
+      const name = useField<{ name: string }, "name">("name");
+      return createElement(
+        "div",
+        null,
+        createElement("span", { "data-testid": "use-field" }, name.error ?? "none"),
+        createElement(FieldError, { field: "name" })
+      );
+    }
+    await act(async () =>
+      render(
+        shell({
+          validateWhen: true,
+          validationDisplay: "inline",
+          steps: { "p:step-a": createElement(Field), "p:step-b": createElement("div", null, "B") },
+        })
+      )
+    );
+    expect(screen.getByTestId("use-field").textContent).toBe("Required");
+    expect(document.querySelector(".pw-field-error")?.textContent).toBe("Required");
   });
 });
 

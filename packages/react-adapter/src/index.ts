@@ -261,6 +261,17 @@ export function usePath<TData extends PathData = PathData>(
 interface PathContextValue {
   path: UsePathReturn;
   services: unknown;
+  /** The shell's `validateWhen` prop; false under `PathProvider`. */
+  validateWhen: boolean;
+}
+
+/**
+ * Whether step components should show `fieldErrors` and `blockingError` now:
+ * once the user has attempted Next, after `validate()`, or while the shell's
+ * `validateWhen` prop is true.
+ */
+function errorsShown(snapshot: PathSnapshot | null, validateWhen: boolean): boolean {
+  return validateWhen || (!!snapshot && (snapshot.hasAttemptedNext || snapshot.hasValidated));
 }
 
 const PathContext = createContext<PathContextValue | null>(null);
@@ -301,7 +312,7 @@ export function PathProvider({
   }, []);
   return createElement(
     PathContext.Provider,
-    { value: { path, services: services ?? null } },
+    { value: { path, services: services ?? null, validateWhen: false } },
     path.snapshot ? children : fallback
   );
 }
@@ -309,6 +320,11 @@ export function PathProvider({
 /**
  * Access the nearest `PathProvider`'s path instance and optional services object.
  * Throws if used outside of a `<PathProvider>` or `<PathShell>`.
+ *
+ * `showErrors` says whether to show `fieldErrors` now: true once the user has
+ * attempted Next, after `validate()`, or while the shell's `validateWhen` prop
+ * is true. Read it rather than `snapshot.hasAttemptedNext`, so a nested shell's
+ * steps honour `validateWhen`.
  *
  * Both generics are type-level assertions, not runtime guarantees:
  * - `TData` narrows `snapshot.data`
@@ -325,7 +341,7 @@ export function PathProvider({
 export function usePathContext<TData extends PathData = PathData, TServices = unknown>(): Omit<
   UsePathReturn<TData>,
   "snapshot"
-> & { snapshot: PathSnapshot<TData>; services: TServices } {
+> & { snapshot: PathSnapshot<TData>; services: TServices; showErrors: boolean } {
   const ctx = useContext(PathContext);
   if (ctx === null) {
     throw new Error("usePathContext must be used within a <PathProvider>.");
@@ -339,6 +355,7 @@ export function usePathContext<TData extends PathData = PathData, TServices = un
       services: TServices;
     }),
     services: ctx.services as TServices,
+    showErrors: errorsShown(ctx.path.snapshot, ctx.validateWhen),
   };
 }
 
@@ -367,8 +384,8 @@ export function usePathContext<TData extends PathData = PathData, TServices = un
  *
  * - `value` is always a `string` (falls back to `""` when the data key is unset).
  * - `onChange` calls `setData(field, e.target.value)`.
- * - `error` is the field's error message once the user has attempted to advance
- *   (or `validate()` has been called), otherwise `undefined`.
+ * - `error` is the field's error message once errors are shown (see
+ *   `usePathContext().showErrors`), otherwise `undefined`.
  * - `warning` is the field's warning message (shown immediately, no gate).
  *
  * For inputs that need a value transform (e.g. `.trim()`, `Number()`) keep
@@ -384,7 +401,7 @@ export function useField<TData extends PathData, K extends string & keyof TData>
   error: string | undefined;
   warning: string | undefined;
 } {
-  const { snapshot, setData } = usePathContext<TData>();
+  const { snapshot, setData, showErrors } = usePathContext<TData>();
   const onChange = useCallback(
     (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
       setData(field, e.target.value as TData[K]);
@@ -392,7 +409,6 @@ export function useField<TData extends PathData, K extends string & keyof TData>
     // field is a string literal at the call site and never changes; setData is stable
     [field, setData]
   );
-  const showErrors = snapshot.hasAttemptedNext || snapshot.hasValidated;
   return {
     value: String(snapshot.data[field] ?? ""),
     onChange,
@@ -404,8 +420,8 @@ export function useField<TData extends PathData, K extends string & keyof TData>
 /**
  * Renders the field-level error or warning message for a named field.
  *
- * Error is only shown after the user has attempted to advance (or `validate()`
- * has been called). Warning is shown immediately.
+ * Error is shown once errors are shown (see `usePathContext().showErrors`).
+ * Warning is shown immediately.
  *
  * ```tsx
  * <input type="text" {...name} />
@@ -417,7 +433,7 @@ export function useField<TData extends PathData, K extends string & keyof TData>
  * Must be called inside a `<PathShell>` or `<PathProvider>`.
  */
 export function FieldError({ field, className }: { field: string; className?: string }): ReactElement | null {
-  const { snapshot } = usePathContext();
+  const { snapshot, showErrors } = usePathContext();
   const inlineCtx = useContext(InlineFieldsContext);
 
   // Register this field with the shell so it's excluded from the summary box.
@@ -429,7 +445,6 @@ export function FieldError({ field, className }: { field: string; className?: st
     return () => inlineCtx?.unclaim(field);
   }, [field, inlineCtx]);
 
-  const showErrors = snapshot.hasAttemptedNext || snapshot.hasValidated;
   const error = showErrors ? snapshot.fieldErrors[field] : undefined;
   const warning = snapshot.fieldWarnings[field];
   if (error) return createElement("span", { className: cls("pw-field-error", className) }, error);
@@ -518,7 +533,7 @@ export interface PathShellProps {
   hideProgress?: boolean;
   /** If true, hide the footer (navigation buttons). Defaults to `false`. The error panel is still shown on async failure regardless of this prop. */
   hideFooter?: boolean;
-  /** When true, calls `validate()` on the engine so all steps show inline errors simultaneously. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. */
+  /** While true, the shell and its steps show errors (`usePathContext().showErrors`) before the user attempts Next. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. It does not touch the engine. */
   validateWhen?: boolean;
   /**
    * Shell layout mode:
@@ -696,19 +711,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     restart,
     retry,
     suspend,
-    validate,
   } = pathReturn;
-
-  useEffect(() => {
-    if (validateWhen) validate();
-  }, [validateWhen, validate]);
-  // The effect above runs before the mount start() below, and start() resets
-  // the engine's validated flag — so a validateWhen that is already true at
-  // mount has to be re-applied once the path (and any restore jump) has
-  // settled. Read the latest value through a ref: the prop may have changed
-  // by the time start() resolves.
-  const validateWhenRef = useRef(validateWhen);
-  validateWhenRef.current = validateWhen;
 
   useImperativeHandle(ref, () => ({
     restart: () => restart(),
@@ -729,11 +732,9 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
           if (stored.stepIndex > 0) restoreStepId = stored.stepId as string;
         }
       }
-      Promise.resolve(start(pathDef, startData))
-        .then(() => (restoreStepId ? goToStep(restoreStepId) : undefined))
-        .then(() => {
-          if (validateWhenRef.current) validate();
-        });
+      void Promise.resolve(start(pathDef, startData)).then(() =>
+        restoreStepId ? goToStep(restoreStepId) : undefined
+      );
     }
   }, []);
 
@@ -743,7 +744,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     ? (steps[`${snapshot.pathId}:${snapshot.formId ?? snapshot.stepId}`] ?? null)
     : null;
 
-  const contextValue: PathContextValue = { path: pathReturn, services: services ?? null };
+  const contextValue: PathContextValue = { path: pathReturn, services: services ?? null, validateWhen };
 
   const effectiveHideProgress = hideProgress || layout === "tabs";
   const effectiveHideFooter = hideFooter || layout === "tabs";
@@ -838,6 +839,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
       ? true
       : (snapshot.stepCount > 1 || snapshot.nestingLevel > 0) && progressLayout !== "rootOnly");
 
+  const showErrors = errorsShown(snapshot, validateWhen);
   // Field errors/warnings not claimed by a <FieldError /> go into the summary box.
   const summaryErrors = Object.fromEntries(
     Object.entries(snapshot.fieldErrors).filter(([k]) => !claimedFields.has(k))
@@ -872,7 +874,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
         createElement("div", { className: "pw-shell__body" }, stepContent),
         // Validation messages — suppressed when validationDisplay="inline", or when all fields are claimed inline
         validationDisplay !== "inline" &&
-          (snapshot.hasAttemptedNext || snapshot.hasValidated) &&
+          showErrors &&
           Object.keys(summaryErrors).length > 0 &&
           createElement(
             "ul",
@@ -905,7 +907,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
           ),
         // Blocking error — guard returned { allowed: false, reason }
         validationDisplay !== "inline" &&
-          (snapshot.hasAttemptedNext || snapshot.hasValidated) &&
+          showErrors &&
           snapshot.blockingError &&
           createElement("p", { className: "pw-shell__blocking-error" }, snapshot.blockingError),
         // Error panel — replaces footer when an async operation has failed
