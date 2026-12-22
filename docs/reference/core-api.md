@@ -17,6 +17,8 @@ interface PathSnapshot<TData = PathData> { ... }
 | Property | Type | Description |
 |---|---|---|
 | `pathId` | `string` | ID of the active path. |
+| `runId` | `number` | Identifies this run of the path. A path or sub-path gets a new one each time it starts and keeps it until it ends, so two runs of the same path can be told apart. Not saved: a restored path has a new one. Do not render it, because a server and a browser would differ. |
+| `confirmCancel` | `string \| undefined` | The active path's [`confirmCancel`](#top-level-options) question, if its definition has one. |
 | `stepId` | `string` | ID of the current step. |
 | `stepTitle` | `string \| undefined` | Value of `step.title`, if defined. |
 | `stepMeta` | `Record<string, unknown> \| undefined` | Value of `step.meta`, if defined. |
@@ -124,6 +126,7 @@ Available as `snapshot.rootProgress` when `nestingLevel > 0`. Always reflects th
 | `steps` | `(PathStep<TData> \| StepChoice<TData>)[]` | required | Ordered array of step definitions. A [`StepChoice`](#stepchoice) slot picks one of several inner steps at entry time. |
 | `onComplete` | `(data: TData) => void \| Promise<void>` | — | Called when the top-level path completes (user advances past the last step). Can be async — `pending.phase` is `"completing"` while it runs. Not called for sub-paths; see `onSubPathComplete` on the parent step. |
 | `onCancel` | `(data: TData) => void \| Promise<void>` | — | Called when the top-level path is cancelled via `cancel()`. Not called for sub-paths; see `onSubPathCancel` on the parent step. |
+| `confirmCancel` | `string` | — | The question a `PathShell` asks before its Cancel button cancels this path. Without it, Cancel is immediate. A sub-path is asked about only if its own definition has one. The engine does not act on it: `cancel()` never asks. See [`confirmThenCancel`](#confirmthencancelengine-confirm). |
 | `completionBehaviour` | `"stayOnFinal" \| "dismiss" \| "reset"` | `"stayOnFinal"` | Controls engine state after completion. See below. |
 
 ### `completionBehaviour`
@@ -360,6 +363,8 @@ engine.cancel(): Promise<void>
 ```
 
 Cancel the active path or sub-path. Only acts when no navigation is pending and the path has not completed; otherwise the call is dropped.
+
+`cancel()` never asks for confirmation, even when the path has a `confirmCancel` question. To ask first, use [`confirmThenCancel`](#confirmthencancelengine-confirm).
 
 For a top-level path: clears the engine (`snapshot()` becomes `null`), emits `cancelled`, then awaits `onCancel` if defined.
 
@@ -700,6 +705,31 @@ The `ObserverStrategy` values and when `matchesStrategy` returns `true` for each
 | `"onSubPathComplete"` | A `"resumed"` event (a sub-path finished and the parent resumed — not a cancel) |
 | `"onComplete"` | A `"completed"` event |
 | `"manual"` | Never — caller decides when to save |
+
+---
+
+### `confirmThenCancel(engine, confirm)`
+
+```typescript
+function confirmThenCancel<TData extends PathData = PathData>(
+  engine: PathEngine<TData>,
+  confirm: (message: string, snapshot: PathSnapshot<TData>) => boolean | Promise<boolean>
+): Promise<void>
+```
+
+Cancels the active path, asking its `confirmCancel` question first. This is what the Cancel button in every `PathShell` does. Call it from a Cancel button of your own that should ask the same question. Every adapter re-exports it.
+
+- A path with no `confirmCancel` is cancelled at once, and `confirm` is not called.
+- Only `true` cancels. If `confirm` throws or rejects, the error is logged and the path is kept.
+- The answer applies only to the run that was asked about. If that run has ended by the time the user says yes, nothing is cancelled.
+- While a question is open, asking again about the same run does nothing.
+- Like `cancel()`, it does nothing while a navigation is pending or once the path has completed. That applies both when it is called and when the answer arrives.
+
+```typescript
+await confirmThenCancel(engine, (message) => window.confirm(message));
+```
+
+If you are writing a shell, `createCancelPrompt(onChange)` holds the state behind the built-in Keep / Discard panel, and `cancelQuestionApplies(question, snapshot)` says whether to draw it. Both are exported from core.
 
 ---
 

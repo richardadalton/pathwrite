@@ -258,6 +258,15 @@ export interface PathDefinition<TData extends PathData = PathData> {
    */
   onCancel?(data: TData): void | Promise<void>;
   /**
+   * The question a shell asks before its Cancel button cancels this path, such
+   * as `"Discard this application?"`. Without it, Cancel is immediate. A
+   * sub-path is asked about only if its own definition says so.
+   *
+   * The engine does not act on it: `cancel()` never asks. See
+   * `confirmThenCancel()`.
+   */
+  confirmCancel?: string;
+  /**
    * Controls what happens after the path completes (i.e. after `onComplete` resolves).
    *
    * - `"stayOnFinal"` *(default)* — the engine remains on the last step with
@@ -349,6 +358,15 @@ export interface RootProgress {
 
 export interface PathSnapshot<TData extends PathData = PathData> {
   pathId: string;
+  /**
+   * Identifies this run of the path. A path or sub-path gets a new one each
+   * time it starts, and keeps it until it ends, so it tells apart two runs that
+   * share a `pathId`. Unique across engines on the page. Not saved: a restored
+   * path has a new one. Do not render it, as a server and a browser would differ.
+   */
+  runId: number;
+  /** The active path's `confirmCancel` question, if its definition has one. */
+  confirmCancel?: string;
   stepId: string;
   stepTitle?: string;
   stepMeta?: Record<string, unknown>;
@@ -626,6 +644,8 @@ export interface PathEngineOptions<TData extends PathData = PathData> {
 }
 
 interface ActivePath {
+  /** See `PathSnapshot.runId`. A draft keeps its original's. */
+  runId: number;
   definition: PathDefinition;
   currentStepIndex: number;
   data: PathData;
@@ -647,6 +667,9 @@ interface ActivePath {
    */
   attemptedNextSteps: Set<string>;
 }
+
+let lastRunId = 0;
+const newRunId = () => ++lastRunId;
 
 function isStepChoice(item: PathStep | StepChoice): item is StepChoice {
   return "select" in item && "steps" in item;
@@ -840,6 +863,7 @@ export class PathEngine<TData extends PathData = PathData> {
         );
       }
       engine.pathStack.push({
+        runId: newRunId(),
         definition,
         currentStepIndex: clampIndex(definition, stackItem.currentStepIndex),
         data: { ...stackItem.data },
@@ -859,6 +883,7 @@ export class PathEngine<TData extends PathData = PathData> {
     }
 
     engine.activePath = {
+      runId: newRunId(),
       definition: activeDefinition,
       currentStepIndex: clampIndex(activeDefinition, state.currentStepIndex),
       data: { ...state.data },
@@ -1333,6 +1358,8 @@ export class PathEngine<TData extends PathData = PathData> {
 
     return {
       pathId: active.definition.id,
+      runId: active.runId,
+      confirmCancel: active.definition.confirmCancel,
       stepId: item.id,
       stepTitle: effectiveStep.title ?? item.title,
       stepMeta: effectiveStep.meta ?? item.meta,
@@ -2051,6 +2078,7 @@ export class PathEngine<TData extends PathData = PathData> {
 
   private static newActivePath(path: PathDefinition, initialData: PathData): ActivePath {
     return {
+      runId: newRunId(),
       definition: path,
       currentStepIndex: 0,
       data: { ...initialData },
@@ -2520,4 +2548,116 @@ export function defineServices<T extends Record<string, AnyFn>>(
   };
 
   return wrapped as DefinedServices<T>;
+}
+
+// ---------------------------------------------------------------------------
+// Confirming a cancel
+// ---------------------------------------------------------------------------
+
+/** Questions waiting for an answer, by engine and then by the run they are about. */
+const openQuestions = new WeakMap<object, Map<number, Promise<void>>>();
+
+/**
+ * Cancels the active path, first asking its `confirmCancel` question if it has
+ * one. The shells' own Cancel buttons use this; call it from a Cancel button
+ * of your own to ask the same question.
+ *
+ * `confirm` shows the question and answers it. Only `true` cancels: any other
+ * answer, or a `confirm` that throws, leaves the path alone.
+ *
+ * A "yes" is for the run that was asked about. If that run is not the active
+ * one when the answer arrives, because it ended or a sub-path is open over it,
+ * nothing is cancelled. Neither is it while a navigation is in flight, when
+ * `cancel()` would be dropped too.
+ *
+ * Calling it again while a run's question is open does not ask twice.
+ */
+export function confirmThenCancel<TData extends PathData = PathData>(
+  engine: PathEngine<TData>,
+  confirm: (message: string, snapshot: PathSnapshot<TData>) => boolean | Promise<boolean>
+): Promise<void> {
+  const snapshot = engine.snapshot();
+  if (!snapshot || snapshot.pending || snapshot.status === "completed") return Promise.resolve();
+  const { runId, confirmCancel: message } = snapshot;
+  if (message === undefined) return engine.cancel();
+
+  const questions = openQuestions.get(engine) ?? new Map<number, Promise<void>>();
+  openQuestions.set(engine, questions);
+  const open = questions.get(runId);
+  if (open) return open;
+
+  const ask = async () => {
+    let answer: unknown;
+    try {
+      answer = await confirm(message, snapshot);
+    } catch (err) {
+      console.error("[pathwrite] confirm failed, so the path was not cancelled:", err);
+    }
+    // Compared and cancelled without waiting in between, so it is this run.
+    if (answer === true && engine.snapshot()?.runId === runId) await engine.cancel();
+  };
+  // Cleared here rather than in ask(): a confirm that throws at once finishes
+  // ask() before the question is recorded, which would leave it open for good.
+  const question = ask().finally(() => questions.delete(runId));
+  questions.set(runId, question);
+  return question;
+}
+
+/** A question a shell is showing in place of its footer. */
+export interface CancelQuestion {
+  message: string;
+  /** The run it is about. */
+  runId: number;
+}
+
+/** Holds the question a shell shows when the app supplies no `confirm`. See `createCancelPrompt()`. */
+export interface CancelPrompt {
+  /** Shows the question. Pass this to `confirmThenCancel()` as its `confirm`. */
+  ask: (message: string, snapshot: { runId: number }) => Promise<boolean>;
+  /** Answers the question and takes it down. Does nothing if none is showing. */
+  answer: (yes: boolean) => void;
+  /**
+   * Takes the question down, unanswered, if it no longer applies to `snapshot`.
+   * A shell calls this whenever its snapshot changes.
+   */
+  update: (snapshot: PathSnapshot | null) => void;
+}
+
+/** Whether `question` belongs in the footer's place for `snapshot`: its run is active, and has neither failed nor completed. */
+export function cancelQuestionApplies(
+  question: CancelQuestion | null,
+  snapshot: PathSnapshot | null
+): question is CancelQuestion {
+  return question !== null && snapshot?.runId === question.runId && snapshot.status === "idle";
+}
+
+/**
+ * The state behind the shells' "Discard? Keep / Discard" panel, kept here so
+ * that all of them follow the same rules. A shell draws the question given to
+ * `onChange`, calls `answer` from its two buttons, `update` when its snapshot
+ * changes, and `answer(false)` when it unmounts: a question left open would
+ * stop the next shell on the same engine from asking.
+ */
+export function createCancelPrompt(onChange: (question: CancelQuestion | null) => void): CancelPrompt {
+  let showing: { question: CancelQuestion; resolve: (yes: boolean) => void } | null = null;
+  const answer = (yes: boolean) => {
+    if (!showing) return;
+    const { resolve } = showing;
+    showing = null;
+    onChange(null);
+    resolve(yes);
+  };
+  return {
+    ask: (message, { runId }) => {
+      answer(false);
+      return new Promise((resolve) => {
+        showing = { question: { message, runId }, resolve };
+        onChange(showing.question);
+      });
+    },
+    answer,
+    update: (snapshot) => {
+      if (showing && !cancelQuestionApplies(showing.question, snapshot)) answer(false);
+    },
+  };
 }

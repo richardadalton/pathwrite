@@ -50,7 +50,8 @@ behaviours that cost more than they served. It was released in 0.17.0,
 and breaks six things on purpose (see there). 0.17.0 has 1124 Vitest
 tests and the same 17 on real React Native.
 
-Workstream 5 is done on its branch and not yet released (see there).
+Workstream 5 was released in 0.17.1. All that is left of the 1.0 gate is the
+release cycle described under the non-goals.
 A conversational front end, where an LLM walks the user through a path, is
 proposed in `docs/proposals/conversational-agent.md`; it is outside the
 gate.
@@ -263,9 +264,9 @@ of order; nothing is written after completion.
 **Done when** those four hold across generated strategy and latency
 combinations, and the file is renamed to reflect that it is generated.
 
-### 5. Concurrency invariants — done, not yet released
+### 5. Concurrency invariants — done, released in 0.17.1
 
-On the `concurrency` branch; the rules, decisions and recorded results are in
+Released in 0.17.1 (pull request #7); the rules, decisions and recorded results are in
 `docs/proposals/concurrency.md`. Six properties run over generated
 interleavings, including calls made by subscribers and hooks that never
 return. They and their examples found seven defects in the engine, all fixed:
@@ -273,7 +274,7 @@ abandoned navigations still ran hooks, `settled()` could hang, subscribers
 could be left on an old snapshot, and `resetStep()` lost typing. Twelve
 planted defects were each caught in 5 of 5 runs.
 
-With this, workstreams 1 to 5 are complete once released. What is left of the
+With this, workstreams 1 to 5 are complete and released. What is left of the
 1.0 gate is one release cycle without a regression introduced by its own fixes.
 
 The original plan, for reference:
@@ -403,7 +404,8 @@ stored `restoreKey` value as the inner data and showed empty fields; and
 seven documentation examples disabled Next on `canMoveNext`.
 
 **Open: a good way to confirm a cancel (N10).** Recorded under
-workstream 4 above. Deferred, not dropped.
+workstream 4 above. Drafted in `docs/proposals/confirm-cancel.md`, which also
+found that Back can cancel a path, and so delete its saved record.
 
 ---
 

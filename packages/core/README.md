@@ -56,6 +56,7 @@ const snapshot = engine.snapshot();
 | `next` | `() => Promise<void>` | Advance to the next step if guards pass. |
 | `previous` | `() => Promise<void>` | Go back to the previous step if guards pass. |
 | `cancel` | `() => Promise<void>` | Cancel the active path. Top-level: fires `onCancel` and emits `cancelled`. Sub-path: pops back to the parent and fires its `onSubPathCancel`. |
+| `confirmThenCancel` | `(engine, confirm) => Promise<void>` | A function, not a method. Cancels like `cancel()`, but first asks the path's `confirmCancel` question, if it has one, through your `confirm`. |
 | `goToStep` | `(stepId: string, options?: { validateOnLeave?: boolean }) => Promise<void>` | Jump directly to a step by ID without checking guards. |
 | `goToStepChecked` | `(stepId: string, options?: { validateOnLeave?: boolean }) => Promise<void>` | Jump to a step by ID, running `canMoveNext` / `canMovePrevious` for the direction of travel. |
 | `setData` | `(key, value) => Promise<void>` | Update a single data field; emits `stateChanged`. |

@@ -15,6 +15,9 @@ import {
   inject,
   Injector,
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  ElementRef,
+  signal,
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { Subject } from "rxjs";
@@ -31,6 +34,10 @@ import {
   StepSummary,
   formatFieldKey,
   errorPhaseMessage,
+  CancelQuestion,
+  cancelQuestionApplies,
+  confirmThenCancel,
+  createCancelPrompt,
 } from "@daltonr/pathwrite-core";
 import { PathFacade } from "./index.js";
 
@@ -355,13 +362,38 @@ export class PathShellCompletionDirective {
         <!-- Footer — custom or default navigation buttons -->
         <ng-template #footerOrCustom>
           <ng-container *ngIf="!effectiveHideFooter">
-            <ng-container *ngIf="customFooter; else defaultFooter">
+            <ng-container *ngIf="customFooter; else confirmOrFooter">
               <ng-container
                 *ngTemplateOutlet="customFooter.templateRef; context: { $implicit: s, actions: shellActions }"
               ></ng-container>
             </ng-container>
           </ng-container>
         </ng-template>
+      </ng-template>
+      <!-- Confirm panel — asks the path's confirmCancel question in place of the footer -->
+      <ng-template #confirmOrFooter>
+        <div
+          *ngIf="askingAbout(s) as message; else defaultFooter"
+          class="pw-shell__confirm"
+          role="group"
+          [attr.aria-label]="message"
+          (keydown.escape)="keepOnEscape($event)"
+        >
+          <p class="pw-shell__confirm-message">{{ message }}</p>
+          <div class="pw-shell__confirm-actions">
+            <button type="button" class="pw-shell__btn pw-shell__btn--keep" (click)="keep()">
+              {{ keepLabel }}
+            </button>
+            <button
+              type="button"
+              class="pw-shell__btn pw-shell__btn--discard"
+              [disabled]="s.pending !== null"
+              (click)="prompt.answer(true)"
+            >
+              {{ discardLabel }}
+            </button>
+          </div>
+        </div>
       </ng-template>
       <ng-template #defaultFooter>
         <div class="pw-shell__footer">
@@ -372,7 +404,7 @@ export class PathShellCompletionDirective {
               type="button"
               class="pw-shell__btn pw-shell__btn--cancel"
               [disabled]="s.pending !== null"
-              (click)="facade.cancel()"
+              (click)="pressCancel()"
             >
               {{ cancelLabel }}
             </button>
@@ -394,7 +426,7 @@ export class PathShellCompletionDirective {
               type="button"
               class="pw-shell__btn pw-shell__btn--cancel"
               [disabled]="s.pending !== null"
-              (click)="facade.cancel()"
+              (click)="pressCancel()"
             >
               {{ cancelLabel }}
             </button>
@@ -460,6 +492,17 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
   @Input() loadingLabel?: string;
   /** Label for the Cancel button. */
   @Input() cancelLabel = "Cancel";
+  /**
+   * How to ask before the Cancel button cancels a path that has a
+   * `confirmCancel` question. Only `true` cancels. By default the shell asks
+   * in a panel in place of its footer; supply this to use a dialog of your
+   * own. Not used for a `cancel` you call yourself.
+   */
+  @Input() confirm?: (message: string, snapshot: PathSnapshot) => boolean | Promise<boolean>;
+  /** Label for the button that keeps the path, in the panel that asks a `confirmCancel` question. Defaults to "Keep". */
+  @Input() keepLabel = "Keep";
+  /** Label for the button that cancels the path, in the same panel. Defaults to "Discard". */
+  @Input() discardLabel = "Discard";
   /** Hide the Cancel button entirely. */
   @Input() hideCancel = false;
   /** Hide the step progress indicator in the header. Also hidden automatically when the path has only one step. */
@@ -538,9 +581,53 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
 
   private readonly destroy$ = new Subject<void>();
 
+  /** The question shown in place of the footer when Cancel needs confirming. */
+  private readonly question = signal<CancelQuestion | null>(null);
+  protected readonly prompt = createCancelPrompt((q) => this.question.set(q));
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly changeDetector = inject(ChangeDetectorRef);
+
+  /** The question to ask in place of the footer, if there is one for this snapshot. */
+  protected askingAbout(s: PathSnapshot): string | null {
+    const question = this.question();
+    return cancelQuestionApplies(question, s) ? question.message : null;
+  }
+
+  /** The app's own cancels stay direct; only the shell's Cancel buttons ask. */
+  protected async pressCancel(): Promise<void> {
+    const done = confirmThenCancel(this.facade.engine, this.confirm ?? this.prompt.ask);
+    // Focus moves to Keep, the harmless choice.
+    if (this.question()) this.focusButton("keep");
+    await done;
+  }
+
+  protected keep(): void {
+    this.prompt.answer(false);
+    this.focusButton("cancel");
+  }
+
+  protected keepOnEscape(event: Event): void {
+    // Not also for a dialog around the shell.
+    event.preventDefault();
+    event.stopPropagation();
+    this.keep();
+  }
+
+  /** Draws the panel or footer now, and focuses one of its buttons. */
+  private focusButton(button: "keep" | "cancel"): void {
+    this.changeDetector.detectChanges();
+    // Not a button of a shell nested in the step.
+    this.host.nativeElement
+      .querySelector<HTMLElement>(
+        `:scope > .pw-shell > :is(.pw-shell__confirm, .pw-shell__footer) .pw-shell__btn--${button}`
+      )
+      ?.focus();
+  }
+
   public ngOnChanges(changes: SimpleChanges): void {
     if (changes["engine"] && this.engine) {
       this.facade.adoptEngine(this.engine);
+      this.prompt.update(this.facade.snapshot());
     }
     if (changes["validateWhen"]) {
       this.facade.validateWhen.set(this.validateWhen);
@@ -553,6 +640,7 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
   public ngOnInit(): void {
     this.facade.services = this.services;
     this.facade.events$.pipe(takeUntil(this.destroy$)).subscribe((event) => {
+      this.prompt.update(this.facade.snapshot());
       this.event.emit(event);
       if (event.type === "completed") this.complete.emit(event.data);
       if (event.type === "cancelled") this.cancel.emit(event.data);
@@ -599,6 +687,7 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   public ngOnDestroy(): void {
+    this.prompt.answer(false);
     this.destroy$.next();
     this.destroy$.complete();
   }

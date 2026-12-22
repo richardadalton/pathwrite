@@ -10,9 +10,9 @@
  * pair asserts the same thing against both. See
  * docs/proposals/real-react-native.md.
  */
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { act, render, screen, userEvent } from "@testing-library/react-native";
-import { ActivityIndicator, Text } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Text } from "react-native";
 import { PathEngine } from "@daltonr/pathwrite-core";
 import type { PathDefinition } from "@daltonr/pathwrite-core";
 import { PathShell } from "../src/index";
@@ -336,5 +336,53 @@ describe("PathShell on real React Native — accessibility", () => {
     expect(await screen.findByText("Content b")).toBeTruthy();
     // Whatever state the test ends in must obey the text rule.
     expect(stringsOutsideText()).toEqual([]);
+  });
+});
+
+describe("PathShell on real React Native — confirming a cancel", () => {
+  const asking: PathDefinition = { ...twoSteps, confirmCancel: "Discard this application?" };
+  it("asks in place of the footer; Keep brings the footer back and Discard cancels", async () => {
+    render(<PathShell path={asking} steps={contentFor(asking)} />);
+    await userEvent.press(await screen.findByRole("button", { name: "Cancel" }));
+    expect(await screen.findByText("Discard this application?")).toBeTruthy();
+    expect(screen.getByText("Content a")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(stringsOutsideText()).toEqual([]);
+
+    await userEvent.press(screen.getByRole("button", { name: "Keep" }));
+    expect(screen.queryByText("Discard this application?")).toBeNull();
+
+    await userEvent.press(await screen.findByRole("button", { name: "Cancel" }));
+    await userEvent.press(await screen.findByRole("button", { name: "Discard" }));
+    expect(await screen.findByText("No active path.")).toBeTruthy();
+    // Whatever state the test ends in must obey the text rule.
+    expect(stringsOutsideText()).toEqual([]);
+  });
+
+  // The preset's platform is iOS, which has no live regions. This checks that
+  // the announcement is requested, not what VoiceOver says.
+  it("asks iOS to announce the question once, and a failure's message", async () => {
+    // The preset mocks this already, so it holds the calls of earlier tests.
+    const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockClear();
+    const failing: PathDefinition = {
+      ...asking,
+      steps: [
+        {
+          id: "a",
+          onLeave: () => {
+            throw new Error("offline");
+          },
+        },
+        { id: "b" },
+      ],
+    };
+    render(<PathShell path={failing} steps={contentFor(failing)} />);
+    await userEvent.press(await screen.findByRole("button", { name: "Cancel" }));
+    expect(announce.mock.calls).toEqual([["Discard this application?"]]);
+    await userEvent.press(await screen.findByRole("button", { name: "Keep" }));
+    await userEvent.press(await screen.findByRole("button", { name: /^Next/ }));
+    await screen.findByTestId("pw-error");
+    expect(announce).toHaveBeenCalledTimes(2);
+    expect(announce.mock.calls[1][0]).toContain("offline");
   });
 });

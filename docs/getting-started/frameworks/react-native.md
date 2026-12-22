@@ -213,6 +213,9 @@ It also returns `showErrors`: whether to show field errors now. It is true once 
 | `completeLabel` | `string` | `"Complete"` | Label for the next button on the last step. |
 | `loadingLabel` | `string` | `undefined` | Label for the Next/Complete button while an async operation is in progress. When unset, an `ActivityIndicator` spinner is shown instead. |
 | `cancelLabel` | `string` | `"Cancel"` | Label for the cancel button. |
+| `confirm` | `(message: string, snapshot: PathSnapshot) => boolean \| Promise<boolean>` | — | Your own dialog for a path with a [`confirmCancel`](../../developer-guide/02-adapters.md#confirming-a-cancel) question, in place of the shell's Keep / Discard panel. Only `true` cancels. |
+| `keepLabel` | `string` | `"Keep"` | Label for the button that keeps the path, in that panel. |
+| `discardLabel` | `string` | `"Discard"` | Label for the button that cancels it, in that panel. |
 | `hideCancel` | `boolean` | `false` | Hide the cancel button. |
 | `hideProgress` | `boolean` | `false` | Hide the progress header (dots, title, progress bar). Also hidden automatically for single-step top-level paths. |
 | `progressLayout` | `"merged" \| "rootOnly" \| "activeOnly"` | `"merged"` | Which progress indicators to show while a sub-path is active: the root path\'s bar above the active dots, only the root bar, or only the active dots. |
@@ -231,6 +234,31 @@ It also returns `showErrors`: whether to show field errors now. It is true once 
 The package README ([packages/react-native-adapter/README.md](../../../packages/react-native-adapter/README.md)) is the canonical reference for these props.
 
 Like the web shells, the default footer's Next/Complete button is never disabled because `canMoveNext` is false — it is only disabled while a navigation is pending (`pending !== null`). Tapping it on an invalid step runs `next()`, which marks the step as attempted and surfaces `fieldErrors` without navigating. `<PathShell>` is also a `forwardRef` component exposing a `PathShellHandle` with `restart()`, so a parent can restart the flow in place with `shellRef.current?.restart()`.
+
+### Confirming a cancel with `Alert`
+
+A path with a [`confirmCancel`](../../developer-guide/02-adapters.md#confirming-a-cancel) question asks it in place of the footer. To use the system alert instead, pass `confirm`:
+
+```tsx
+import { Alert } from "react-native";
+
+const confirm = (message: string) =>
+  new Promise<boolean>((resolve) =>
+    Alert.alert(
+      message,
+      undefined,
+      [
+        { text: "Keep", style: "cancel", onPress: () => resolve(false) },
+        { text: "Discard", style: "destructive", onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) } // Android: tapping outside
+    )
+  );
+
+<PathShell path={applicationPath} steps={steps} confirm={confirm} />
+```
+
+Always resolve the promise. While a question is unanswered, pressing Cancel again does nothing.
 
 ### How step content works
 

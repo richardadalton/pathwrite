@@ -274,6 +274,18 @@ When a path completes, the `persistence` observer automatically calls `store.del
 
 When the user cancels the whole path, the observer deletes the saved record by default, so a user who returns starts fresh rather than finding the form they abandoned already filled in. The delete goes through the same queue as every save, so a save still on its way lands first and the delete removes it, and a new path started straight away ("Start over") is saved behind the delete rather than wiped by it.
 
+Because a cancel deletes the draft, one stray press can lose a long form. Give the path a `confirmCancel` question so that the shell's Cancel button asks first:
+
+```typescript
+const onboardingPath: PathDefinition = {
+  id: "onboarding",
+  confirmCancel: "Discard your answers? Your saved draft will be deleted.",
+  steps: [ /* ... */ ],
+};
+```
+
+If the user chooses Keep, nothing is cancelled and the record stays. A `cancel()` you call yourself does not ask; see [Confirming a cancel](02-adapters.md#confirming-a-cancel).
+
 If your Cancel means "close for now", keep the record so the next session resumes it:
 
 ```typescript

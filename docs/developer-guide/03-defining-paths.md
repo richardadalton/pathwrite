@@ -6,7 +6,7 @@ The `PathDefinition` is where you spend most of your time as a Pathwrite develop
 
 ## PathDefinition structure
 
-The top-level shape is straightforward. Four fields, two of which are optional:
+The top-level shape is straightforward. The fields you will use most, of which only `id` and `steps` are required:
 
 ```typescript
 import type { PathDefinition } from "@daltonr/pathwrite-core";
@@ -20,6 +20,7 @@ type OnboardingData = {
 const onboardingPath: PathDefinition<OnboardingData> = {
   id: "onboarding",            // required — unique within your app
   steps: [ /* ... */ ],        // required — ordered array of steps
+  confirmCancel: "Discard your answers?",
   onComplete: async (data) => {
     await api.saveOnboarding(data);
   },
@@ -36,6 +37,8 @@ The type parameter `<OnboardingData>` is the shape of the data object the engine
 **`onComplete`** fires when the user reaches the end of the last step and calls `next()`. It receives the final accumulated data object. This is where you would call an API, navigate the router, or dispatch to your application's state manager. It can be async; `snapshot.pending.phase` is `"completing"` while it runs.
 
 **`onCancel`** fires when the path is cancelled via `engine.cancel()` (the shell's Cancel button calls this). It receives the data as it stood at the moment of cancellation. Pressing Back on the first step of a top-level path does *not* cancel it — `previous()` is a no-op there. (Back on the first step of a *sub-path* does cancel the sub-path and return to the parent, but that fires the parent step's `onSubPathCancel`, not this callback.)
+
+**`confirmCancel`** is the question a `PathShell` asks before its Cancel button cancels the path, such as `"Discard this application?"`. Without it, Cancel is immediate. Unlike the two callbacks, it works the same way on a sub-path. See [Confirming a cancel](02-adapters.md#confirming-a-cancel).
 
 Both callbacks are called only for top-level paths. If this path is started as a sub-path inside another flow, completion and cancellation are handled by the parent step's `onSubPathComplete` and `onSubPathCancel` hooks instead.
 

@@ -1,4 +1,6 @@
 import {
+  nextTick,
+  onBeforeUnmount,
   ref,
   shallowRef,
   computed,
@@ -31,6 +33,10 @@ import {
   RootProgress,
   formatFieldKey,
   errorPhaseMessage,
+  type CancelQuestion,
+  cancelQuestionApplies,
+  confirmThenCancel,
+  createCancelPrompt,
 } from "@daltonr/pathwrite-core";
 
 // ---------------------------------------------------------------------------
@@ -304,6 +310,20 @@ export const PathShell = defineComponent({
     completeLabel: { type: String, default: "Complete" },
     loadingLabel: { type: String, default: undefined },
     cancelLabel: { type: String, default: "Cancel" },
+    /**
+     * How to ask before the Cancel button cancels a path that has a
+     * `confirmCancel` question. Only `true` cancels. By default the shell asks
+     * in a panel in place of its footer; supply this to use a dialog of your
+     * own. Not used for a `cancel` you call yourself.
+     */
+    confirm: {
+      type: Function as PropType<(message: string, snapshot: PathSnapshot) => boolean | Promise<boolean>>,
+      default: undefined,
+    },
+    /** Label for the button that keeps the path, in the panel that asks a `confirmCancel` question. Defaults to "Keep". */
+    keepLabel: { type: String, default: "Keep" },
+    /** Label for the button that cancels the path, in the same panel. Defaults to "Discard". */
+    discardLabel: { type: String, default: "Discard" },
     hideCancel: { type: Boolean, default: false },
     hideProgress: { type: Boolean, default: false },
     /** If true, hide the footer (navigation buttons). The error panel is still shown on async failure regardless of this prop. */
@@ -429,6 +449,22 @@ export const PathShell = defineComponent({
       suspend: () => suspend(),
     };
 
+    // The question shown in place of the footer when Cancel needs confirming.
+    const question = shallowRef<CancelQuestion | null>(null);
+    const prompt = createCancelPrompt((q) => (question.value = q));
+    watch(snapshot, (snap) => prompt.update(snap as PathSnapshot | null), { flush: "sync" });
+    onBeforeUnmount(() => prompt.answer(false));
+    // The app's own cancels stay direct; only the shell's Cancel buttons ask.
+    const pressCancel = () => confirmThenCancel(currentEngine(), props.confirm ?? prompt.ask);
+    // Focus moves to Keep, the harmless choice, and back to Cancel after it.
+    const keepButton = shallowRef<HTMLButtonElement | null>(null);
+    const cancelButton = shallowRef<HTMLButtonElement | null>(null);
+    watch(question, (q) => q && keepButton.value?.focus(), { flush: "post" });
+    const keep = () => {
+      prompt.answer(false);
+      void nextTick(() => cancelButton.value?.focus());
+    };
+
     // Expose restart() on the component instance so parent refs can call it:
     //   const shellRef = ref();  →  shellRef.value.restart()
     expose({ restart: () => restart() });
@@ -549,7 +585,15 @@ export const PathShell = defineComponent({
             !effectiveHideFooter
             ? slots.footer
               ? slots.footer({ snapshot: snap, actions })
-              : renderVueFooter(snap, actions, props)
+              : cancelQuestionApplies(question.value, snap)
+                ? renderVueConfirmPanel(question.value.message, snap, {
+                    keepLabel: props.keepLabel,
+                    discardLabel: props.discardLabel,
+                    keepRef: (el) => (keepButton.value = el),
+                    onKeep: keep,
+                    onDiscard: () => prompt.answer(true),
+                  })
+                : renderVueFooter(snap, actions, props, pressCancel, (el) => (cancelButton.value = el))
             : null,
       ]);
     };
@@ -677,6 +721,66 @@ function renderVueErrorPanel(snapshot: PathSnapshot, actions: PathShellActions):
 }
 
 // ---------------------------------------------------------------------------
+// Default confirm panel — asks a path's confirmCancel question
+// ---------------------------------------------------------------------------
+
+function renderVueConfirmPanel(
+  message: string,
+  snapshot: PathSnapshot,
+  panel: {
+    keepLabel: string;
+    discardLabel: string;
+    keepRef: (el: HTMLButtonElement | null) => void;
+    onKeep: () => void;
+    onDiscard: () => void;
+  }
+): VNode {
+  return h(
+    "div",
+    {
+      // Keyed, so that the footer's elements are not reused for it: focus has to
+      // move to a new button for a screen reader to announce the panel.
+      key: "confirm",
+      class: "pw-shell__confirm",
+      role: "group",
+      "aria-label": message,
+      onKeydown: (e: KeyboardEvent) => {
+        if (e.key !== "Escape") return;
+        // Not also for a dialog around the shell.
+        e.preventDefault();
+        e.stopPropagation();
+        panel.onKeep();
+      },
+    },
+    [
+      h("p", { class: "pw-shell__confirm-message" }, message),
+      h("div", { class: "pw-shell__confirm-actions" }, [
+        h(
+          "button",
+          {
+            type: "button",
+            ref: (el) => panel.keepRef(el as HTMLButtonElement | null),
+            class: "pw-shell__btn pw-shell__btn--keep",
+            onClick: panel.onKeep,
+          },
+          panel.keepLabel
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            class: "pw-shell__btn pw-shell__btn--discard",
+            disabled: snapshot.pending !== null,
+            onClick: panel.onDiscard,
+          },
+          panel.discardLabel
+        ),
+      ]),
+    ]
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Default footer (navigation buttons)
 // ---------------------------------------------------------------------------
 
@@ -691,7 +795,9 @@ function renderVueFooter(
     cancelLabel: string;
     hideCancel: boolean;
     layout: "wizard" | "form" | "auto" | "tabs";
-  }
+  },
+  onCancel: () => void,
+  cancelRef: (el: HTMLButtonElement | null) => void
 ): VNode {
   // Auto-detect layout: single-step top-level paths use "form", everything else uses "wizard"
   const resolvedLayout =
@@ -713,7 +819,8 @@ function renderVueFooter(
               type: "button",
               class: "pw-shell__btn pw-shell__btn--cancel",
               disabled: snapshot.pending !== null,
-              onClick: actions.cancel,
+              ref: (el) => cancelRef(el as HTMLButtonElement | null),
+              onClick: onCancel,
             },
             props.cancelLabel
           )
@@ -741,7 +848,8 @@ function renderVueFooter(
               type: "button",
               class: "pw-shell__btn pw-shell__btn--cancel",
               disabled: snapshot.pending !== null,
-              onClick: actions.cancel,
+              ref: (el) => cancelRef(el as HTMLButtonElement | null),
+              onClick: onCancel,
             },
             props.cancelLabel
           )
@@ -786,4 +894,4 @@ export type {
   RestoreKeyValue,
 } from "@daltonr/pathwrite-core";
 
-export { PathEngine } from "@daltonr/pathwrite-core";
+export { PathEngine, confirmThenCancel } from "@daltonr/pathwrite-core";

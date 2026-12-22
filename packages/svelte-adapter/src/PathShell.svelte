@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import {
     usePath,
     setPathContext,
@@ -16,8 +16,13 @@
     ProgressLayout,
     PathShellActions,
   } from "./index.svelte.js";
-  import { PathEngine as PathEngineClass } from "@daltonr/pathwrite-core";
-  import type { RestoreKeyValue, SerializedPathState } from "@daltonr/pathwrite-core";
+  import {
+    PathEngine as PathEngineClass,
+    cancelQuestionApplies,
+    confirmThenCancel,
+    createCancelPrompt,
+  } from "@daltonr/pathwrite-core";
+  import type { CancelQuestion, RestoreKeyValue, SerializedPathState } from "@daltonr/pathwrite-core";
   import type { Snippet, Component } from "svelte";
 
   interface Props {
@@ -42,6 +47,17 @@
     completeLabel?: string;
     loadingLabel?: string;
     cancelLabel?: string;
+    /**
+     * How to ask before the Cancel button cancels a path that has a
+     * `confirmCancel` question. Only `true` cancels. By default the shell asks
+     * in a panel in place of its footer; supply this to use a dialog of your
+     * own. Not used for a `cancel` you call yourself.
+     */
+    confirm?: (message: string, snapshot: PathSnapshot) => boolean | Promise<boolean>;
+    /** Label for the button that keeps the path, in the panel that asks a `confirmCancel` question. Defaults to "Keep". */
+    keepLabel?: string;
+    /** Label for the button that cancels the path, in the same panel. Defaults to "Discard". */
+    discardLabel?: string;
     hideCancel?: boolean;
     hideProgress?: boolean;
     /** If true, hide the footer (navigation buttons). The error panel is still shown on async failure regardless of this prop. */
@@ -106,6 +122,9 @@
     completeLabel = "Complete",
     loadingLabel = undefined,
     cancelLabel = "Cancel",
+    confirm,
+    keepLabel = "Keep",
+    discardLabel = "Discard",
     hideCancel = false,
     hideProgress = false,
     hideFooter = false,
@@ -266,6 +285,30 @@
     retry,
     suspend,
   });
+
+  // The question shown in place of the footer when Cancel needs confirming.
+  let question = $state.raw<CancelQuestion | null>(null);
+  const prompt = createCancelPrompt((q) => (question = q));
+  $effect(() => prompt.update(snap));
+  onDestroy(() => prompt.answer(false));
+  let asking = $derived(cancelQuestionApplies(question, snap) ? question : null);
+  // The app's own cancels stay direct; only the shell's Cancel buttons ask.
+  const pressCancel = () => confirmThenCancel(currentEngine(), confirm ?? prompt.ask);
+  // Focus moves to Keep, the harmless choice, and back to Cancel after it.
+  let cancelButton = $state<HTMLButtonElement | null>(null);
+  const focusOnMount = (button: HTMLButtonElement) => button.focus();
+  async function keep(): Promise<void> {
+    prompt.answer(false);
+    await tick();
+    cancelButton?.focus();
+  }
+  function keepOnEscape(e: KeyboardEvent): void {
+    if (e.key !== "Escape") return;
+    // Not also for a dialog around the shell.
+    e.preventDefault();
+    e.stopPropagation();
+    void keep();
+  }
 
   let effectiveHideProgress = $derived(hideProgress || layout === "tabs");
   let effectiveHideFooter = $derived(hideFooter || layout === "tabs");
@@ -448,6 +491,25 @@
       <!-- Footer: navigation buttons (overridable via footer snippet) -->
     {:else if !effectiveHideFooter && footer}
       {@render footer(snap, actions)}
+      <!-- Confirm panel: asks the path's confirmCancel question -->
+    {:else if !effectiveHideFooter && asking}
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <div class="pw-shell__confirm" role="group" aria-label={asking.message} onkeydown={keepOnEscape}>
+        <p class="pw-shell__confirm-message">{asking.message}</p>
+        <div class="pw-shell__confirm-actions">
+          <button type="button" class="pw-shell__btn pw-shell__btn--keep" onclick={keep} use:focusOnMount>
+            {keepLabel}
+          </button>
+          <button
+            type="button"
+            class="pw-shell__btn pw-shell__btn--discard"
+            disabled={snap.pending !== null}
+            onclick={() => prompt.answer(true)}
+          >
+            {discardLabel}
+          </button>
+        </div>
+      </div>
     {:else if !effectiveHideFooter}
       <div class="pw-shell__footer">
         <div class="pw-shell__footer-left">
@@ -457,7 +519,8 @@
               type="button"
               class="pw-shell__btn pw-shell__btn--cancel"
               disabled={snap.pending !== null}
-              onclick={cancel}
+              bind:this={cancelButton}
+              onclick={pressCancel}
             >
               {cancelLabel}
             </button>
@@ -480,7 +543,8 @@
               type="button"
               class="pw-shell__btn pw-shell__btn--cancel"
               disabled={snap.pending !== null}
-              onclick={cancel}
+              bind:this={cancelButton}
+              onclick={pressCancel}
             >
               {cancelLabel}
             </button>

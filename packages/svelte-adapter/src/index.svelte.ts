@@ -3,7 +3,7 @@ import type { PathData, PathDefinition, PathEngine, PathEvent, PathSnapshot } fr
 import { PathEngine as PathEngineClass } from "@daltonr/pathwrite-core";
 
 // Re-export core utilities and types for convenience
-export { formatFieldKey, errorPhaseMessage } from "@daltonr/pathwrite-core";
+export { formatFieldKey, errorPhaseMessage, confirmThenCancel } from "@daltonr/pathwrite-core";
 export type {
   PathData,
   FieldErrors,

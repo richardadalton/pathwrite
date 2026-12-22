@@ -85,6 +85,7 @@ function stateOf(engine: PathEngine) {
     if (!o) return o;
     const copy = { ...o } as Record<string, unknown>;
     delete copy.stepEnteredAt;
+    delete copy.runId; // C3 compares two engines, whose runs never share an id
     return copy;
   };
   const exported = timeless(engine.exportState()) as Record<string, unknown> | null;

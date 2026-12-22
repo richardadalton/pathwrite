@@ -102,6 +102,8 @@ export const TextInput = (props: {
   });
 export const ActivityIndicator = noop;
 
+export const AccessibilityInfo = { announceForAccessibility: (_message: string) => {} };
+
 export const Platform = {
   OS: "ios" as const,
   select: <T>(spec: Record<string, T>): T | undefined => spec.ios ?? spec.default,
