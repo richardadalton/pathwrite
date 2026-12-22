@@ -47,8 +47,8 @@ a:hover { color: #c4b5fd; }
 .nav__logo { font-weight: 700; font-size: 1.2rem; color: var(--color-text); display: flex; align-items: center; gap: 0.5rem; }
 .nav__logo-icon { color: var(--color-primary); font-size: 1.4rem; }
 .nav__links { display: flex; align-items: center; gap: 1.5rem; font-size: 0.9rem; }
-.nav__links a { color: var(--color-text-muted); transition: color 0.2s; }
-.nav__links a:hover { color: var(--color-text); }
+.nav__links a:not(.btn) { color: var(--color-text-muted); transition: color 0.2s; }
+.nav__links a:not(.btn):hover { color: var(--color-text); }
 .nav__toggle { display: none; background: none; border: none; color: var(--color-text); font-size: 1.4rem; cursor: pointer; }
 
 @media (max-width: 768px) {
