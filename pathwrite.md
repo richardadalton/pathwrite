@@ -5,7 +5,7 @@
 - npm: `@daltonr/pathwrite-core` (engine) + one adapter per framework + `@daltonr/pathwrite-store` (persistence)
 - Repo: https://github.com/richardadalton/pathwrite — full docs in `docs/` (getting started, 12-chapter developer guide, complete core API reference at `docs/reference/core-api.md`)
 - License: MIT. Zero runtime dependencies in the core.
-- This page describes version 0.17.1.
+- This page describes version 0.18.0.
 
 ## Install
 
@@ -71,6 +71,7 @@ interface PathDefinition<TData> {
   steps: (PathStep<TData> | StepChoice<TData>)[];  // required, ordered
   onComplete?: (data: TData) => void | Promise<void>;  // pending.phase is "completing" while it runs
   onCancel?: (data: TData) => void | Promise<void>;    // top-level cancel only
+  confirmCancel?: string;           // question PathShell's Cancel button asks first; sub-paths need their own
   completionBehaviour?: "stayOnFinal" | "dismiss" | "reset";  // default "stayOnFinal"
 }
 ```
@@ -122,7 +123,7 @@ const engine = new PathEngine({ observers: [] });  // optional; observers are pe
 | `restart()` | Tear down without firing lifecycle hooks and restart from step 1 with the original `initialData`. Clears `blockingError`, `hasAttemptedNext`, `isDirty`. |
 | `next()` | Advance: runs `canMoveNext`, `onLeave`, `onEnter`. On the last step, completes the path. **This is the only check for "can we go on?"**: on a blocked step it does not move, and `fieldErrors` / `blockingError` say why. |
 | `previous()` | Go back: runs `canMovePrevious`, `onLeave`, `onEnter`. No-op on the first step of a top-level path; cancels a sub-path when called on the sub-path's first step. |
-| `cancel()` | Cancel the active path (emits `cancelled`) or sub-path (returns to the parent, emits `stateChanged` with cause `"cancel"`; fires `onSubPathCancel`). A top-level cancel also deletes the record saved by `persistence()`, unless `cancelBehaviour: "keep"`. |
+| `cancel()` | Cancel the active path (emits `cancelled`) or sub-path (returns to the parent, emits `stateChanged` with cause `"cancel"`; fires `onSubPathCancel`). A top-level cancel also deletes the record saved by `persistence()`, unless `cancelBehaviour: "keep"`. **Never asks for confirmation**; see "Confirming a cancel". |
 | `goToStep(stepId)` | Jump by ID, bypassing guards and `shouldSkip`. Throws on unknown ID. |
 | `goToStepChecked(stepId)` | Jump by ID while enforcing the appropriate guard (`canMoveNext` when jumping forward, `canMovePrevious` backward); if the guard refuses, it stays put and sets `blockingError`. |
 | `setData(key, value)` | Update one data value; rebuilds `fieldErrors`/`fieldWarnings`/`canMovePrevious` synchronously; sets `isDirty` on real change. |
@@ -139,11 +140,25 @@ const engine = new PathEngine({ observers: [] });  // optional; observers are pe
 
 **Overlapping calls.** While a navigation is in flight (`pending !== null`), any other navigation call, `cancel()`, `retry()`, `suspend()` or `validate()` is dropped, not queued. `start()` and `restart()` supersede the one in flight. `setData()` and `resetStep()` apply at once; a key that a hook patches wins at the commit.
 
+## Confirming a cancel (since 0.18.0)
+
+Cancel is immediate unless the path definition has a `confirmCancel` question:
+
+```ts
+const path = { id: "application", confirmCancel: "Discard this application?", steps: [/* ... */] };
+```
+
+- `PathShell`'s Cancel button then swaps the footer for the question with **Keep** and **Discard** buttons. Rename them with the `keepLabel` and `discardLabel` props.
+- To use your own dialog instead, pass `confirm={(message, snapshot) => boolean | Promise<boolean>}`. Only `true` cancels.
+- A sub-path is asked about only if its own definition has a `confirmCancel`.
+- `cancel()` called from a step, a custom footer or `usePath()` never asks, and neither does `previous()` on a sub-path's first step. To ask from your own button, call `confirmThenCancel(engine, confirm)`, exported from core and every adapter.
+- An answer applies only to the run that was asked about (`snapshot.runId`), so a late "yes" cannot cancel a different path.
+
 ## PathSnapshot (what your UI reads)
 
 Key properties (all read-only):
 
-- **Position**: `pathId`, `stepId`, `stepTitle`, `stepMeta`, `stepIndex` (0-based among visible steps), `stepCount`, `progress` (0.0–1.0), `steps: StepSummary[]` (`{ id, title?, meta?, status: "completed" | "current" | "upcoming" }`), `isFirstStep`, `isLastStep`.
+- **Position**: `pathId`, `runId` (identifies this run of the path; not saved, do not render it; add it to hand-built snapshots in TypeScript tests), `confirmCancel`, `stepId`, `stepTitle`, `stepMeta`, `stepIndex` (0-based among visible steps), `stepCount`, `progress` (0.0–1.0), `steps: StepSummary[]` (`{ id, title?, meta?, status: "completed" | "current" | "upcoming" }`), `isFirstStep`, `isLastStep`.
 - **Sub-paths**: `nestingLevel` (0 = top level), `rootProgress` (progress of the root path; present only when nested).
 - **Activity**: `status: "idle" | "completed" | "error"` (settled states only); `pending: { action, phase } | null` describes a navigation in flight, where `phase` is `"validating" | "leaving" | "entering" | "completing"`; `error: { message, action, phase, retryCount } | null`. Disable navigation buttons while `pending !== null`.
 - **Validation & guards**: `canMovePrevious` (synchronous evaluation; an async guard reports `true`), `fieldErrors`, `fieldWarnings` (maps of field ID → message), `blockingError` (reason from the last refusing guard).
@@ -171,7 +186,7 @@ type PathEvent =
 
 `PathStore` is the backend interface: `save(key, state)`, `load(key)` (returns `null` when absent), `delete(key)`. Implementations shipped: **`HttpStore`** (REST: PUT/GET/DELETE `baseUrl/state/:key`), **`LocalStorageStore`** (browser), **`AsyncStorageStore`** (React Native).
 
-Persistence is wired with the `persistence()` observer and a strategy: `"onNext"` (default), `"onEveryChange"`, `"onSubPathComplete"`, `"onComplete"`, or `"manual"`. The record is deleted when the path completes (kept as an audit record under `"onComplete"`) and when the user cancels the whole path; pass `cancelBehaviour: "keep"` if your Cancel means "close for now".
+Persistence is wired with the `persistence()` observer and a strategy: `"onNext"` (default), `"onEveryChange"`, `"onSubPathComplete"`, `"onComplete"`, or `"manual"`. The record is deleted when the path completes (kept as an audit record under `"onComplete"`) and when the user cancels the whole path; pass `cancelBehaviour: "keep"` if your Cancel means "close for now". Give the path a `confirmCancel` question so that one stray press cannot delete a draft.
 
 ```ts
 import { HttpStore, persistence, restoreOrStart } from "@daltonr/pathwrite-store";

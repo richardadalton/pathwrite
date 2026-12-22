@@ -336,7 +336,7 @@
   <div class="container">
     <div class="pillars__grid">
       <div class="pillar">
-        <div class="pillar__num">1,145</div>
+        <div class="pillar__num">1,309</div>
         <h3>Tests — and zero framework dependencies</h3>
         <p>Every guard, hook, and navigation path is tested in pure Node. The engine runs identically in a browser, a test runner, and React Native.</p>
       </div>
@@ -825,7 +825,7 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
 
       <div class="demo-card">
         <h3 class="demo-card__title">Persistence &amp; Sessions</h3>
-        <p class="demo-card__desc">LocalStorage persistence with auto-save, multi-session management, and progress restore.</p>
+        <p class="demo-card__desc">LocalStorage persistence with auto-save, multi-session management, and progress restore. Cancel asks before it deletes a saved session.</p>
         <div class="demo-card__links">
           <a href="apps/react-demos/demo-react-storage/dist/" class="demo-pill demo-pill--react" target="_blank" rel="noopener">React</a>
           <a href="apps/vue-demos/demo-vue-storage/dist/" class="demo-pill demo-pill--vue" target="_blank" rel="noopener">Vue</a>
@@ -924,8 +924,8 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
 </script>
 
 <script type="module">
-  import { PathEngine } from 'https://esm.sh/@daltonr/pathwrite-core@0.17.1';
-  import { LocalStorageStore, persistence, restoreOrStart } from 'https://esm.sh/@daltonr/pathwrite-store@0.17.1';
+  import { PathEngine } from 'https://esm.sh/@daltonr/pathwrite-core@0.18.0';
+  import { LocalStorageStore, persistence, restoreOrStart } from 'https://esm.sh/@daltonr/pathwrite-store@0.18.0';
 
   // ── Path definitions ──────────────────────────────────────────────────────
   const DEMO_KEY = 'pw-hero-demo-v2';
