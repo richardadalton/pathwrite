@@ -394,7 +394,7 @@
 <section class="proof section" id="compare">
   <div class="container">
     <h2 class="section__title">How Pathwrite compares</h2>
-    <p class="section__subtitle">No other package combines all of these.</p>
+    <p class="section__subtitle">Each of these is good at something. Only Pathwrite does everything listed here.</p>
 
     <div class="table-wrap">
       <table class="compare-table">
@@ -402,27 +402,29 @@
           <tr>
             <th></th>
             <th class="compare-table__pw">Pathwrite</th>
+            <th>Stepperize</th>
+            <th>SurveyJS</th>
             <th>XState</th>
-            <th>react-step-wizard</th>
             <th>Formik / RHF</th>
           </tr>
         </thead>
         <tbody>
-          <tr><td>Framework-agnostic core</td><td class="y">&check;</td><td class="y">&check;</td><td class="n">&cross;</td><td class="n">&cross;</td></tr>
-          <tr><td>React + Vue + Angular + Svelte + Solid</td><td class="y">&check;</td><td class="n">2 of 5</td><td class="n">React only</td><td class="n">React only</td></tr>
-          <tr><td>React Native (iOS &amp; Android)</td><td class="y">&check;</td><td class="n">&cross;</td><td class="n">&cross;</td><td class="n">&cross;</td></tr>
-          <tr><td>Built-in persistence</td><td class="y">&check;</td><td class="n">&cross;</td><td class="n">&cross;</td><td class="n">&cross;</td></tr>
-          <tr><td>Navigation guards</td><td class="y">&check;</td><td class="y">&check;</td><td class="n">&cross;</td><td class="n">&cross;</td></tr>
-          <tr><td>Field-level validation</td><td class="y">&check;</td><td class="n">&cross;</td><td class="n">&cross;</td><td class="y">&check;</td></tr>
-          <tr><td>Conditional step skipping</td><td class="y">&check;</td><td class="y">&check;</td><td class="n">&cross;</td><td class="n">&cross;</td></tr>
-          <tr><td>Sub-paths / nested flows</td><td class="y">&check;</td><td class="y">&check;</td><td class="n">&cross;</td><td class="n">&cross;</td></tr>
-          <tr><td>Optional shell UI</td><td class="y">&check;</td><td class="n">&cross;</td><td class="y">&check;</td><td class="n">&cross;</td></tr>
-          <tr><td>Testable without UI</td><td class="y">&check;</td><td class="y">&check;</td><td class="n">&cross;</td><td class="n">&cross;</td></tr>
-          <tr><td>Wizard-specific API</td><td class="y">&check;</td><td class="n">&cross;</td><td class="y">&check;</td><td class="n">&cross;</td></tr>
-          <tr><td>Learning curve</td><td class="y">Minutes</td><td class="n">Days</td><td class="y">Minutes</td><td class="y">Hours</td></tr>
+          <tr><td>Framework-agnostic core</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="n">&cross;</td></tr>
+          <tr><td>React, Vue, Angular, Svelte and Solid packages</td><td class="y">&check;</td><td class="y">&check;</td><td class="p">3 of 5</td><td class="p">4 of 5</td><td class="n">React only</td></tr>
+          <tr><td>React Native (iOS &amp; Android)</td><td class="y">Yes, with UI</td><td class="p">Logic only</td><td class="p">Third-party only</td><td class="p">Logic only</td><td class="y">&check;</td></tr>
+          <tr><td>Saving and resuming</td><td class="y">Stores included</td><td class="p">You store it</td><td class="p">You store it</td><td class="p">You store it</td><td class="n">&cross;</td></tr>
+          <tr><td>Navigation guards</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="n">&cross;</td></tr>
+          <tr><td>Field-level validation</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="n">&cross;</td><td class="y">&check;</td></tr>
+          <tr><td>Conditional steps</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="n">&cross;</td></tr>
+          <tr><td>Sub-flows that return to their parent</td><td class="y">&check;</td><td class="n">&cross;</td><td class="n">&cross;</td><td class="y">&check;</td><td class="n">&cross;</td></tr>
+          <tr><td>Ready-made UI</td><td class="y">Optional shell</td><td class="p">Unstyled parts</td><td class="y">&check;</td><td class="n">&cross;</td><td class="n">&cross;</td></tr>
+          <tr><td>Steps are your own components</td><td class="y">&check;</td><td class="y">&check;</td><td class="p">JSON questions</td><td class="y">&check;</td><td class="y">&check;</td></tr>
+          <tr><td>Testable without UI</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="p">RHF only</td></tr>
+          <tr><td>Wizard-specific API</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="n">&cross;</td><td class="n">&cross;</td></tr>
         </tbody>
       </table>
     </div>
+    <p class="compare-note">Checked in December 2026 against Stepperize 9, SurveyJS 3, XState 5, Formik 2 and React Hook Form (RHF) 7. &ldquo;You store it&rdquo; means the library gives you the state to save, and you write the storage code.</p>
   </div>
 </section>
 

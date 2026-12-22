@@ -263,6 +263,8 @@ a:hover { color: #c4b5fd; }
   font-weight: 700; font-size: 0.85rem; color: var(--color-text-muted);
   text-transform: uppercase; letter-spacing: 0.05em; background: rgba(255,255,255,0.02);
 }
+.compare-table .p { color: var(--color-text-muted); }
+.compare-note { margin-top: 1rem; font-size: 0.85rem; color: var(--color-text-muted); text-align: center; }
 .compare-table__pw { color: var(--color-primary-light) !important; }
 .compare-table tbody td:first-child { color: var(--color-text); font-weight: 500; }
 
