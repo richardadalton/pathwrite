@@ -1,5 +1,23 @@
 # @daltonr/pathwrite-core
 
+## 0.17.0
+
+### Minor Changes
+
+- 30f43f8: **`"retry"` is no longer a `StateChangeCause`.** A navigation re-run with `retry()` now carries the cause of the action that failed (`"next"`, `"previous"`, `"cancel"`, …) on every event it emits, not only on its commit. Nothing in Pathwrite read `"retry"`, and it once made the `onNext` persistence strategy miss the step a retried Next moved to. `snapshot.error.retryCount` still says how many times a navigation has been retried.
+
+  If an observer checked `event.cause === "retry"`, check `event.snapshot.error?.retryCount` (or remember the last cause) instead; TypeScript reports the comparison as an error.
+
+- ec0b6ea: **Breaking: `PathSnapshot.canMoveNext` is removed.** `next()` is the check: on a blocked step it does not navigate, marks the step attempted, and puts a guard's reason in `blockingError`. The field invited disabling Next, which hides why the user cannot move on, and reported `true` for every async guard. Filling it also ran each step's synchronous `canMoveNext` guard on every snapshot, so on every keystroke, and before `onEnter` on first entry; a guard now runs only when the user navigates.
+
+  To migrate: a hint should read `fieldErrors` (or `blockingError` after an attempt); a test that walked a path "until `canMoveNext` is false" should call `next()` and check whether the step changed. `fieldErrors` still blocks `next()` when a step has no explicit guard. `snapshot.canMovePrevious` is unchanged.
+
+- 86864cf: **Breaking: a nested shell with `restoreKey` stores only `{ data, serializedState }`.** The value under `data[restoreKey]` used to be the whole inner snapshot plus `serializedState`, which stored the inner data twice along with every derived field. It is now the inner path's data and the inner engine's `exportState()`, typed `RestoreKeyValue<TData>` (exported from core and every adapter). Read inner values from `data[restoreKey].data`, as before; anything that read another snapshot field there (`stepId`, `fieldErrors`, ...) no longer finds it.
+
+  The shells no longer restore a value written by 0.12, which held no `serializedState`: that restore started the inner path and jumped to the stored step, replaying its hooks and losing its attempted and visited state. Such a value, like one whose state no longer fits the path definition, now starts the inner path afresh from `initialData`.
+
+  The nested demos' completion screens read the stored value as if it were the inner data, so the laptop and permissions they showed were always empty; they now read `details.data`.
+
 ## 0.16.3
 
 ## 0.16.2

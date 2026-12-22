@@ -1,5 +1,25 @@
 # @daltonr/pathwrite-store
 
+## 0.17.0
+
+### Minor Changes
+
+- 44935a0: **A top-level `cancel()` now deletes the saved record by default.** The observer ignored `cancelled`, so the next session resumed the path the user had cancelled, with everything they had entered, and that data stayed in storage. The new `cancelBehaviour` option controls it: `"discard"` (the default) deletes the record through the queue, so a save on the wire lands first and a path started straight afterwards is saved behind the delete; `"keep"` is the old behaviour. Cancelling a sub-path deletes nothing, and under `"onComplete"` a cancel leaves an earlier audit record in place.
+
+  If your Cancel means "close for now" and users should resume where they left off, pass `cancelBehaviour: "keep"`.
+
+- 09c00d5: **Under the `onComplete` strategy, `flush()` no longer saves mid-path state.** The strategy keeps an audit record of the finished path, "not to enable resumption", but `flush()` saved the current step as a resumable record under every strategy. If the audit write then failed (a 503, a dropped connection), that record stayed, the next session resumed the finished path, and pressing Next ran `onComplete` a second time. `flush()` under `onComplete` now only waits for queued writes; a failed audit write leaves nothing to resume, and is still reported through `onSaveError`.
+
+  If you relied on `onComplete` plus `flush()` to let users resume a half-finished path, use `onNext` (or `onEveryChange`), which saves mid-path and deletes the record on completion.
+
+### Patch Changes
+
+- 8be7d0a: **The record written after a failed completion delete no longer keeps the user's data.** When a path completes, the observer deletes its saved record so the user's data does not stay in storage. If that delete failed, the record written in its place (marked `completed`, so `restoreOrStart` starts fresh) carried the path's full final data, which is what the delete was there to remove. It now carries empty `data` and an empty `pathStack`; `restoreOrStart` never read them.
+- Updated dependencies [30f43f8]
+- Updated dependencies [ec0b6ea]
+- Updated dependencies [86864cf]
+  - @daltonr/pathwrite-core@0.17.0
+
 ## 0.16.3
 
 ### Patch Changes
