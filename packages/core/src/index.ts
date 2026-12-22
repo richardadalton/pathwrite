@@ -981,7 +981,6 @@ export class PathEngine<TData extends PathData = PathData> {
 
   public next(): Promise<void> {
     const active = this.requireActivePath();
-    this._beginNavigation();
     if (this._busy || this._status === "completed") return Promise.resolve();
     // Record that the user has attempted to advance — used by shells and step
     // templates to gate error display ("punish late, reward early"). It records
@@ -992,14 +991,9 @@ export class PathEngine<TData extends PathData = PathData> {
 
   public previous(): Promise<void> {
     const active = this.requireActivePath();
-    // Back on the first step of a top-level path is a documented no-op, and it
-    // has to be a *true* no-op. `_beginNavigation()` clears `_error` and the
-    // pending retry, so running it before the no-op check let a call that
-    // navigates nowhere silently throw away the "Try again" the shell is
-    // offering: the panel stays on screen, the button does nothing, and no
-    // event is emitted to tell anyone otherwise.
+    // Back on the first step of a top-level path is a documented no-op: it
+    // emits nothing and changes nothing, so a pending "Try again" survives it.
     if (this.isTopLevelFirstStep(active)) return Promise.resolve();
-    this._beginNavigation();
     return this._navigate("previous", "validating", "previous", (d, phase) => this.previousOp(d, phase));
   }
 
@@ -1018,14 +1012,16 @@ export class PathEngine<TData extends PathData = PathData> {
   }
 
   /**
-   * Resets the retry sequence before a fresh user-initiated navigation. If we
-   * are recovering from an error the user explicitly acted again — clear the
-   * error so the navigation can run. The navigation's first phase is emitted
-   * synchronously, so the cleared error is never observable without an event.
+   * The user acted again after a failure, so the failure no longer stands:
+   * clear the error, and the pending retry with it. Called only once an action
+   * is certain to act (a navigation emitting its first phase, a top-level
+   * cancel), never before a check that might make it a no-op: a call that
+   * emits nothing must change nothing, or the shell's "Try again" stays on
+   * screen with nothing behind it. A fresh action also restarts the retry
+   * count; `retry()` keeps it, having just incremented it.
    */
-  private _beginNavigation(): void {
-    if (this._busy) return;
-    this._retryCount = 0;
+  private clearFailure(fresh: boolean): void {
+    if (fresh) this._retryCount = 0;
     this._error = null;
     this._failed = null;
     if (this._status === "error") this._status = "idle";
@@ -1042,11 +1038,7 @@ export class PathEngine<TData extends PathData = PathData> {
   public retry(): Promise<void> {
     if (!this._failed || this._status !== "error" || this._busy) return Promise.resolve();
     this._retryCount++;
-    const fn = this._failed;
-    this._failed = null;
-    this._error = null;
-    this._status = "idle";
-    return fn("retry");
+    return this._failed("retry");
   }
 
   /**
@@ -1108,7 +1100,6 @@ export class PathEngine<TData extends PathData = PathData> {
    *  consistency. */
   public async cancel(): Promise<void> {
     const active = this.requireActivePath();
-    this._beginNavigation();
     if (this._busy || this._status === "completed") return;
 
     if (this.pathStack.length > 0) {
@@ -1121,6 +1112,7 @@ export class PathEngine<TData extends PathData = PathData> {
   private async cancelTopLevel(active: ActivePath): Promise<void> {
     const cancelledPathId = active.definition.id;
     const cancelledData = { ...active.data };
+    this.clearFailure(true);
     this.activePath = null;
     this.emit({ type: "cancelled", pathId: cancelledPathId, data: cancelledData });
     if (active.definition.onCancel) {
@@ -1173,7 +1165,6 @@ export class PathEngine<TData extends PathData = PathData> {
     if (targetIndex === active.currentStepIndex) {
       return this._stayOnCurrentStep(active, options, "goToStep");
     }
-    this._beginNavigation();
     if (this._busy || this._status === "completed") return Promise.resolve();
     if (options?.validateOnLeave) active.attemptedNextSteps.add(this.getCurrentItem(active).id);
     return this._navigate("goToStep", "leaving", "goToStep", (d, phase) =>
@@ -1219,7 +1210,6 @@ export class PathEngine<TData extends PathData = PathData> {
     if (targetIndex === active.currentStepIndex) {
       return this._stayOnCurrentStep(active, options, "goToStepChecked");
     }
-    this._beginNavigation();
     if (this._busy || this._status === "completed") return Promise.resolve();
     if (options?.validateOnLeave) active.attemptedNextSteps.add(this.getCurrentItem(active).id);
     return this._navigate("goToStepChecked", "validating", "goToStepChecked", (d, phase) =>
@@ -1454,9 +1444,13 @@ export class PathEngine<TData extends PathData = PathData> {
     firstPhase: PendingPhase,
     cause: StateChangeCause,
     op: (draft: Draft, phase: (p: PendingPhase) => void) => Promise<Outcome>,
-    commitCause: StateChangeCause = cause
+    commitCause: StateChangeCause = cause,
+    fresh = true
   ): Promise<void> {
     if (this._busy || this._status === "completed" || !this.activePath) return;
+    // It will act now: its first phase is emitted below, synchronously, so the
+    // cleared failure is never observable without an event.
+    this.clearFailure(fresh);
     this._busy = true;
     const gen = this._generation;
     const draft = this.openDraft();
@@ -1469,7 +1463,7 @@ export class PathEngine<TData extends PathData = PathData> {
       this._pending = { action, phase: p };
       this.emitStateChanged(cause);
     };
-    const retry = (c: StateChangeCause) => this._navigate(action, firstPhase, c, op, commitCause);
+    const retry = (c: StateChangeCause) => this._navigate(action, firstPhase, c, op, commitCause, false);
 
     phase(firstPhase);
     let outcome: Outcome;

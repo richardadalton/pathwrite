@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import fc from "fast-check";
 import { PathEngine } from "@daltonr/pathwrite-core";
 import type { PathDefinition, PathEvent } from "@daltonr/pathwrite-core";
+import { arbScenario, buildPaths, perform } from "#test-utils/scenarios";
+import { propertyRuns } from "#test-utils/parity";
 
 /**
  * Invariants for the engine's *failure* paths.
@@ -156,6 +158,50 @@ describe("invariant: error state is never lost silently", () => {
     await settle(() => engine.retry());
     expect(engine.snapshot()?.stepId).toBe("b");
     expect(engine.snapshot()?.error).toBeNull();
+  });
+
+  // The two examples above are one case of a general rule: a call that emits
+  // nothing changes nothing. A method that clears the error (or resets the
+  // retry count) before it finds out it has nothing to do breaks it, whichever
+  // method it is (N8, docs/proposals/narrowing.md). Compared: what state
+  // holds. Not compared: canMoveNext, canMovePrevious and fieldErrors, which
+  // each snapshot evaluates afresh from the step's callbacks.
+  it("a call that emits nothing changes nothing (generated)", async () => {
+    const state = (e: PathEngine) => {
+      const s = e.snapshot();
+      if (!s) return null;
+      const { canMoveNext, canMovePrevious, fieldErrors, steps, ...held } = s;
+      void canMoveNext;
+      void canMovePrevious;
+      void fieldErrors;
+      return JSON.stringify({ ...held, steps: steps.map((st) => [st.id, st.status]) });
+    };
+    let silentCalls = 0;
+    let silentInError = 0;
+    await fc.assert(
+      fc.asyncProperty(arbScenario(), async (s) => {
+        const { root, sub } = buildPaths(s, () => {});
+        const engine = new PathEngine();
+        let events = 0;
+        engine.subscribe(() => events++);
+        await settle(() => engine.start(root, {}));
+        for (const action of s.actions) {
+          const before = state(engine);
+          const inError = engine.snapshot()?.status === "error";
+          const eventsBefore = events;
+          await perform(engine, sub, action);
+          await engine.settled();
+          if (events !== eventsBefore) continue;
+          silentCalls++;
+          if (inError) silentInError++;
+          expect(state(engine), `${action.kind} changed state without an event`).toBe(before);
+        }
+      }),
+      { numRuns: propertyRuns(500) }
+    );
+    // A property that never makes a silent call in error proves nothing here.
+    expect(silentCalls).toBeGreaterThan(0);
+    expect(silentInError).toBeGreaterThan(0);
   });
 });
 
