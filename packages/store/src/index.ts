@@ -273,6 +273,8 @@ export interface PersistenceObserver extends PathObserver {
    * Save now. Cancels a pending debounce window, writes the engine's current
    * state if anything changed since the last save (or if the strategy is
    * `"manual"`), and resolves once every queued store operation has landed.
+   * Under `"onComplete"` it writes nothing: that strategy keeps an audit
+   * record of the finished path, not a resumable one.
    * Call it from `beforeunload` / `visibilitychange` handlers or before a
    * host component unmounts. Resolves immediately when no engine has been
    * seen yet.
@@ -422,14 +424,9 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
         // "stayOnFinal" / "reset"; for "dismiss" it is already gone, so the
         // record is synthesised from the event.
         //
-        // It is the only write this strategy makes (flush() saves nothing
-        // mid-path), and it goes through the queue like every other write, so
-        // with "reset" one completion's record lands before the next one's,
-        // and flush() can wait for it. It latches `finished`.
-        finished = true;
-        session++;
-        saveQueued = false;
-        changedSinceSave = false;
+        // It is the only write this strategy makes: flush() saves nothing
+        // mid-path. It goes through the queue so that flush() can wait for it
+        // to land.
         const exported = engine.exportState();
         const finalState: SerializedPathState = {
           ...(exported ?? {
@@ -484,13 +481,8 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
     // save would be a record the next session resumes, and if the audit
     // write then failed, that session would resume the finished path and
     // run onComplete a second time.
-    if (
-      lastEngine &&
-      !disposed &&
-      !finished &&
-      strategy !== "onComplete" &&
-      (changedSinceSave || strategy === "manual")
-    ) {
+    if (strategy === "onComplete") return queue;
+    if (lastEngine && !disposed && !finished && (changedSinceSave || strategy === "manual")) {
       void performSave(lastEngine);
     }
     await queue;
