@@ -45,6 +45,12 @@ Six classes of defect are now closed:
   debounce, command sequence and store latency and faults, and over all
   three built-in stores (workstream 4, released in 0.16.3).
 
+Since 0.16.3, the narrowing work (workstream 11) has removed or narrowed
+behaviours that cost more than they served. It is finished on the
+`narrowing` branch, for 0.17.0, and breaks six things on purpose (see
+there). The branch has 1124 Vitest tests and the same 17 on real React
+Native.
+
 Nothing else has changed. Workstream 5 is what remains of the 1.0 gate.
 
 ---
@@ -337,6 +343,52 @@ about 2,450 lines and each adapter about 800:
 **Done when** the book regenerates from source, and the build fails when an
 extraction marker no longer matches, so it cannot drift silently. That check
 belongs with the documentation compile gate (workstream 7).
+
+### 11. Narrowing before 1.0 — done, for 0.17.0
+
+On the `narrowing` branch, not yet released; the analysis, decisions and
+per-item results are in `docs/proposals/narrowing.md`. **Why:** an audit
+found behaviours that served little and had each needed fixes and
+workarounds of their own, the way a mid-path `flush()` under `onComplete`
+caused the 0.16.3 double submission. Done before workstream 5 so its
+property is written against the engine and shells as they will stay. The
+rule for each item: fix the original issue, then remove every workaround
+it made unnecessary.
+
+- **Store.** Under `onComplete`, `flush()` writes nothing mid-path (N1),
+  and the bookkeeping that protected those writes went with it. The record
+  left by a failed completion delete holds no data (N9). A top-level
+  `cancel()` discards the saved record by default (N2,
+  `cancelBehaviour: "keep"` to keep it).
+- **Engine.** A failure is cleared only once an action acts (N8). The
+  `"retry"` state-change cause is gone: a retried navigation reports its
+  own cause (N5). `snapshot.canMoveNext` is gone (N3): it ran every Next
+  guard on every snapshot, and its name invited disabling Next, which
+  hides why the user cannot move on; `next()` is the check, and the docs
+  now teach a pressable Next.
+- **Shells.** `validateWhen` is a render input, read by step components
+  as the context's `showErrors`, not a `validate()` call that needed
+  re-applying after every start (N6). `restoreKey` stores
+  `{ data, serializedState }` (`RestoreKeyValue`), and the pre-0.13
+  restore that replayed hooks is gone (N7).
+- **Dropped:** N4 (`suspend()` clearing the error), because the shells'
+  "Save and come back later" depends on it.
+
+Proof: each item's tests failed first. Planted defects were caught 5 of
+5 times for N1, N9, N8 and four of N2's five; the fifth N2 plant (a
+missing session bump) 1 of 5 at the default 2000 runs and 5 of 5 at
+10000, so it also has an example test. New generated properties: "a
+call that emits nothing changes nothing" (N8), and the store harness now
+cancels, restarts and starts over (N2). A plant that ignores
+`validateWhen` fails five Angular tests (N6).
+
+Found on the way, and fixed: `validateWhen` was lost for an `engine`
+prop started after mount; four nested demos' completion screens read the
+stored `restoreKey` value as the inner data and showed empty fields; and
+seven documentation examples disabled Next on `canMoveNext`.
+
+**Open: a good way to confirm a cancel (N10).** Recorded under
+workstream 4 above. Deferred, not dropped.
 
 ---
 
