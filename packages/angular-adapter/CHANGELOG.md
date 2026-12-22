@@ -1,5 +1,12 @@
 # @daltonr/pathwrite-angular
 
+## 0.17.1
+
+### Patch Changes
+
+- Updated dependencies [18e8f04]
+  - @daltonr/pathwrite-core@0.17.1
+
 ## 0.17.0
 
 ### Minor Changes
