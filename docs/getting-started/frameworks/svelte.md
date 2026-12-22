@@ -337,7 +337,7 @@ export const applicationPath: PathDefinition<ApplicationData> = {
 
 **What this demonstrates:**
 
-- `fieldErrors` on each step with auto-derived `canMoveNext`.
+- `fieldErrors` on each step, which blocks Next with no explicit guard.
 - `snapshot.hasAttemptedNext` gates inline error display.
 - `usePathContext()` inside step components — provided automatically by `<PathShell>`.
 - Step components keyed `"pathId:stepId"`: `"job-application:cover-note"`.

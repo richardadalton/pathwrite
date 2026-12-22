@@ -1,6 +1,6 @@
 # Narrow what serves no one
 
-A proposal to remove or narrow nine behaviours before 1.0, and add one (N10) that the new N2 default makes necessary. Status: **approved 2026-12-22**: done before workstream 5 (D3); N2 with `"discard"` as the default; N10 added; N4 dropped and N3 narrowed to option (b) (see each). The rest as recommended.
+A proposal to remove or narrow nine behaviours before 1.0, and add one (N10) that the new N2 default makes necessary. Status: **approved 2026-12-22**: done before workstream 5 (D3); N2 with `"discard"` as the default; N10 added; N4 dropped; N3 removes the field after a first pass that kept it (see each). The rest as recommended.
 
 This is not one of the workstreams in `STRATEGY.md`. If approved, it becomes workstream 11 and runs before workstream 5. It changes what workstream 5 tests (the retry cause, `suspend()`), so doing it first means that suite is written once.
 
@@ -74,9 +74,13 @@ Each item gives what the behaviour is for, who it serves, what it has cost, the 
 
 **Breaks.** Apps that rely on resuming after Cancel. They opt back in with `"keep"`.
 
-### N3. Every snapshot runs the Next guard to fill `canMoveNext` (core, adapters, docs): kept, docs fixed, 2026-12-22
+### N3. Every snapshot runs the Next guard to fill `canMoveNext` (core, adapters, docs): removed, 2026-12-22
 
-**Decided: option (b), keep `canMoveNext`.** Two parts of the premise were wrong. Two demo property suites read it, as an oracle for walking a path until a step blocks (`apps/demo-path-tests/test/demo-paths.properties.test.ts:38`, the job-application workflow's at line 365), and the audit had searched source files only. And removing it would not remove the async-guard machinery: `canMovePrevious` (the shells' Back button) and `fieldErrors` go through the same evaluation, so the cache, the try/catch and the warning stay; removal deleted one seven-line function. For synchronous guards the field is accurate and useful, as a hint or a test oracle. The harm was in how it was taught. Done instead:
+**Decided, after a first pass: option (a), remove it.** The first pass kept the field and fixed how it was taught (below). Asked what it was then for, the honest answer was little: none of the shells read it; a hint reads better from `fieldErrors`, and a guard's reason exists only after an attempt; the demo suites' oracle reads better as "call `next()` and see whether the step changed", which also covers async guards. Keeping it still ran every synchronous Next guard on every snapshot (every keystroke), before `onEnter` on first entry, and its name kept inviting a disabled Next. 0.17.0 already breaks, so it went: the field, `evaluateCanMoveNextSync`, and the warning's `canMoveNext` case; the tests now assert what `next()` does, and a new test shows a synchronous guard never runs outside navigation. `canMovePrevious` stays (the shells disable Back on it); that it hides a guard's reason the same way is an open item.
+
+The first pass, which the removal kept the docs half of:
+
+**Option (b), keep `canMoveNext`.** Two parts of the premise were wrong. Two demo property suites read it, as an oracle for walking a path until a step blocks (`apps/demo-path-tests/test/demo-paths.properties.test.ts:38`, the job-application workflow's at line 365), and the audit had searched source files only. And removing it would not remove the async-guard machinery: `canMovePrevious` (the shells' Back button) and `fieldErrors` go through the same evaluation, so the cache, the try/catch and the warning stay; removal deleted one seven-line function. For synchronous guards the field is accurate and useful, as a hint or a test oracle. The harm was in how it was taught. Done instead:
 
 - Every example that disabled Next on it now disables Next only while a navigation is pending; `first-path.md`'s claim that the shell keeps Next disabled is corrected; the navigation guide's new "Keep Next pressable" section says why, and how to build "disabled until valid" on `fieldErrors` with `validateWhen`.
 - The JSDoc and the reference say what it is: a synchronous view, `true` for an async guard, not a gate.

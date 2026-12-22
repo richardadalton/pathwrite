@@ -289,7 +289,8 @@ export const onboardingPath: PathDefinition<OnboardingData> = {
     {
       id: "terms",
       title: "Terms of Service",
-      canMoveNext: ({ data }) => data.agreedToTerms === true,
+      canMoveNext: ({ data }) =>
+        data.agreedToTerms === true || { allowed: false, reason: "You must agree to continue." },
     },
   ],
 };
@@ -357,9 +358,7 @@ export function TermsStep() {
         />
         <Text style={styles.switchLabel}>I agree to the terms</Text>
       </View>
-      {!snapshot.canMoveNext && snapshot.hasAttemptedNext ? (
-        <Text style={styles.error}>You must agree to continue.</Text>
-      ) : null}
+      {snapshot.blockingError ? <Text style={styles.error}>{snapshot.blockingError}</Text> : null}
     </View>
   );
 }
@@ -403,7 +402,7 @@ export function OnboardingScreen() {
 
 **What this demonstrates:**
 
-- `fieldErrors` on the first step with auto-derived `canMoveNext`.
+- `fieldErrors` on the first step, which blocks Next with no explicit guard.
 - An explicit `canMoveNext` guard on the second step (checkbox must be ticked).
 - `snapshot.hasAttemptedNext` gates error display so the user is not warned before they've tried to proceed.
 - `usePathContext()` inside step components — context is provided by `<PathShell>` automatically.

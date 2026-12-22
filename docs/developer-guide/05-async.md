@@ -68,7 +68,7 @@ In a custom (headless) UI, show a loading state by checking `pending` directly:
 </button>
 ```
 
-An async `canMoveNext` is reported as `true` in the snapshot until `next()` runs it, which is one more reason to [keep Next pressable](04-navigation.md#keep-next-pressable).
+`next()` runs an async `canMoveNext` and waits for it; nothing else does. While it runs, `pending.phase` is `"validating"`, which is what the label above shows. See also [Keep Next pressable](04-navigation.md#keep-next-pressable).
 
 ---
 

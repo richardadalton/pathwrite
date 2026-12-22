@@ -168,9 +168,9 @@ export interface PathStep<TData extends PathData = PathData> {
    * by field name) so consumers do not need to duplicate validation logic in
    * the template. Return `undefined` for a field to indicate no error.
    *
-   * When `fieldErrors` is provided and `canMoveNext` is **not**, the engine
-   * automatically derives `canMoveNext` as `true` when all values are `undefined`
-   * (i.e. no messages), eliminating the need to express the same logic twice.
+   * When `fieldErrors` is provided and `canMoveNext` is **not**, `next()`
+   * treats the step as blocked while any message is present, eliminating the
+   * need to express the same logic twice.
    *
    * Evaluated synchronously on every snapshot; async functions default to `{}`.
    *
@@ -396,17 +396,6 @@ export interface PathSnapshot<TData extends PathData = PathData> {
    * when showing the "come back later" escalation message.
    */
   hasPersistence: boolean;
-  /**
-   * Whether the current step's `canMoveNext` guard allows advancing, as far as
-   * can be computed synchronously: an async guard reports `true` here, and
-   * `next()` awaits the real answer. Auto-derived as `true` when `fieldErrors`
-   * is defined and returns no messages, and `canMoveNext` is not explicitly
-   * defined. Useful for a hint or a test oracle; do not disable Next on it.
-   * Errors appear once the user attempts Next, so a disabled Next hides why
-   * they cannot move on, and a guard's `reason` only reaches `blockingError`
-   * when `next()` runs.
-   */
-  canMoveNext: boolean;
   /** Whether the current step's `canMovePrevious` guard allows going back. Async guards default to `true`. */
   canMovePrevious: boolean;
   /**
@@ -764,9 +753,10 @@ export class PathEngine<TData extends PathData = PathData> {
   /**
    * Guards / fieldErrors functions that returned a promise when a snapshot
    * evaluated them. snapshot() has to call a function once to discover that
-   * it is async; after that it must not call it again — an async canMoveNext
-   * that hits an API would otherwise fire on every setData (keystroke) via
-   * stateChanged → snapshot(). Navigation still awaits these normally.
+   * it is async; after that it must not call it again — an async
+   * canMovePrevious or fieldErrors that hits an API would otherwise fire on
+   * every setData (keystroke) via stateChanged → snapshot(). Navigation still
+   * awaits these normally.
    */
   private readonly _knownAsyncFns = new WeakSet<(...args: never[]) => unknown>();
 
@@ -1323,10 +1313,7 @@ export class PathEngine<TData extends PathData = PathData> {
       hasValidated: this._hasValidated,
       hasAttemptedNext: active.attemptedNextSteps.has(item.id),
       blockingError: this._blockingError,
-      canMoveNext: isCompleted ? false : this.evaluateCanMoveNextSync(effectiveStep, active),
-      canMovePrevious: isCompleted
-        ? false
-        : this.evaluateGuardSync(effectiveStep.canMovePrevious, active, "canMovePrevious"),
+      canMovePrevious: isCompleted ? false : this.evaluateGuardSync(effectiveStep.canMovePrevious, active),
       fieldErrors: isCompleted ? {} : this.evaluateFieldMessagesSync(effectiveStep.fieldErrors, active),
       fieldWarnings: isCompleted ? {} : this.evaluateFieldMessagesSync(effectiveStep.fieldWarnings, active),
       isDirty: isCompleted ? false : this.computeIsDirty(active),
@@ -2016,16 +2003,13 @@ export class PathEngine<TData extends PathData = PathData> {
   }
 
   /**
-   * `warnIfAsync` names the guard in the one-time warning about an async
-   * guard, or is null for none. Only `canMovePrevious` warns: the shells
-   * disable Back on it, so an async one leaves Back enabled when it would
-   * block. An async `canMoveNext` is supported use (`next()` awaits it), and
-   * nothing should disable Next on `snapshot.canMoveNext`.
+   * Evaluates `canMovePrevious` synchronously for `snapshot.canMovePrevious`,
+   * which the shells disable Back on. An async one cannot be awaited here, so
+   * it reports `true` and warns once.
    */
   private evaluateGuardSync(
     guard: ((ctx: PathStepContext) => GuardResult | Promise<GuardResult>) | undefined,
-    active: ActivePath,
-    warnIfAsync: "canMovePrevious" | null
+    active: ActivePath
   ): boolean {
     if (!guard) return true;
     // Already known to be async: don't call it again, return the optimistic default.
@@ -2040,12 +2024,11 @@ export class PathEngine<TData extends PathData = PathData> {
         // suppress the unhandled rejection, return the optimistic default
         this._knownAsyncFns.add(guard);
         (result as Promise<unknown>).catch(() => {});
-        if (warnIfAsync)
-          console.warn(
-            `[pathwrite] Async guard detected on step "${item.id}" (${warnIfAsync}). ` +
-              `A snapshot cannot await it, so snapshot.${warnIfAsync} reports true and the shell's ` +
-              `Back button stays enabled. The guard is still enforced when the user navigates.`
-          );
+        console.warn(
+          `[pathwrite] Async guard detected on step "${item.id}" (canMovePrevious). ` +
+            `A snapshot cannot await it, so snapshot.canMovePrevious reports true and the shell's ` +
+            `Back button stays enabled. The guard is still enforced when the user navigates.`
+        );
         return true;
       }
       // `false` or an { allowed, reason? } object returned synchronously
@@ -2060,20 +2043,6 @@ export class PathEngine<TData extends PathData = PathData> {
       );
       return true;
     }
-  }
-
-  /**
-   * Evaluates `canMoveNext` synchronously for inclusion in the snapshot.
-   * When `canMoveNext` is defined, delegates to `evaluateGuardSync`.
-   * When absent but `fieldErrors` is defined, auto-derives: `true` iff no messages.
-   * When neither is defined, returns `true`.
-   */
-  private evaluateCanMoveNextSync(step: PathStep, active: ActivePath): boolean {
-    if (step.canMoveNext) return this.evaluateGuardSync(step.canMoveNext, active, null);
-    if (step.fieldErrors) {
-      return Object.keys(this.evaluateFieldMessagesSync(step.fieldErrors, active)).length === 0;
-    }
-    return true;
   }
 
   /**

@@ -164,14 +164,13 @@ describe("invariant: error state is never lost silently", () => {
   // nothing changes nothing. A method that clears the error (or resets the
   // retry count) before it finds out it has nothing to do breaks it, whichever
   // method it is (N8, docs/proposals/narrowing.md). Compared: what state
-  // holds. Not compared: canMoveNext, canMovePrevious and fieldErrors, which
-  // each snapshot evaluates afresh from the step's callbacks.
+  // holds. Not compared: canMovePrevious and fieldErrors, which each snapshot
+  // evaluates afresh from the step's callbacks.
   it("a call that emits nothing changes nothing (generated)", async () => {
     const state = (e: PathEngine) => {
       const s = e.snapshot();
       if (!s) return null;
-      const { canMoveNext, canMovePrevious, fieldErrors, steps, ...held } = s;
-      void canMoveNext;
+      const { canMovePrevious, fieldErrors, steps, ...held } = s;
       void canMovePrevious;
       void fieldErrors;
       return JSON.stringify({ ...held, steps: steps.map((st) => [st.id, st.status]) });

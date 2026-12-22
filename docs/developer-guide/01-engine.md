@@ -88,7 +88,7 @@ const unsubscribe = engine.subscribe((event) => {
   if (event.type === "stateChanged") {
     const snap = event.snapshot;
     console.log(`Step: ${snap.stepId} (${snap.stepIndex + 1}/${snap.stepCount})`);
-    console.log(`canMoveNext: ${snap.canMoveNext}`);
+    console.log(`Status: ${snap.status}`);
   }
   if (event.type === "completed") {
     console.log("Done. Final data:", event.data);

@@ -30,7 +30,6 @@ interface PathSnapshot<TData = PathData> { ... }
 | `rootProgress` | `RootProgress \| undefined` | Progress summary of the root (top-level) path. Present only when `nestingLevel > 0`. |
 | `status` | `PathStatus` | The engine's settled state: `"idle"`, `"completed"` or `"error"`. See the status table below. |
 | `pending` | `PendingNavigation \| null` | The navigation in flight, as `{ action, phase }`, or `null` when the engine is settled. Every other field describes the last committed state, so during a navigation they still describe the step the user is on. See [`PendingNavigation`](#pendingnavigation). |
-| `canMoveNext` | `boolean` | Synchronous evaluation of the current step's `canMoveNext` guard (or of `fieldErrors`, when there is no guard). `true` if no guard is defined or if the guard is async. A hint, not a gate: do not disable Next on it (see [Keep Next pressable](../developer-guide/04-navigation.md#keep-next-pressable)). |
 | `canMovePrevious` | `boolean` | Synchronous evaluation of the current step's `canMovePrevious` guard. |
 | `fieldErrors` | `Record<string, string>` | Map of field ID to error message for the current step. Empty object when no errors or no `fieldErrors` hook. |
 | `fieldWarnings` | `Record<string, string>` | Map of field ID to warning message for the current step. Warnings are always shown and never block navigation. |
@@ -51,7 +50,7 @@ interface PathSnapshot<TData = PathData> { ... }
 | Value | Meaning |
 |---|---|
 | `"idle"` | On a step, waiting for user input. A navigation may still be pending: check `pending` before enabling navigation buttons. |
-| `"completed"` | The path has finished and `completionBehaviour` is `"stayOnFinal"` (the default). The engine remains active: `snapshot()` returns a non-null snapshot with all steps marked completed, `progress === 1`, and `canMoveNext === false`. `PathShell` renders the completion panel. Call `engine.restart()` to start a new run. |
+| `"completed"` | The path has finished and `completionBehaviour` is `"stayOnFinal"` (the default). The engine remains active: `snapshot()` returns a non-null snapshot with all steps marked completed, and `progress === 1`. `PathShell` renders the completion panel. Call `engine.restart()` to start a new run. |
 | `"error"` | A navigation failed and committed nothing. `snapshot.error` has details. |
 
 ### `PendingNavigation`
@@ -380,7 +379,7 @@ Accepts the same `{ validateOnLeave }` option as `goToStep()`, and targeting the
 engine.setData<K extends string & keyof TData>(key: K, value: TData[K]): Promise<void>
 ```
 
-Update a single data value. Emits `stateChanged` with cause `"setData"`. Sets `isDirty` to `true` if the new value differs from the entry value (shallow comparison). Rebuilds `fieldErrors`, `fieldWarnings`, `canMoveNext`, and `canMovePrevious` synchronously on the new snapshot. No-op once the path has `completed`.
+Update a single data value. Emits `stateChanged` with cause `"setData"`. Sets `isDirty` to `true` if the new value differs from the entry value (shallow comparison). Rebuilds `fieldErrors`, `fieldWarnings` and `canMovePrevious` synchronously on the new snapshot. No-op once the path has `completed`.
 
 ---
 

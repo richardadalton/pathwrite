@@ -360,9 +360,12 @@ describe("createApplicationPath (property) — determinism", () => {
           await engine.start(createApplicationPath(fast), data);
           const visited: string[] = [];
           while (engine.snapshot()) {
-            visited.push(engine.snapshot()!.stepId);
-            if (!engine.snapshot()!.canMoveNext) break;
+            const before = engine.snapshot()!;
+            visited.push(before.stepId);
+            if (before.status === "completed") break;
             await engine.next();
+            const after = engine.snapshot();
+            if (after && after.status !== "completed" && after.stepId === before.stepId) break; // blocked
           }
           return visited;
         }

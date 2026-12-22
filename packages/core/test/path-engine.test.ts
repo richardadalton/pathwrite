@@ -286,21 +286,23 @@ describe("PathEngine — snapshot", () => {
 // Snapshot — canMoveNext / canMovePrevious
 // ---------------------------------------------------------------------------
 
-describe("PathEngine — snapshot canMoveNext / canMovePrevious", () => {
-  it("defaults to true when no guards are defined", async () => {
+// The snapshot carries canMovePrevious, for the shells' Back button. It has no
+// canMoveNext (N3): next() is the check, so these assert what next() does.
+describe("PathEngine — Next guard and snapshot canMovePrevious", () => {
+  it("canMovePrevious defaults to true when no guard is defined", async () => {
     const engine = new PathEngine();
     await engine.start(twoStepPath());
-    expect(engine.snapshot()?.canMoveNext).toBe(true);
     expect(engine.snapshot()?.canMovePrevious).toBe(true);
   });
 
-  it("reflects a sync canMoveNext guard returning false", async () => {
+  it("a sync canMoveNext guard returning false blocks next()", async () => {
     const engine = new PathEngine();
     await engine.start({
       id: "w",
       steps: [{ id: "step1", canMoveNext: () => ({ allowed: false }) }, { id: "step2" }],
     });
-    expect(engine.snapshot()?.canMoveNext).toBe(false);
+    await engine.next();
+    expect(engine.snapshot()?.stepId).toBe("step1");
   });
 
   it("reflects a sync canMovePrevious guard returning false", async () => {
@@ -313,17 +315,17 @@ describe("PathEngine — snapshot canMoveNext / canMovePrevious", () => {
     expect(engine.snapshot()?.canMovePrevious).toBe(false);
   });
 
-  it("defaults to true for async canMoveNext guards (optimistic)", async () => {
+  it("an async canMoveNext guard returning false blocks next()", async () => {
     const engine = new PathEngine();
     await engine.start({
       id: "w",
       steps: [{ id: "step1", canMoveNext: () => Promise.resolve({ allowed: false }) }, { id: "step2" }],
     });
-    // Async guard — snapshot defaults to true; the engine enforces on navigation
-    expect(engine.snapshot()?.canMoveNext).toBe(true);
+    await engine.next();
+    expect(engine.snapshot()?.stepId).toBe("step1");
   });
 
-  it("updates canMoveNext when data changes via setData", async () => {
+  it("the Next guard sees data set since the last attempt", async () => {
     const engine = new PathEngine();
     await engine.start(
       {
@@ -335,9 +337,11 @@ describe("PathEngine — snapshot canMoveNext / canMovePrevious", () => {
       },
       { name: "" }
     );
-    expect(engine.snapshot()?.canMoveNext).toBe(false);
+    await engine.next();
+    expect(engine.snapshot()?.stepId).toBe("step1");
     await engine.setData("name", "Alice");
-    expect(engine.snapshot()?.canMoveNext).toBe(true);
+    await engine.next();
+    expect(engine.snapshot()?.stepId).toBe("step2");
   });
 
   it("does not re-run onEnter when canMoveNext blocks navigation", async () => {
@@ -1101,25 +1105,17 @@ describe("PathEngine — fieldErrors", () => {
     expect(engine.snapshot()?.fieldErrors).toEqual({});
   });
 
-  it("auto-derives canMoveNext as false when fieldErrors has entries", async () => {
+  it("fieldErrors with no entries lets next() through", async () => {
     const engine = new PathEngine();
     await engine.start({
       id: "w",
-      steps: [{ id: "step1", fieldErrors: () => ({ name: "Required" }) }],
+      steps: [{ id: "step1", fieldErrors: () => ({}) }, { id: "step2" }],
     });
-    expect(engine.snapshot()?.canMoveNext).toBe(false);
+    await engine.next();
+    expect(engine.snapshot()?.stepId).toBe("step2");
   });
 
-  it("auto-derives canMoveNext as true when fieldErrors returns no entries", async () => {
-    const engine = new PathEngine();
-    await engine.start({
-      id: "w",
-      steps: [{ id: "step1", fieldErrors: () => ({}) }],
-    });
-    expect(engine.snapshot()?.canMoveNext).toBe(true);
-  });
-
-  it("auto-derived canMoveNext blocks next() navigation", async () => {
+  it("fieldErrors with entries blocks next() navigation", async () => {
     const engine = new PathEngine();
     await engine.start({
       id: "w",
@@ -1132,7 +1128,7 @@ describe("PathEngine — fieldErrors", () => {
     // Would need setData to clear the message before next() proceeds
   });
 
-  it("auto-derived canMoveNext allows next() when all messages are cleared", async () => {
+  it("fieldErrors allows next() once all messages are cleared", async () => {
     const engine = new PathEngine();
     await engine.start({
       id: "w",
@@ -1146,14 +1142,14 @@ describe("PathEngine — fieldErrors", () => {
         { id: "step2" },
       ],
     });
-    expect(engine.snapshot()?.canMoveNext).toBe(false);
+    await engine.next();
+    expect(engine.snapshot()?.stepId).toBe("step1");
     await engine.setData("name", "Alice");
-    expect(engine.snapshot()?.canMoveNext).toBe(true);
     await engine.next();
     expect(engine.snapshot()?.stepId).toBe("step2");
   });
 
-  it("explicit canMoveNext takes precedence over auto-derive", async () => {
+  it("explicit canMoveNext takes precedence over fieldErrors", async () => {
     const engine = new PathEngine();
     await engine.start({
       id: "w",
@@ -1163,9 +1159,11 @@ describe("PathEngine — fieldErrors", () => {
           fieldErrors: () => ({ name: "Required" }), // has messages
           canMoveNext: () => true, // explicitly allows anyway
         },
+        { id: "step2" },
       ],
     });
-    expect(engine.snapshot()?.canMoveNext).toBe(true);
+    await engine.next();
+    expect(engine.snapshot()?.stepId).toBe("step2");
   });
 
   it("returns {} for an async fieldErrors hook (not supported synchronously)", async () => {
@@ -1302,15 +1300,6 @@ describe("PathEngine — fieldWarnings", () => {
     expect(engine.snapshot()?.fieldWarnings).toEqual({ email: "Did you mean gmail.com?" });
   });
 
-  it("does NOT block canMoveNext", async () => {
-    const engine = new PathEngine();
-    await engine.start({
-      id: "w",
-      steps: [{ id: "step1", fieldWarnings: () => ({ email: "Looks odd" }) }],
-    });
-    expect(engine.snapshot()?.canMoveNext).toBe(true);
-  });
-
   it("does NOT prevent next() navigation", async () => {
     const engine = new PathEngine();
     await engine.start({
@@ -1365,13 +1354,11 @@ describe("PathEngine — fieldWarnings", () => {
     expect(engine.snapshot()?.fieldErrors).toEqual({ name: "Required" });
     expect(engine.snapshot()?.fieldWarnings).toEqual({ email: "Did you mean gmail.com?" });
     // fieldErrors blocks
-    expect(engine.snapshot()?.canMoveNext).toBe(false);
     await engine.next();
     expect(engine.snapshot()?.stepId).toBe("step1");
 
     // Clear fieldErrors — warnings remain but don't block
     await engine.setData("name", "Alice");
-    expect(engine.snapshot()?.canMoveNext).toBe(true);
     expect(engine.snapshot()?.fieldWarnings).toEqual({ email: "Did you mean gmail.com?" });
     await engine.next();
     expect(engine.snapshot()?.stepId).toBe("step2");
@@ -2864,27 +2851,20 @@ describe("PathEngine — onSubPathCancel", () => {
 // ---------------------------------------------------------------------------
 
 describe("PathEngine — guard error resilience", () => {
-  it("does not throw when canMoveNext crashes on the first snapshot (before onEnter)", async () => {
+  it("never runs canMoveNext for a snapshot, so one that would crash before onEnter is harmless", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const guard = vi.fn(({ data }: { data: PathData }) => (data.name as string).trim().length > 0);
     const engine = new PathEngine();
 
-    // canMoveNext accesses a field that is absent in initialData — would throw
-    // if not caught.
+    // canMoveNext reads a field absent from initialData. Snapshots used to
+    // evaluate it before onEnter had run; now only next() does.
     await expect(
-      engine.start({
-        id: "p",
-        steps: [
-          {
-            id: "s1",
-            canMoveNext: ({ data }) => (data.name as string).trim().length > 0,
-          },
-        ],
-      })
+      engine.start({ id: "p", steps: [{ id: "s1", canMoveNext: guard }] })
     ).resolves.toBeUndefined();
 
-    // Snapshot is still valid; canMoveNext defaults to true on error.
-    expect(engine.snapshot()?.canMoveNext).toBe(true);
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("[pathwrite]"), expect.anything());
+    expect(engine.snapshot()).not.toBeNull();
+    expect(guard).not.toHaveBeenCalled();
+    expect(warnSpy).not.toHaveBeenCalled();
 
     warnSpy.mockRestore();
   });
@@ -2934,17 +2914,6 @@ describe("PathEngine — guard error resilience", () => {
     warnSpy.mockRestore();
   });
 
-  it("returns the guard value normally when it does not throw", async () => {
-    const engine = new PathEngine();
-
-    await engine.start({
-      id: "p",
-      steps: [{ id: "s1", canMoveNext: () => ({ allowed: false }) }],
-    });
-
-    expect(engine.snapshot()?.canMoveNext).toBe(false);
-  });
-
   it("returns fieldErrors normally when they do not throw", async () => {
     const engine = new PathEngine();
 
@@ -2967,14 +2936,18 @@ describe("PathEngine — guard error resilience", () => {
           onEnter: () => ({ name: "" }),
           canMoveNext: ({ data }) => (data.name as string).trim().length > 0,
         },
+        { id: "s2" },
       ],
     });
 
-    // onEnter set name to "" — guard should now return false without throwing.
-    expect(engine.snapshot()?.canMoveNext).toBe(false);
+    // onEnter set name to "" — the guard blocks without throwing.
+    await engine.next();
+    expect(engine.snapshot()?.stepId).toBe("s1");
+    expect(engine.snapshot()?.status).toBe("idle");
 
     await engine.setData("name", "Alice");
-    expect(engine.snapshot()?.canMoveNext).toBe(true);
+    await engine.next();
+    expect(engine.snapshot()?.stepId).toBe("s2");
   });
 });
 
@@ -3832,7 +3805,7 @@ describe("PathEngine — StepChoice", () => {
     expect(snap.stepMeta).toEqual({ shared: true });
   });
 
-  it("uses the inner step's fieldErrors and auto-derives canMoveNext", async () => {
+  it("uses the inner step's fieldErrors, in the snapshot and to block next()", async () => {
     const engine = new PathEngine();
     await engine.start(
       {
@@ -3848,15 +3821,18 @@ describe("PathEngine — StepChoice", () => {
               },
             ],
           } satisfies StepChoice,
+          { id: "done" },
         ],
       },
       { name: "" }
     );
-    expect(engine.snapshot()?.canMoveNext).toBe(false);
     expect(engine.snapshot()?.fieldErrors).toEqual({ name: "Required." });
+    await engine.next();
+    expect(engine.snapshot()?.stepId).toBe("contact");
 
     await engine.setData("name", "Alice");
-    expect(engine.snapshot()?.canMoveNext).toBe(true);
+    await engine.next();
+    expect(engine.snapshot()?.stepId).toBe("done");
   });
 
   it("uses the inner step's canMoveNext guard", async () => {
@@ -4118,15 +4094,33 @@ describe("PathEngine — start() while a path is active", () => {
 // ---------------------------------------------------------------------------
 
 describe("PathEngine — async guards are not re-invoked on every snapshot", () => {
-  // snapshot() has to call a guard once to find out that it is async. After
-  // that it must stop calling it: an async canMoveNext that hits an API would
-  // otherwise fire on every setData (keystroke) via stateChanged → snapshot().
+  // snapshot() has to call canMovePrevious (and fieldErrors) once to find out
+  // that it is async. After that it must stop calling it: one that hits an API
+  // would otherwise fire on every setData (keystroke) via stateChanged →
+  // snapshot(). canMoveNext is not in the snapshot, so it is never called.
 
   function asyncGuardPath(guard: (ctx: unknown) => Promise<GuardResult>): PathDefinition {
     return { id: "p", steps: [{ id: "s1", canMoveNext: guard }, { id: "s2" }] };
   }
 
-  it("invokes an async canMoveNext once for detection, not on every setData", async () => {
+  // The snapshot no longer carries canMoveNext (N3), so a step's Next guard
+  // runs only when the user navigates: not on setData, not on snapshot().
+  it("never runs a synchronous canMoveNext outside navigation", async () => {
+    const guard = vi.fn(() => true as const);
+    const engine = new PathEngine();
+    await engine.start({ id: "p", steps: [{ id: "s1", canMoveNext: guard }, { id: "s2" }] });
+    for (const ch of ["a", "ab", "abc"]) {
+      await engine.setData("username", ch);
+      engine.snapshot();
+    }
+    expect(guard).not.toHaveBeenCalled();
+
+    await engine.next();
+    expect(guard).toHaveBeenCalledTimes(1);
+    expect(engine.snapshot()?.stepId).toBe("s2");
+  });
+
+  it("never invokes an async canMoveNext outside navigation", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const guard = vi.fn(async () => true as const);
     const engine = new PathEngine();
@@ -4137,7 +4131,7 @@ describe("PathEngine — async guards are not re-invoked on every snapshot", () 
       engine.snapshot();
     }
 
-    expect(guard).toHaveBeenCalledTimes(1);
+    expect(guard).not.toHaveBeenCalled();
     warnSpy.mockRestore();
   });
 
@@ -4178,7 +4172,7 @@ describe("PathEngine — async guards are not re-invoked on every snapshot", () 
     warnSpy.mockRestore();
   });
 
-  it("still enforces the async guard during navigation after it has been skipped in snapshots", async () => {
+  it("enforces the async guard when the user navigates", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const guard = vi.fn(async () => ({ allowed: false as const, reason: "taken" }));
     const engine = new PathEngine();
@@ -4191,8 +4185,8 @@ describe("PathEngine — async guards are not re-invoked on every snapshot", () 
 
     expect(engine.snapshot()?.stepId).toBe("s1");
     expect(engine.snapshot()?.blockingError).toBe("taken");
-    // One detection call from snapshots, one real call from next().
-    expect(guard).toHaveBeenCalledTimes(2);
+    // Called once, by next().
+    expect(guard).toHaveBeenCalledTimes(1);
     warnSpy.mockRestore();
   });
 
@@ -4229,21 +4223,22 @@ describe("PathEngine — async guards are not re-invoked on every snapshot", () 
     warnSpy.mockRestore();
   });
 
-  it("detects each async guard separately — one detection call per guard", async () => {
+  it("detects each async canMovePrevious separately — one detection call per guard", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const guard1 = vi.fn(async () => true as const);
     const guard2 = vi.fn(async () => true as const);
     const engine = new PathEngine();
     await engine.start({
       id: "p",
-      steps: [{ id: "s1", canMoveNext: guard1 }, { id: "s2", canMoveNext: guard2 }, { id: "s3" }],
+      steps: [{ id: "s1" }, { id: "s2", canMovePrevious: guard1 }, { id: "s3", canMovePrevious: guard2 }],
     });
+    await engine.next(); // → s2: guard1 detected
     await engine.setData("a", 1);
-    await engine.next(); // guard1: detection + navigation
+    await engine.next(); // → s3: guard2 detected
     await engine.setData("b", 2);
     await engine.setData("b", 3);
 
-    expect(guard1).toHaveBeenCalledTimes(2);
+    expect(guard1).toHaveBeenCalledTimes(1);
     expect(guard2).toHaveBeenCalledTimes(1);
     warnSpy.mockRestore();
   });
@@ -5859,10 +5854,9 @@ describe("PathEngine — every GuardResult form", () => {
     return { id: "g", steps: [{ id: "a", canMoveNext: fn }, { id: "b" }] };
   }
 
-  it("`false` blocks with no reason; the snapshot reports canMoveNext false", async () => {
+  it("`false` blocks with no reason", async () => {
     const engine = new PathEngine();
     await engine.start(guarded(false));
-    expect(engine.snapshot()!.canMoveNext).toBe(false);
     await engine.next();
     expect(engine.snapshot()!.stepId).toBe("a");
     expect(engine.snapshot()!.blockingError).toBeNull();
@@ -5871,7 +5865,6 @@ describe("PathEngine — every GuardResult form", () => {
   it("`{ allowed: true }` allows", async () => {
     const engine = new PathEngine();
     await engine.start(guarded({ allowed: true }));
-    expect(engine.snapshot()!.canMoveNext).toBe(true);
     await engine.next();
     expect(engine.snapshot()!.stepId).toBe("b");
   });

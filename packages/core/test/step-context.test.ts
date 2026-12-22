@@ -102,10 +102,9 @@ describe("PathStepContext shape", () => {
 
     checkCtx(first("onLeave"), "p", "a", { v: 2 });
     expect(first("onLeave").isFirstEntry).toBe(false);
-    // The snapshot evaluates the guard synchronously at start (v: 1), then
-    // next() evaluates it for real with the current data (v: 2).
-    checkCtx(first("canMoveNext"), "p", "a", { v: 1 });
-    expect(seen.canMoveNext.some((c) => c.data.v === 2)).toBe(true);
+    // Only next() runs the guard (the snapshot has no canMoveNext), with the
+    // data current at that moment (v: 2).
+    checkCtx(first("canMoveNext"), "p", "a", { v: 2 });
     checkCtx(first("fieldErrors"), "p", "a", { v: 1 });
     checkCtx(first("fieldWarnings"), "p", "a", { v: 1 });
     checkCtx(first("shouldSkip"), "p", "skipper", { v: 2 });

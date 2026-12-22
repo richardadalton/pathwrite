@@ -384,7 +384,7 @@ export function JobApplicationFlow() {
 
 **What this demonstrates:**
 
-- `fieldErrors` on each step with auto-derived `canMoveNext` (no explicit guard needed — the engine derives it automatically when `canMoveNext` is omitted and `fieldErrors` is present).
+- `fieldErrors` on each step, which blocks Next with no explicit guard.
 - `snapshot.hasAttemptedNext` gates inline error display so the user doesn't see errors before they've tried to proceed.
 - `usePathContext()` inside step components — no prop drilling.
 - `validationDisplay="inline"` suppresses the shell's summary error list so step components render errors themselves.

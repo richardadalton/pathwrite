@@ -339,7 +339,7 @@ function handleComplete(data: ApplicationData) {
 
 **What this demonstrates:**
 
-- `fieldErrors` on each step; `canMoveNext` is auto-derived (no explicit guard needed when `fieldErrors` is present and `canMoveNext` is omitted).
+- `fieldErrors` on each step, which blocks Next with no explicit guard.
 - `snapshot.hasAttemptedNext` gates inline error display.
 - `usePathContext()` inside slot components — context is provided automatically by `<PathShell>`.
 - `validationDisplay="inline"` so the step component renders its own inline errors.

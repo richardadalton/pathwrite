@@ -66,7 +66,6 @@ it("advances through all steps to completion", async () => {
   expect(done.stepId).toBe("confirmation");
   expect(done.progress).toBe(1);
   expect(done.isLastStep).toBe(true);
-  expect(done.canMoveNext).toBe(false);
 });
 ```
 
@@ -529,9 +528,13 @@ it("the same inputs always visit the same steps", async () => {
       await engine.start(createOnboardingPath(fast), data);
       const visited: string[] = [];
       while (engine.snapshot()) {
-        visited.push(engine.snapshot()!.stepId);
-        if (!engine.snapshot()!.canMoveNext) break;
+        const before = engine.snapshot()!;
+        visited.push(before.stepId);
+        if (before.status === "completed") break;
         await engine.next();
+        const after = engine.snapshot();
+        // next() on a blocked step leaves it where it was
+        if (after && after.status !== "completed" && after.stepId === before.stepId) break;
       }
       return visited;
     }

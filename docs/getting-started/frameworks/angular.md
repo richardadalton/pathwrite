@@ -614,7 +614,7 @@ export class JobApplicationComponent {
 
 **What this demonstrates:**
 
-- `fieldErrors` on each step with auto-derived `canMoveNext`.
+- `fieldErrors` on each step, which blocks Next with no explicit guard.
 - `snapshot.hasAttemptedNext` gates inline error display.
 - `usePathContext()` in step components — resolves the shell's `PathFacade` automatically via DI; no `providers: [PathFacade]` needed in step components.
 - `validationDisplay="inline"` suppresses the shell's summary list so step components render their own inline errors.

@@ -18,3 +18,12 @@ test('StateChangeCause has no "retry": a retried navigation carries its own acti
   const cause: StateChangeCause = "retry";
   void cause;
 });
+
+test("PathSnapshot has no canMoveNext: next() is the check, and fieldErrors the hint", () => {
+  // A boolean on the snapshot invited disabling Next, which hides why the
+  // user cannot move on; and filling it ran the guard on every snapshot (N3).
+  type Snap = import("../src/index").PathSnapshot;
+  // @ts-expect-error — removed in 0.17.0
+  const value: Snap["canMoveNext"] = true;
+  void value;
+});

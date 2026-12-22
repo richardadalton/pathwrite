@@ -159,13 +159,11 @@ function DetailsStep() {
 
 ---
 
-## canMoveNext and canMovePrevious: guard function vs. snapshot boolean
+## canMoveNext and canMovePrevious
 
-These names appear in two places with different meanings, and it is worth being precise.
+On a `PathStep`, `canMoveNext` and `canMovePrevious` are **guard functions**. Each receives a `PathStepContext` and returns a `GuardResult`: a plain boolean (`false` blocks with no message) or `{ allowed, reason }` when you want the reason surfaced as `blockingError`. They are the definition of the rule, and `next()` / `previous()` run them, awaiting an async one.
 
-On a `PathStep`, `canMoveNext` is a **guard function** — it receives a `PathStepContext` and returns a `GuardResult`: a plain boolean (`false` blocks with no message) or `{ allowed, reason }` when you want the reason surfaced as `blockingError`. It is the definition of the rule.
-
-On a `PathSnapshot`, `canMoveNext` is a **derived boolean** — it reflects whether the guard would currently allow navigation, evaluated synchronously at snapshot time. Async guards default to `true` in the snapshot (optimistic) because the actual result is not known without running the async work.
+There is no `canMoveNext` on the snapshot: `next()` is the check. Calling it on a blocked step does not navigate; it marks the step attempted and, if a guard blocked, puts its reason in `blockingError`. (Before 0.17.0 the snapshot carried a `canMoveNext` boolean, evaluated synchronously on every snapshot. It invited disabling Next, which hides why the user cannot move on, and reported `true` for every async guard.)
 
 ```typescript
 // PathStep definition — a guard function
@@ -181,23 +179,22 @@ On a `PathSnapshot`, `canMoveNext` is a **derived boolean** — it reflects whet
 ```
 
 ```tsx
-// PathSnapshot — a derived boolean, for a hint
-{!snapshot.canMoveNext && <p className="hint">Complete this step to continue.</p>}
+// After an attempt, the guard's reason
+{snapshot.blockingError && <p role="alert">{snapshot.blockingError}</p>}
 ```
 
-`snapshot.canMoveNext` is also auto-derived from `fieldErrors`: if the step defines `fieldErrors` but not an explicit `canMoveNext`, the engine sets `canMoveNext` to `false` whenever any field has an active error message. You only need an explicit `canMoveNext` guard when the rule is something other than "all fields valid."
+`fieldErrors` blocks Next by itself: if the step defines `fieldErrors` but not an explicit `canMoveNext`, `next()` does not advance while any field has an active error message. You only need an explicit `canMoveNext` guard when the rule is something other than "all fields valid."
 
-`snapshot.canMovePrevious` is `true` unless an explicit `canMovePrevious` guard blocks it — including on the first step. Calling `previous()` on the first step of a top-level path is simply a no-op; the shells hide the Back button there using `snapshot.isFirstStep`, not `canMovePrevious`. (On the first step of a sub-path, `previous()` cancels the sub-path and returns to the parent.)
+The snapshot does carry `canMovePrevious`, which the shells disable Back on. It is evaluated synchronously on every snapshot: `true` unless an explicit `canMovePrevious` guard blocks it — including on the first step. Calling `previous()` on the first step of a top-level path is simply a no-op; the shells hide the Back button there using `snapshot.isFirstStep`, not `canMovePrevious`. (On the first step of a sub-path, `previous()` cancels the sub-path and returns to the parent.)
 
-> **Angular:** The same snapshot properties are available on the `PathFacade` as signals: `facade.snapshot()?.canMoveNext`. The guard function on `PathStep` is identical across all adapters.
+> **Angular:** The same snapshot properties are available on the `PathFacade` as signals: `facade.snapshot()?.blockingError`. The guard functions on `PathStep` are identical across all adapters.
 
 ### Keep Next pressable
 
 Disable Next only while a navigation is pending, never because the step is invalid. That is what every shell does, and it is how errors reach the user:
 
-- The shells show `fieldErrors` once the user has attempted the step (`snapshot.hasAttemptedNext`), and only pressing Next sets it. A Next disabled on `!canMoveNext` can never be pressed, so the errors never appear: the user sees a greyed-out button and no reason.
-- A guard's `reason` reaches the snapshot as `blockingError` only when `next()` runs. `canMoveNext` is just a boolean, so a disabled Next has nothing to tell the user.
-- An async guard reports `true` in the snapshot, so a Next disabled on `canMoveNext` would be enabled for async rules and disabled for sync ones.
+- The shells show `fieldErrors` once the user has attempted the step (`snapshot.hasAttemptedNext`), and only pressing Next sets it. A Next disabled while the step is invalid can never be pressed, so the errors never appear: the user sees a greyed-out button and no reason.
+- A guard's `reason` reaches the snapshot as `blockingError` only when `next()` runs, so a Next disabled on a guard has nothing to tell the user.
 - A disabled button cannot be focused, and pressing it gives no feedback, which is worse for keyboard and screen-reader users.
 
 Pressing Next on an invalid step does not navigate: it marks the step attempted, so the field errors appear, and if a guard blocked, `blockingError` holds its reason.
@@ -207,7 +204,7 @@ Pressing Next on an invalid step does not navigate: it marks the step attempted,
 {snapshot.blockingError && <p role="alert">{snapshot.blockingError}</p>}
 ```
 
-**If you want "disabled until valid".** It works only when the user can see why without pressing anything, so show the errors from the start and disable on `fieldErrors`, which are shown beside each field, not on `canMoveNext`:
+**If you want "disabled until valid".** It works only when the user can see why without pressing anything, so show the errors from the start and disable on `fieldErrors`, which are shown beside each field:
 
 ```tsx
 // validateWhen sets hasValidated, so the shell shows every field error at once.

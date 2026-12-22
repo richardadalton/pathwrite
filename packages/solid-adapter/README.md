@@ -341,7 +341,7 @@ export function JobApplicationFlow() {
 
 **What this demonstrates:**
 
-- `fieldErrors` on each step with auto-derived `canMoveNext`.
+- `fieldErrors` on each step, which blocks Next with no explicit guard.
 - `snapshot().hasAttemptedNext` gates inline error display.
 - `usePathContext()` inside step components — provided automatically by `<PathShell>`.
 - The `steps` map keyed `"pathId:stepId"`, e.g. `"job-application:cover-note"`.
