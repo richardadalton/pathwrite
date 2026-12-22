@@ -140,8 +140,8 @@ In Vue, each step is a named slot (`<template #signup:details>`); in Angular, an
 |---|---|---|---|
 | `path` | `PathDefinition` | required | The path definition to drive. |
 | `steps` | `Record<string, ...>` | required | Step content keyed `"pathId:stepId"`, including sub-path steps. |
-| `initialData` | `PathData` | `{}` | Initial data passed to `engine.start()`. Used on first visit. Overridden by a stored snapshot when `restoreKey` is set. |
-| `restoreKey` | `string` | — | When set, the shell automatically saves its full snapshot into the nearest outer `PathShell`'s data under this key on every state change, and restores from that stored snapshot on remount. Use this for nested shells (e.g. a tabbed inner shell inside a wizard step) so that navigating away and back to the step preserves both the inner data and the active tab. No-op when used on a top-level shell with no outer `PathShell` ancestor. |
+| `initialData` | `PathData` | `{}` | Initial data passed to `engine.start()` when the shell starts its path; not used when it restores one under `restoreKey`. |
+| `restoreKey` | `string` | — | Keep this shell's state in the nearest outer `PathShell`'s data under this key, as `{ data, serializedState }` (`RestoreKeyValue`), updated on every change. On remount the shell restores from `serializedState`: same step, data and attempted state, and no `onEnter` / `onLeave` re-runs. The outer path reads inner values from `data[restoreKey].data`. Without usable stored state (none yet, a value written before 0.13, or a definition the state no longer fits), the shell starts afresh from `initialData`. No-op on a shell with no outer `PathShell`. |
 | `autoStart` | `boolean` | `true` | Start the path automatically on mount. Set to `false` to show the empty state and let the user trigger start explicitly. |
 | `engine` | `PathEngine` | — | An externally-managed engine. When provided, `PathShell` skips its own `start()` call. Use with persistence. |
 
@@ -182,7 +182,7 @@ The navigation buttons have sensible defaults. Override them all individually:
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `validationDisplay` | `"summary" \| "inline" \| "both"` | `"summary"` | `"summary"`: shell renders a labeled error list below the step body after Next is clicked. `"inline"`: suppress the summary — handle errors inside your step component instead. `"both"`: render both. |
-| `validateWhen` | `boolean` | `false` | When `true`, calls `validate()` on the engine so all steps show inline errors simultaneously. Useful when this shell is nested inside a step of an outer shell — bind to the outer `snapshot.hasAttemptedNext`. |
+| `validateWhen` | `boolean` | `false` | While `true` (including already at mount), the shell's summary and its steps show errors before the user attempts Next; step components read `usePathContext().showErrors`. Bind to the outer snapshot's `hasAttemptedNext` when this shell is nested inside a step of an outer shell. It does not change the engine. |
 
 ### Services prop
 
@@ -344,6 +344,8 @@ function OfficeStep() {
 ```
 
 `usePathContext` throws at runtime if called outside of a `PathShell` or `PathProvider`. This is intentional — it is a programming error that should be caught during development, not silently produce a null value.
+
+`usePathContext()` also returns `showErrors`: whether to show field errors now. It is true once the user has attempted Next on the step, after `validate()`, or while the shell's `validateWhen` prop is true. Gate inline errors on `showErrors` rather than on `snapshot.hasAttemptedNext`, so a step inside a nested shell shows its errors when the outer step is attempted. (Vue: a computed ref; Solid, Angular: call it.)
 
 ### When you do not want PathShell
 

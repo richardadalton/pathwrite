@@ -16,8 +16,10 @@ describe("usePathContext() exposes every PathFacade method", () => {
       Exclude<FacadeMethodNames, "adoptEngine" | "ngOnDestroy" | "snapshot">
     >().toEqualTypeOf<FacadeContextMethod>();
   });
-  it("the context return carries those methods plus snapshot and services", () => {
-    expectTypeOf<keyof UsePathContextReturn>().toEqualTypeOf<FacadeContextMethod | "snapshot" | "services">();
+  it("the context return carries those methods plus snapshot, services and showErrors", () => {
+    expectTypeOf<keyof UsePathContextReturn>().toEqualTypeOf<
+      FacadeContextMethod | "snapshot" | "services" | "showErrors"
+    >();
     expectTypeOf<UsePathContextReturn["validate"]>().toBeFunction();
   });
 });

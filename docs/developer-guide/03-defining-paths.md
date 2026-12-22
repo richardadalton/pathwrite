@@ -78,7 +78,7 @@ const detailsStep: PathStep<OnboardingData> = {
 
 When the engine evaluates a snapshot, it calls `fieldErrors` with the current data and puts the result on `snapshot.fieldErrors`. Your step components can read individual messages from it to render inline errors.
 
-The important consequence is the **auto-derived `canMoveNext`**: when `fieldErrors` is defined and `canMoveNext` is not, the engine automatically treats the step as valid — and therefore allows forward navigation — only when every value in the map is `undefined`. You get navigation blocking for free without writing a separate guard.
+The important consequence is that **`fieldErrors` blocks Next by itself**: when `fieldErrors` is defined and `canMoveNext` is not, `next()` treats the step as valid — and therefore moves forward — only when every value in the map is `undefined`. You get navigation blocking for free without writing a separate guard.
 
 ```typescript
 // No canMoveNext needed — the engine derives it from fieldErrors automatically.

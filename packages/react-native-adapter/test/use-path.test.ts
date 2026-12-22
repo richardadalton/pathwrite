@@ -168,16 +168,18 @@ describe("usePath — navigation", () => {
 // ---------------------------------------------------------------------------
 
 describe("usePath — guards", () => {
-  it("canMoveNext reflects a synchronous guard", async () => {
+  it("a synchronous guard blocks next() until the data satisfies it", async () => {
     const path: PathDefinition = {
       id: "guarded",
       steps: [{ id: "step1", canMoveNext: ({ data }) => !!(data as any).name }, { id: "step2" }],
     };
     const { result } = renderHook(() => usePath<{ name: string }>());
     await act(() => result.current.start(path, { name: "" }));
-    expect(result.current.snapshot?.canMoveNext).toBe(false);
+    await act(() => result.current.next());
+    expect(result.current.snapshot?.stepId).toBe("step1");
     await act(() => result.current.setData("name", "Alice"));
-    expect(result.current.snapshot?.canMoveNext).toBe(true);
+    await act(() => result.current.next());
+    expect(result.current.snapshot?.stepId).toBe("step2");
   });
 
   it("next is blocked when canMoveNext is false", async () => {

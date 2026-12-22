@@ -619,11 +619,13 @@ describe("persistence onComplete — the audit record never resumes a finished p
     expect(s.data).toEqual({ name: "" });
   });
 
-  // The audit record must be the last write. It used to bypass the queue, so a
-  // flush() still on the wire when the path completed (a visibilitychange
-  // handler, an unmount) landed after it and overwrote it with the final step
-  // as "idle": the next session resumed there, and Next ran onComplete again.
-  it("a flush() in flight at completion lands before the audit record, not over it", async () => {
+  // The strategy is for an audit record, not for resumption, so flush() writes
+  // nothing mid-path: it only waits for queued writes. It used to save the
+  // current step as "idle", a record the next session resumes. That record
+  // raced the audit record (a flush() on the wire at completion landed over
+  // it), and it outlived an audit write that failed; either way the next
+  // session resumed the final step, and Next ran onComplete again.
+  it("flush() before completion writes nothing; the audit record is the only write", async () => {
     let completions = 0;
     const store = new SlowStore();
     const obs = persistence({ store, key: "k", strategy: "onComplete" });
@@ -635,20 +637,70 @@ describe("persistence onComplete — the audit record never resumes a finished p
       },
     });
     await engine.next();
-    const flushed = obs.flush(); // a save of step b, on a slow network
+    const flushed = obs.flush(); // a visibilitychange handler, an unmount
+    await flush(); // the queue starts its operations a tick later
+    expect(store.inFlight, "flush() started a save mid-path").toBe(0);
+    await flushed;
     await engine.next(); // completes
     expect(completions).toBe(1);
-    expect(store.inFlight, "the audit record started while the flush was on the wire").toBe(1);
     while (store.inFlight) {
       store.release();
       await flush();
     }
-    await flushed;
-    expect(store.saved.map((s) => s._status)).toEqual(["idle", "completed"]);
+    expect(store.saved.map((s) => s._status)).toEqual(["completed"]);
 
     // And once the path is finished, flush() has nothing more to write.
     await obs.flush();
-    expect(store.saved).toHaveLength(2);
+    expect(store.saved).toHaveLength(1);
+  });
+
+  it("flush() waits for the audit record to land", async () => {
+    const store = new SlowStore();
+    const obs = persistence({ store, key: "k", strategy: "onComplete" });
+    const engine = new PathEngine({ observers: [obs] });
+    await engine.start(twoSteps);
+    await engine.next();
+    await engine.next(); // completes; the audit record is on the wire
+    let landed = false;
+    const flushed = obs.flush().then(() => (landed = true));
+    await flush();
+    expect(landed, "flush() resolved before the audit record landed").toBe(false);
+    store.release();
+    await flushed;
+    expect(store.saved.map((s) => s._status)).toEqual(["completed"]);
+  });
+
+  it("a failed audit write leaves nothing for the next session to resume", async () => {
+    let completions = 0;
+    const path: PathDefinition = {
+      ...twoSteps,
+      onComplete: () => {
+        completions++;
+      },
+    };
+    const store = new MemoryStore();
+    let failSaves = true;
+    const save = store.save.bind(store);
+    store.save = (key, state) => (failSaves ? Promise.reject(new Error("503")) : save(key, state));
+    const errors: Error[] = [];
+    const obs = persistence({ store, key: "k", strategy: "onComplete", onSaveError: (e) => errors.push(e) });
+    const engine = new PathEngine({ observers: [obs] });
+    await engine.start(path);
+    await engine.next();
+    failSaves = false;
+    await obs.flush(); // mid-path, on beforeunload, as the docs advise
+    failSaves = true;
+    await engine.next(); // completes; the audit write fails
+    await obs.flush();
+    expect(errors).toHaveLength(1);
+    expect(completions).toBe(1);
+
+    const { engine: second, restored } = await restoreOrStart({ store, key: "k", path });
+    expect(restored, "the next session resumed the finished path").toBe(false);
+    await second.next();
+    await second.next();
+    expect(second.snapshot()?.status).toBe("completed");
+    expect(completions, "each session submitted once").toBe(2);
   });
 
   it("restoreOrStart also starts fresh for a record written by an older version (currentStepIndex: -1)", async () => {
@@ -1059,6 +1111,193 @@ describe("persistence — a completion delete never outlives the next session", 
 
     expect(store.completed.slice(-2)).toEqual(["delete", "save"]);
     expect(store.records.get("k")?.currentStepIndex).toBe(1);
+  });
+});
+
+// The completion delete is there so a finished path's data does not stay in
+// storage. When it fails, the record written in its place only has to say
+// "finished" for restoreOrStart to start fresh, which never reads its data.
+describe("persistence — the record left by a failed completion delete holds no data", () => {
+  it("is marked completed and carries none of what the user entered", async () => {
+    const store = new MemoryStore();
+    store.delete = () => Promise.reject(new Error("HTTP 500"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const observer = persistence({ store, key: "k", strategy: "onNext" });
+    const engine = new PathEngine({ observers: [observer] });
+    const path: PathDefinition = { id: "p", steps: [{ id: "a" }, { id: "b" }] };
+    await engine.start(path, { name: "", card: "" });
+    await engine.setData("name", "Ada");
+    await engine.next();
+    await engine.setData("card", "4111 1111 1111 1111");
+    await engine.next(); // completes; the delete fails
+    await observer.flush();
+    warn.mockRestore();
+
+    const rec = store.records.get("k")!;
+    expect(rec._status).toBe("completed");
+    expect(rec.data, "the user's data outlived the path").toEqual({});
+    expect(rec.pathStack).toEqual([]);
+
+    const { restored } = await restoreOrStart({ store, key: "k", path });
+    expect(restored).toBe(false);
+  });
+});
+
+// A top-level cancel discards the saved record by default (N2,
+// docs/proposals/narrowing.md): the next session starts fresh rather than
+// resuming a path the user threw away. `cancelBehaviour: "keep"` is the old
+// behaviour, for apps whose Cancel means "close for now".
+describe("persistence — a top-level cancel discards the saved record", () => {
+  const threeSteps: PathDefinition = { id: "p", steps: [{ id: "s1" }, { id: "s2" }, { id: "s3" }] };
+
+  it("deletes the record, so the next session starts fresh (the default)", async () => {
+    const store = new MemoryStore();
+    const engine = new PathEngine({ observers: [persistence({ store, key: "k", strategy: "onNext" })] });
+    await engine.start(threeSteps, { name: "" });
+    await engine.setData("name", "Ada");
+    await engine.next();
+    await flush();
+    expect(store.records.has("k")).toBe(true);
+
+    await engine.cancel();
+    await flush();
+    expect(store.records.has("k"), "the cancelled path's record is still there").toBe(false);
+
+    const { restored } = await restoreOrStart({ store, key: "k", path: threeSteps });
+    expect(restored).toBe(false);
+  });
+
+  it('cancelBehaviour: "keep" leaves it, and the next session resumes', async () => {
+    const store = new MemoryStore();
+    const engine = new PathEngine({
+      observers: [persistence({ store, key: "k", strategy: "onNext", cancelBehaviour: "keep" })],
+    });
+    await engine.start(threeSteps);
+    await engine.next();
+    await engine.cancel();
+    await flush();
+    expect(store.deletes).toBe(0);
+
+    const { engine: second, restored } = await restoreOrStart({ store, key: "k", path: threeSteps });
+    expect(restored).toBe(true);
+    expect(second.snapshot()?.stepId).toBe("s2");
+  });
+
+  it("a save on the wire at cancel lands first, and the delete after it", async () => {
+    // A slow save and an instant delete: only the queue keeps them in order.
+    const store = new MemoryStore();
+    const save = store.save.bind(store);
+    let land: () => void = () => {};
+    store.save = (key, state) =>
+      new Promise<void>((resolve) => {
+        land = () => void save(key, state).then(resolve);
+      });
+    const engine = new PathEngine({ observers: [persistence({ store, key: "k", strategy: "onNext" })] });
+    await engine.start(threeSteps);
+    await engine.next(); // a save of s2, held on the wire
+    await engine.cancel();
+    await flush();
+    land();
+    await flush();
+    await flush();
+    expect(store.deletes).toBe(1);
+    expect(store.records.has("k"), "the save landed after the delete").toBe(false);
+  });
+
+  it("a debounced save pending at cancel does not bring the record back", async () => {
+    vi.useFakeTimers();
+    try {
+      const store = new MemoryStore();
+      const engine = new PathEngine({
+        observers: [persistence({ store, key: "k", strategy: "onEveryChange", debounceMs: 100 })],
+      });
+      await engine.start(threeSteps, { name: "" });
+      await vi.advanceTimersByTimeAsync(200);
+      await engine.setData("name", "Ada"); // arms the debounce
+      await engine.cancel();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(store.records.has("k"), "the debounced save re-created the record").toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // "Start over": cancel and start again while saves are still waiting. The
+  // new session's save must queue behind the delete; folded into a save
+  // already waiting ahead of it, it ran first and the delete wiped it.
+  it("a new path started right after a discard is saved, not wiped by the delete", async () => {
+    const store = new GatedStore();
+    const engine = new PathEngine({
+      observers: [persistence({ store, key: "k", strategy: "onEveryChange" })],
+    });
+    await engine.start(threeSteps, { name: "" }); // a save, held on the wire
+    await engine.setData("name", "Ada"); // a second save, waiting behind it
+    await engine.cancel(); // the delete, queued
+    await engine.start(threeSteps, { name: "Grace" }); // the new session
+    await store.releaseAll();
+    expect(store.records.get("k")?.data, "the new session was wiped").toEqual({ name: "Grace" });
+  });
+
+  // Found by P3 over generated runs. A save requested in one session and still
+  // waiting when it was discarded used to run after the next start: it wrote
+  // the new session ahead of the delete and marked it saved, the delete wiped
+  // it, and the next flush() had nothing to write.
+  it("a save waiting at a discard does not mark the next session saved", async () => {
+    const store = new GatedStore();
+    const obs = persistence({ store, key: "k", strategy: "onSubPathComplete" });
+    const engine = new PathEngine({ observers: [obs] });
+    await engine.start(threeSteps);
+    await engine.cancel(); // delete #1, held
+    await engine.start(threeSteps);
+    void obs.flush(); // a save, waiting behind delete #1
+    await engine.cancel(); // delete #2, behind the save
+    await engine.start(threeSteps, { name: "Grace" });
+    await store.releaseAll();
+    void obs.flush(); // beforeunload
+    await store.releaseAll();
+    expect(store.records.get("k")?.data, "the live session has no record").toEqual({ name: "Grace" });
+  });
+
+  it("flush() after a discard writes nothing; a new start saves again", async () => {
+    const store = new MemoryStore();
+    const obs = persistence({ store, key: "k", strategy: "onEveryChange" });
+    const engine = new PathEngine({ observers: [obs] });
+    await engine.start(threeSteps, { name: "" });
+    await engine.setData("name", "Ada");
+    await engine.cancel();
+    await obs.flush(); // beforeunload
+    expect(store.records.has("k"), "flush() re-created the discarded record").toBe(false);
+
+    await engine.start(threeSteps, { name: "" });
+    await obs.flush();
+    expect(store.records.get("k")?.currentStepIndex).toBe(0);
+  });
+
+  it("cancelling a sub-path deletes nothing: the parent is still in progress", async () => {
+    const store = new MemoryStore();
+    const sub: PathDefinition = { id: "sub", steps: [{ id: "x" }] };
+    const engine = new PathEngine({ observers: [persistence({ store, key: "k", strategy: "onNext" })] });
+    await engine.start(threeSteps);
+    await engine.next();
+    await engine.startSubPath(sub);
+    await engine.cancel(); // back to the parent
+    await flush();
+    expect(store.deletes).toBe(0);
+    expect(store.records.get("k")?.currentStepIndex).toBe(1);
+  });
+
+  it("under onComplete, a cancel leaves an earlier audit record in place", async () => {
+    const store = new MemoryStore();
+    const obs = persistence({ store, key: "k", strategy: "onComplete" });
+    const engine = new PathEngine({ observers: [obs] });
+    await engine.start({ id: "p", steps: [{ id: "a" }] });
+    await engine.next(); // completes; the audit record
+    await obs.flush();
+    await engine.start({ id: "p", steps: [{ id: "a" }, { id: "b" }] });
+    await engine.cancel();
+    await obs.flush();
+    expect(store.deletes).toBe(0);
+    expect(store.records.get("k")?._status).toBe("completed");
   });
 });
 

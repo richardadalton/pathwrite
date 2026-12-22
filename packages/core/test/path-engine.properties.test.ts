@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fc from "fast-check";
 import { PathEngine } from "@daltonr/pathwrite-core";
-import type { PathDefinition } from "@daltonr/pathwrite-core";
+import type { PathDefinition, PathStep, PathStepContext } from "@daltonr/pathwrite-core";
 
 // ---------------------------------------------------------------------------
 // Arbitraries
@@ -28,6 +28,10 @@ const arbGuardedPath: fc.Arbitrary<PathDefinition> = fc
       steps: ids.map((id, i) => ({ id, canMoveNext: () => guards[i] })),
     }))
   );
+
+/** The oracle: what the generated (constant) guard on a step says. */
+const guardAllows = (path: PathDefinition, index: number) =>
+  (path.steps[index] as PathStep).canMoveNext?.({} as PathStepContext) === true;
 
 /**
  * 2–8 steps where each step is independently randomly skipped (permanently).
@@ -208,7 +212,8 @@ describe("PathEngine (property) — guard contracts", () => {
             await engine.previous();
             continue;
           }
-          const { stepIndex, canMoveNext } = snap;
+          const { stepIndex } = snap;
+          const canMoveNext = guardAllows(path, stepIndex);
           await engine.next();
           const after = engine.snapshot();
           if (!canMoveNext && after !== null) {
@@ -231,7 +236,8 @@ describe("PathEngine (property) — guard contracts", () => {
             await engine.previous();
             continue;
           }
-          const { stepIndex, canMoveNext } = snap;
+          const { stepIndex } = snap;
+          const canMoveNext = guardAllows(path, stepIndex);
           await engine.next();
           const after = engine.snapshot();
           if (canMoveNext && after !== null && after.status !== "completed") {

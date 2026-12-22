@@ -33,6 +33,8 @@ export type Command =
   | { kind: "cancel" }
   | { kind: "suspend" }
   | { kind: "restart" }
+  | { kind: "start" }
+  | { kind: "startOver" }
   | { kind: "flush" }
   | { kind: "dispose" }
   | { kind: "advance"; ms: number };
@@ -61,6 +63,7 @@ export interface Run {
   failDeletes: boolean;
   steps: Step[];
   secondSession: SecondSession;
+  cancelBehaviour: "discard" | "keep";
 }
 
 const arbCommand: fc.Arbitrary<Command> = fc.oneof(
@@ -72,6 +75,10 @@ const arbCommand: fc.Arbitrary<Command> = fc.oneof(
   { weight: 1, arbitrary: fc.constant({ kind: "cancel" as const }) },
   { weight: 1, arbitrary: fc.constant({ kind: "suspend" as const }) },
   { weight: 1, arbitrary: fc.constant({ kind: "restart" as const }) },
+  // A new path, possibly after a cancel ("Start over"), which restart() cannot do.
+  { weight: 1, arbitrary: fc.constant({ kind: "start" as const }) },
+  // Cancel then start at once, unawaited: a "Start over" button.
+  { weight: 1, arbitrary: fc.constant({ kind: "startOver" as const }) },
   { weight: 3, arbitrary: fc.constant({ kind: "flush" as const }) },
   { weight: 1, arbitrary: fc.constant({ kind: "dispose" as const }) },
   { weight: 3, arbitrary: fc.integer({ min: 1, max: 300 }).map((ms) => ({ kind: "advance" as const, ms })) }
@@ -95,6 +102,7 @@ export const arbRun: fc.Arbitrary<Run> = fc.record({
   failDeletes: fc.boolean(),
   steps: fc.array(fc.record({ command: arbCommand, awaited: fc.boolean() }), { minLength: 1, maxLength: 25 }),
   secondSession: fc.constantFrom<SecondSession>("none", "ok", "ok", "transient", "unusable"),
+  cancelBehaviour: fc.constantFrom<Run["cancelBehaviour"]>("discard", "discard", "keep"),
 });
 
 // ---------------------------------------------------------------------------
@@ -113,6 +121,11 @@ export interface Op {
    * path not yet followed by a new start), or null.
    */
   finishedAt: number | null;
+  /**
+   * The event count of a top-level cancel under "discard" showing when it
+   * started (not yet followed by a new start), or null.
+   */
+  discardedAt: number | null;
   state?: SerializedPathState;
 }
 
@@ -136,7 +149,8 @@ export class LatencyStore implements PathStore {
     private readonly failAt: ReadonlySet<number>,
     private readonly failDeletes: boolean,
     private readonly clock: () => number,
-    private readonly finished: () => number | null
+    private readonly finished: () => number | null,
+    private readonly discarded: () => number | null
   ) {}
 
   private async run<T>(kind: Op["kind"], state: SerializedPathState | undefined, op: () => Promise<T>) {
@@ -148,6 +162,7 @@ export class LatencyStore implements PathStore {
       endedAt: null,
       ok: null,
       finishedAt: this.finished(),
+      discardedAt: this.discarded(),
       state,
     };
     this.ops.push(record);
@@ -209,6 +224,9 @@ export interface Reached {
   debouncedSaves: number;
   secondSessions: number;
   transientLoads: number;
+  discards: number;
+  savesOverDiscard: number;
+  startsAfterDiscard: number;
 }
 
 export const emptyReached = (): Reached => ({
@@ -219,6 +237,9 @@ export const emptyReached = (): Reached => ({
   debouncedSaves: 0,
   secondSessions: 0,
   transientLoads: 0,
+  discards: 0,
+  savesOverDiscard: 0,
+  startsAfterDiscard: 0,
 });
 
 /** Reads the record as stored, outside the probe's bookkeeping. */
@@ -273,13 +294,21 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
   let events = 0;
   // The event count of the latest `completed` not yet followed by a new start.
   let finishedAt: number | null = null;
+  // The event count of the latest top-level cancel the observer discards, not
+  // yet followed by a new start. Under "onComplete" there is nothing to
+  // discard (N2), so a cancel is not one.
+  let discardedAt: number | null = null;
+  const discards = run.cancelBehaviour === "discard" && run.strategy !== "onComplete";
+  let completedCount = 0;
+  let discardedCount = 0;
   const store = new LatencyStore(
     target.inner,
     run.delays,
     new Set(run.failAt),
     run.failDeletes,
     () => events,
-    () => finishedAt
+    () => finishedAt,
+    () => discardedAt
   );
 
   // --- the paths ---
@@ -317,13 +346,22 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
   const counter = (event: PathEvent) => {
     events++;
     if (event.type === "completed") {
+      completedCount++;
       finishedAt = events;
       reached.completions++;
       if (store.inFlight > 0) reached.savesOverCompletion++;
     }
     if (event.type === "stateChanged" && event.cause === "start") {
+      if (discardedAt !== null) reached.startsAfterDiscard++;
       finishedAt = null;
+      discardedAt = null;
       lastStartAt = events;
+    }
+    if (event.type === "cancelled" && discards && !disposed) {
+      discardedCount++;
+      discardedAt = events;
+      reached.discards++;
+      if (store.inFlight > 0) reached.savesOverDiscard++;
     }
     if (event.type === "resumed") reached.subPaths++;
     if (event.type === "stateChanged" || event.type === "resumed") lastChangeAt = events;
@@ -335,6 +373,7 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
     key: KEY,
     strategy: run.strategy,
     debounceMs: run.debounceMs,
+    cancelBehaviour: run.cancelBehaviour,
     onSaveError: () => {},
   });
   const engine = new PathEngine({ observers: [counter, observer] });
@@ -349,7 +388,9 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
   // state at least as recent as the last change before the call. Not when a
   // write failed meanwhile (the next flush retries it), after dispose(), with
   // no active, unfinished path to save, or when the path completed or started
-  // again while it waited (that session's record is correctly gone).
+  // again while it waited (that session's record is correctly gone). Not under
+  // "onComplete": it keeps an audit record only, and flush() saves nothing
+  // mid-path (P4 checks that instead).
   const checkedFlush = async () => {
     const changedAt = lastChangeAt;
     const startedAt = lastStartAt;
@@ -357,7 +398,12 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
     const opsBefore = store.ops.length;
     const inFlightAtCall = store.ops.filter((o) => o.endedAt === null);
     const snapshot = engine.snapshot();
-    const applies = !disposed && finishedAt === null && snapshot !== null && snapshot.status !== "completed";
+    const applies =
+      run.strategy !== "onComplete" &&
+      !disposed &&
+      finishedAt === null &&
+      snapshot !== null &&
+      snapshot.status !== "completed";
     await observer.flush();
     const now = engine.snapshot();
     const stillActive = now !== null && now.status !== "completed";
@@ -394,6 +440,12 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
           return engine.suspend();
         case "restart":
           return engine.restart();
+        case "start":
+          return engine.start(root, {});
+        case "startOver": {
+          const cancelled = engine.cancel();
+          return Promise.all([cancelled, engine.start(root, {})]);
+        }
         case "flush":
           return checkedFlush();
         case "dispose":
@@ -461,7 +513,14 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
   store.ops.forEach((op, i) => {
     if (disposed || op.finishedAt === null || op.kind !== "save") return;
     const prev = store.ops[i - 1];
-    if (prev?.kind === "delete" && prev.ok === false && op.state?._status === "completed") return; // tombstone
+    if (prev?.kind === "delete" && prev.ok === false && op.state?._status === "completed") {
+      // The tombstone stands in for the delete, so it keeps none of the data.
+      if (Object.keys(op.state.data).length > 0 || op.state.pathStack.length > 0)
+        violations.push(
+          `P4: the tombstone after a failed delete kept the user's data (${describe(op.state)})`
+        );
+      return;
+    }
     if (run.strategy === "onComplete" && op.state?._status === "completed" && !audited.has(op.finishedAt)) {
       audited.add(op.finishedAt); // the one audit record of this completion
       return;
@@ -472,25 +531,52 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
   // Both the completion delete and the tombstone after it failed: the record
   // of the final step is left behind and there is nothing further the
   // observer can do. The at-rest halves of P4 do not apply.
-  // Likewise when the onComplete strategy's audit record fails to save: a
-  // record an earlier flush() wrote stays, and nothing else is attempted
-  // (recorded as open in docs/proposals/store-properties.md). And after
-  // dispose(), which stops persistence by contract, so a path that completes
-  // later is never seen to complete and its record stays.
+  // Likewise after dispose(), which stops persistence by contract, so a path
+  // that completes later is never seen to complete and its record stays. A
+  // failed onComplete audit write is not an exception: that strategy writes
+  // nothing resumable, so there is no earlier record for it to leave behind.
   const lostCompletion =
     disposed ||
     store.ops.some(
       (op, i) =>
-        (op.kind === "delete" &&
-          op.ok === false &&
-          store.ops[i + 1]?.kind === "save" &&
-          store.ops[i + 1].ok === false) ||
-        (run.strategy === "onComplete" &&
-          op.kind === "save" &&
-          op.finishedAt !== null &&
-          op.state?._status === "completed" &&
-          op.ok === false)
+        op.kind === "delete" &&
+        op.ok === false &&
+        store.ops[i + 1]?.kind === "save" &&
+        store.ops[i + 1].ok === false
     );
+
+  // P6 (strict): once a cancel is discarded, until a new start, nothing is
+  // saved: not a queued save, not a debounced one, not a flush(). Except the
+  // tombstone of an earlier completion whose delete failed, still queued: it
+  // is marked completed and holds no data, and the discard deletes it next.
+  store.ops.forEach((op, i) => {
+    if (disposed || op.kind !== "save" || op.discardedAt === null) return;
+    const prev = store.ops[i - 1];
+    if (prev?.kind === "delete" && prev.ok === false && op.state?._status === "completed") return; // tombstone
+    violations.push(`P6: save #${op.index} started after a discarded cancel (${describe(op.state ?? null)})`);
+  });
+  // P6: every delete is a completion delete or a discard, so there are never
+  // more deletes than those. Under "keep", and under "onComplete", a cancel
+  // deletes nothing. Counted rather than tagged: with "reset" or a restart,
+  // the delete can start after the new session's start.
+  const deletes = store.ops.filter((op) => op.kind === "delete").length;
+  const allowed = (run.strategy === "onComplete" ? 0 : completedCount) + discardedCount;
+  if (deletes > allowed)
+    violations.push(
+      `P6: ${deletes} deletes for ${completedCount} completions and ${discardedCount} discards`
+    );
+  // The discard delete failed: the cancelled path's record is left, and the
+  // at-rest halves of P6 do not apply (a cancelled path is safe to resume).
+  const lostDiscard = store.ops.some(
+    (op) => op.kind === "delete" && op.discardedAt !== null && op.ok === false
+  );
+
+  // P4 under "onComplete": the strategy keeps an audit record, not a
+  // resumable one, so every write it makes is that record, marked completed.
+  if (run.strategy === "onComplete")
+    for (const op of store.ops)
+      if (op.kind === "save" && op.state?._status !== "completed")
+        violations.push(`P4: onComplete wrote a resumable record (${describe(op.state ?? null)})`);
 
   // P3b: without a final flush, whatever the strategy saves on is stored. The
   // last event the strategy matched, after the latest start, must be covered
@@ -510,6 +596,10 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
       `P4: a finished path left a resumable record (step ${stored.currentStepIndex}, ${stored._status})`
     );
 
+  // P6 at rest: a discarded path leaves no record.
+  if (discardedAt !== null && !lostDiscard && stored)
+    violations.push(`P6: a discarded path left a record (${describe(stored)})`);
+
   // --- phase 2: a final flush on a healthy store ---
   store.faults = false;
   if (!disposed) {
@@ -518,7 +608,7 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
     // Checked at once: a flush() that resolved before its write landed would
     // otherwise be covered by a debounce timer firing later.
     const after = await target.peek();
-    if (active) {
+    if (active && run.strategy !== "onComplete") {
       const expected = exportState();
       if (!sameState(after, expected))
         violations.push(
@@ -529,6 +619,8 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
     const rested = await target.peek();
     if (finishedAt !== null && !lostCompletion && rested && rested._status !== "completed")
       violations.push(`P4: flush() after completion left a resumable record (${describe(rested)})`);
+    if (discardedAt !== null && !lostDiscard && rested)
+      violations.push(`P6: flush() after a discarded cancel left a record (${describe(rested)})`);
   }
 
   // --- phase 3: a second session from the same store ---
@@ -575,6 +667,9 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
     // P4 end to end: a finished path is never resumed, so it never submits twice.
     if (run.secondSession === "ok" && finishedAt !== null && !lostCompletion && r.restored)
       violations.push("P4: a finished path was resumed by the next session");
+    // P6 end to end: a discarded path is never resumed.
+    if (run.secondSession === "ok" && discardedAt !== null && !lostDiscard && r.restored)
+      violations.push("P6: a discarded path was resumed by the next session");
     if (r.restored) {
       for (let i = 0; i < run.rootSteps + 2 && r.engine.snapshot(); i++) await settle(r.engine.next());
       if (finishedAt !== null && !lostCompletion && completions > completionsBefore)

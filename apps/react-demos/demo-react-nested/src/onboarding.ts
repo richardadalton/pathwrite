@@ -1,9 +1,9 @@
-import type { PathDefinition, PathSnapshot } from "@daltonr/pathwrite-core";
+import type { PathDefinition, RestoreKeyValue } from "@daltonr/pathwrite-core";
 import type { EmployeeDetails } from "./employee-details";
 
 export interface OnboardingData {
   employeeName: string;
-  details?: PathSnapshot<EmployeeDetails>;
+  details?: RestoreKeyValue<EmployeeDetails>;
   [key: string]: unknown;
 }
 
@@ -25,7 +25,7 @@ export const employeeOnboardingPath: PathDefinition<OnboardingData> = {
       id: "employee-details",
       title: "Employee Details",
       // fieldErrors drives canMoveNext (auto-derived when canMoveNext is absent).
-      // The inner PathShell syncs its snapshot to outer data.details via restoreKey,
+      // The inner PathShell syncs { data, serializedState } to outer data.details via restoreKey,
       // so these checks always reflect the latest values typed into the inner tabs.
       fieldErrors: ({ data }) => {
         const d = data.details?.data;

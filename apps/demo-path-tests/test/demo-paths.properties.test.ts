@@ -23,7 +23,8 @@ import { approvalWorkflowPath } from "../../react-demos/demo-react-subwizard/src
 
 /**
  * Drive a path forward with the provided data until either the path completes
- * or canMoveNext is false (step is blocked). Returns every stepId visited in order.
+ * or a step blocks (next() leaves it where it was). Returns every stepId
+ * visited in order.
  */
 async function traversePath(
   path: Parameters<PathEngine["start"]>[0],
@@ -34,9 +35,12 @@ async function traversePath(
   const visited: string[] = [];
   let guard = 0;
   while (engine.snapshot() && guard++ < 50) {
-    visited.push(engine.snapshot()!.stepId);
-    if (!engine.snapshot()!.canMoveNext) break;
+    const before = engine.snapshot()!;
+    visited.push(before.stepId);
+    if (before.status === "completed") break;
     await engine.next();
+    const after = engine.snapshot();
+    if (after && after.status !== "completed" && after.stepId === before.stepId) break; // blocked
   }
   return visited;
 }

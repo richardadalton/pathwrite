@@ -24,6 +24,7 @@ import {
   PathDefinition,
   PathEngine,
   SerializedPathState,
+  RestoreKeyValue,
   PathEvent,
   PathSnapshot,
   ProgressLayout,
@@ -118,7 +119,7 @@ export class PathShellHeaderDirective {
  * <pw-shell [path]="myPath">
  *   <ng-template pwShellFooter let-s let-actions="actions">
  *     <button (click)="actions.previous()" [disabled]="s.isFirstStep">Back</button>
- *     <button (click)="actions.next()" [disabled]="!s.canMoveNext">Next</button>
+ *     <button (click)="actions.next()" [disabled]="s.pending !== null">Next</button>
  *   </ng-template>
  *   <ng-template pwStep="signup:details"><app-details-form /></ng-template>
  * </pw-shell>
@@ -279,11 +280,7 @@ export class PathShellCompletionDirective {
         <!-- Validation messages — suppressed when validationDisplay="inline" -->
         <ul
           class="pw-shell__validation"
-          *ngIf="
-            validationDisplay !== 'inline' &&
-            (s.hasAttemptedNext || s.hasValidated) &&
-            fieldEntries(s).length > 0
-          "
+          *ngIf="validationDisplay !== 'inline' && facade.showErrors() && fieldEntries(s).length > 0"
         >
           <li
             *ngFor="let entry of fieldEntries(s); trackBy: trackByFieldKey"
@@ -312,7 +309,7 @@ export class PathShellCompletionDirective {
         <!-- Blocking error — guard returned { allowed: false, reason } -->
         <p
           class="pw-shell__blocking-error"
-          *ngIf="validationDisplay !== 'inline' && (s.hasAttemptedNext || s.hasValidated) && s.blockingError"
+          *ngIf="validationDisplay !== 'inline' && facade.showErrors() && s.blockingError"
         >
           {{ s.blockingError }}
         </p>
@@ -437,12 +434,18 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
    * ```
    */
   @Input() engine?: PathEngine;
-  /** Initial data merged into the path engine on start. Used on first visit; overridden by stored snapshot when `restoreKey` is set. */
+  /** Initial data passed to the engine when the shell starts its path: not when it restores one under `restoreKey`. */
   @Input() initialData: PathData = {};
   /**
    * When set, this shell automatically saves its state into the nearest outer `pw-shell`'s
    * data under this key on every change, and restores from that stored state on remount.
    * No-op when used on a top-level shell with no outer `pw-shell` ancestor.
+   *
+   * The stored value is `{ data, serializedState }` (`RestoreKeyValue`): the inner path's
+   * data, for the outer path to read, and the inner engine's `exportState()`, which a
+   * remount restores from. When there is no usable stored state (none yet, a value written
+   * before 0.13, or a path definition the state no longer fits), the shell starts its path
+   * afresh from `initialData`.
    */
   @Input() restoreKey?: string;
   /** Start the path automatically on ngOnInit. Set to false to call doStart() manually. */
@@ -463,7 +466,7 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
   @Input() hideProgress = false;
   /** Hide the footer (navigation buttons). The error panel is still shown on async failure regardless of this input. */
   @Input() hideFooter = false;
-  /** When true, calls `validate()` on the facade so all steps show inline errors simultaneously. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. */
+  /** While true, the shell and its steps show errors (`usePathContext().showErrors()`) before the user attempts Next. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. It does not touch the engine. */
   @Input() validateWhen = false;
   /**
    * Arbitrary services object made available to all step components via
@@ -539,8 +542,8 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
     if (changes["engine"] && this.engine) {
       this.facade.adoptEngine(this.engine);
     }
-    if (changes["validateWhen"] && this.validateWhen) {
-      this.facade.validate();
+    if (changes["validateWhen"]) {
+      this.facade.validateWhen.set(this.validateWhen);
     }
     if (changes["services"]) {
       this.facade.services = this.services;
@@ -560,10 +563,13 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
         this.started = false;
       }
       if (this.restoreKey && this.outerFacade && event.type === "stateChanged") {
-        this.outerFacade.setData(this.restoreKey, {
-          ...event.snapshot,
-          serializedState: this.facade.engine.exportState(),
-        });
+        const serializedState = this.facade.engine.exportState();
+        if (serializedState) {
+          void this.outerFacade.setData(this.restoreKey, {
+            data: event.snapshot.data,
+            serializedState,
+          } satisfies RestoreKeyValue);
+        }
       }
     });
 
@@ -589,7 +595,6 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
       return false; // unusable state (e.g. the path definition changed): start fresh
     }
     this.started = true;
-    if (this.validateWhen) this.facade.validate();
     return true;
   }
 
@@ -601,24 +606,7 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
   public doStart(): void {
     if (!this.path) throw new Error("[pw-shell] [path] is required when no [engine] is provided");
     this.started = true;
-    let startData: PathData = this.initialData;
-    let restoreStepId: string | undefined;
-    if (this.restoreKey && this.outerFacade) {
-      const stored = this.outerFacade.snapshot()?.data[this.restoreKey] as PathSnapshot | undefined;
-      if (stored != null && typeof stored === "object" && "stepId" in stored) {
-        startData = stored.data as PathData;
-        if (stored.stepIndex > 0) restoreStepId = stored.stepId as string;
-      }
-    }
-    // ngOnChanges applied validateWhen before ngOnInit started the path, and
-    // start() resets the engine's validated flag — re-apply it once the path
-    // (and any restore jump) has settled.
-    this.facade
-      .start(this.path, startData)
-      .then(() => (restoreStepId ? this.facade.goToStep(restoreStepId) : undefined))
-      .then(() => {
-        if (this.validateWhen) this.facade.validate();
-      });
+    void this.facade.start(this.path, this.initialData);
   }
 
   /**

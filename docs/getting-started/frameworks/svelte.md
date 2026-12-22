@@ -87,7 +87,7 @@ Step components rendered inside `<PathShell>` snippets call `usePathContext()` t
 {/if}
 ```
 
-`usePathContext()` throws a clear error if called outside a `<PathShell>`. It returns `snapshot` (typed `PathSnapshot | null` — narrow with `{#if ctx.snapshot}`), the navigation actions (`next`, `previous`, `cancel`, `goToStep`, `goToStepChecked`, `setData`, `resetStep`, `restart`, `retry`, `suspend`) and `services`. It does not expose `start`, `startSubPath` or `validate` — those belong to the shell that owns the engine.
+`usePathContext()` throws a clear error if called outside a `<PathShell>`. It returns everything `usePath()` does except `destroy` — `snapshot` (typed `PathSnapshot | null` — narrow with `{#if ctx.snapshot}`), the navigation actions, `start`, `startSubPath` and `validate` — plus `services` and `showErrors`. `showErrors` says whether to show field errors now. It is true once the user has attempted Next on the step, after `validate()`, or while the shell's `validateWhen` prop is true. Gate inline errors on `ctx.showErrors` rather than on `snapshot.hasAttemptedNext`, so a step inside a nested shell shows its errors when the outer step is attempted.
 
 > **Use `usePathContext()`, not raw `getContext()`.** The context key is a private `Symbol`, so calling Svelte's `getContext()` directly with a string key will silently return `undefined`. Always use `usePathContext()` from `@daltonr/pathwrite-svelte`.
 
@@ -103,8 +103,8 @@ Step components rendered inside `<PathShell>` snippets call `usePathContext()` t
 |------|------|---------|-------------|
 | `path` | `PathDefinition` | — | The path to run. Pass `path` for simple wizards where the shell manages the engine. |
 | `engine` | `PathEngine` | — | An externally-managed engine (e.g. from `restoreOrStart()` for persistence). Mutually exclusive with `path`. May be provided after mount (e.g. once an async `restoreOrStart()` resolves): the shell adopts it, re-subscribing and re-seeding from the new engine. Set `autoStart` to `false` if the shell should not start its own path in the meantime. |
-| `initialData` | `PathData` | `{}` | Initial data passed to `engine.start()`. Overridden by the stored snapshot when `restoreKey` is set. |
-| `restoreKey` | `string` | — | Save this shell's full state (data + active step) into the nearest outer `PathShell`'s data under this key on every change, and restore from it on remount. No-op on a top-level shell. |
+| `initialData` | `PathData` | `{}` | Initial data passed to `engine.start()` when the shell starts its path; not used when it restores one under `restoreKey`. |
+| `restoreKey` | `string` | — | Keep this shell's state in the nearest outer `PathShell`'s data under this key, as `{ data, serializedState }` (`RestoreKeyValue`), updated on every change. On remount the shell restores from `serializedState`: same step, data and attempted state, and no `onEnter` / `onLeave` re-runs. The outer path reads inner values from `data[restoreKey].data`. Without usable stored state (none yet, a value written before 0.13, or a definition the state no longer fits), the shell starts afresh from `initialData`. No-op on a shell with no outer `PathShell`. |
 | `autoStart` | `boolean` | `true` | Start the path automatically on mount. Ignored when `engine` is provided. |
 | `backLabel` | `string` | `"Previous"` | Previous button label. |
 | `nextLabel` | `string` | `"Next"` | Next button label. |
@@ -114,7 +114,7 @@ Step components rendered inside `<PathShell>` snippets call `usePathContext()` t
 | `hideCancel` | `boolean` | `false` | Hide the Cancel button. |
 | `hideProgress` | `boolean` | `false` | Hide the progress indicator. Also hidden automatically for single-step top-level paths. |
 | `hideFooter` | `boolean` | `false` | Hide the footer (navigation buttons). The error panel is still shown on async failure. |
-| `validateWhen` | `boolean` | `false` | When `true` (including already at mount), calls `validate()` on the engine so all steps show inline errors at once. Bind to the outer snapshot's `hasAttemptedNext` when this shell is nested inside a step of an outer shell. |
+| `validateWhen` | `boolean` | `false` | While `true` (including already at mount), the shell's summary and its steps show errors before the user attempts Next; step components read `usePathContext().showErrors`. Bind to the outer snapshot's `hasAttemptedNext` when this shell is nested inside a step of an outer shell. It does not change the engine. |
 | `layout` | `"wizard" \| "form" \| "auto" \| "tabs"` | `"auto"` | `"wizard"`: Back on left, Cancel+Submit on right. `"form"`: Cancel on left, Submit on right, no Back. `"tabs"`: No progress header or footer — for tabbed interfaces. `"auto"` picks `"form"` for single-step paths. |
 | `validationDisplay` | `"summary" \| "inline" \| "both"` | `"summary"` | Where `fieldErrors` are rendered. `"inline"` suppresses the shell's list so step components can render errors themselves. |
 | `progressLayout` | `"merged" \| "split" \| "rootOnly" \| "activeOnly"` | `"merged"` | How the root and sub-path progress bars are arranged while a sub-path is active. |
@@ -171,7 +171,7 @@ You can also replace the header, footer and completion panel with custom snippet
     <button onclick={actions.previous} disabled={snap.isFirstStep}>
       Back
     </button>
-    <button onclick={actions.next} disabled={!snap.canMoveNext}>
+    <button onclick={actions.next} disabled={snap.pending !== null}>
       {snap.isLastStep ? "Submit" : "Continue"}
     </button>
   {/snippet}
@@ -337,7 +337,7 @@ export const applicationPath: PathDefinition<ApplicationData> = {
 
 **What this demonstrates:**
 
-- `fieldErrors` on each step with auto-derived `canMoveNext`.
+- `fieldErrors` on each step, which blocks Next with no explicit guard.
 - `snapshot.hasAttemptedNext` gates inline error display.
 - `usePathContext()` inside step components — provided automatically by `<PathShell>`.
 - Step components keyed `"pathId:stepId"`: `"job-application:cover-note"`.

@@ -498,6 +498,7 @@ describe("usePathContext / setPathContext", () => {
       retry: async () => {},
       suspend: async () => {},
       services: null,
+      showErrors: false,
     };
 
     setPathContext(ctx);
@@ -527,6 +528,7 @@ describe("usePathContext / setPathContext", () => {
       retry: async () => {},
       suspend: async () => {},
       services: null,
+      showErrors: false,
     });
 
     const ctx = usePathContext();
@@ -605,10 +607,12 @@ describe("usePath — guards and validation", () => {
       { name: "" }
     );
 
-    expect(snap(path)?.canMoveNext).toBe(false);
+    await path.next();
+    expect(snap(path)?.stepId).toBe("s1");
 
     await path.setData("name", "Alice");
-    expect(snap(path)?.canMoveNext).toBe(true);
+    await path.next();
+    expect(snap(path)?.stepId).toBe("s2");
   });
 
   it("fieldErrors appear in snapshot", async () => {
@@ -635,7 +639,7 @@ describe("usePath — guards and validation", () => {
     expect(snap(path)?.fieldErrors).toEqual({});
   });
 
-  it("fieldErrors auto-derives canMoveNext", async () => {
+  it("fieldErrors blocks next() until cleared", async () => {
     const path = createPath();
     await path.start(
       {
@@ -653,9 +657,11 @@ describe("usePath — guards and validation", () => {
       { name: "" }
     );
 
-    expect(snap(path)?.canMoveNext).toBe(false);
+    await path.next();
+    expect(snap(path)?.stepId).toBe("s1");
     await path.setData("name", "Alice");
-    expect(snap(path)?.canMoveNext).toBe(true);
+    await path.next();
+    expect(snap(path)?.stepId).toBe("s2");
   });
 
   it("next() is blocked when canMoveNext returns false", async () => {

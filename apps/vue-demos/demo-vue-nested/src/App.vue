@@ -32,7 +32,7 @@ function yesNo(val: string | undefined) {
 }
 
 const completedDetails = computed(() =>
-  completedData.value ? ((completedData.value.details ?? {}) as EmployeeDetails) : null
+  completedData.value ? ((completedData.value.details?.data ?? {}) as EmployeeDetails) : null
 );
 
 const laptopLabel = computed(() => {

@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mount, unmount, flushSync } from "svelte";
-import type { PathDefinition } from "@daltonr/pathwrite-core";
+import { PathEngine } from "@daltonr/pathwrite-core";
+import type { PathDefinition, RestoreKeyValue } from "@daltonr/pathwrite-core";
 import PathShell from "../src/PathShell.svelte";
 import StepA from "./fixtures/StepA.svelte";
 import StepB from "./fixtures/StepB.svelte";
+import ShowErrors from "./fixtures/ShowErrors.svelte";
+import { validateWhenProps } from "./fixtures/validate-when-props.svelte";
 
 // Mounted with Svelte's own mount() rather than @testing-library/svelte: that
 // library's props helper is itself a .svelte.js module under node_modules,
@@ -61,6 +64,63 @@ describe("PathShell (Svelte) — validateWhen true at mount", () => {
   });
 });
 
+// validateWhen is a render input (N6): the shell passes it to its step
+// components as context.showErrors and reads it for its own summary. It never
+// calls validate(), so nothing depends on when the engine starts.
+describe("PathShell (Svelte) — validateWhen is a render input", () => {
+  const formPath: PathDefinition = {
+    id: "p",
+    steps: [
+      { id: "step-a", title: "Step A", fieldErrors: () => ({ name: "Required" }) },
+      { id: "step-b", title: "Step B" },
+    ],
+  };
+  const mountForm = (validateWhen: boolean, engine?: PathEngine) => {
+    const props = validateWhenProps(validateWhen, {
+      path: formPath,
+      ...(engine ? { engine } : {}),
+      validationDisplay: "summary",
+      steps: { "p:step-a": ShowErrors, "p:step-b": StepB },
+    });
+    render(props);
+    return props;
+  };
+  const show = () => container.querySelector('[data-testid="show"]')?.textContent;
+
+  it("shows errors on an engine started after mount, without touching the engine", async () => {
+    const engine = new PathEngine();
+    mountForm(true, engine);
+    await tick();
+    await engine.start(formPath);
+    await tick();
+
+    expect(container.textContent).toContain("Required");
+    expect(show()).toBe("true");
+    expect(engine.snapshot()!.hasValidated).toBe(false);
+  });
+
+  it("hides the errors again when validateWhen goes false", async () => {
+    const props = mountForm(true);
+    await tick();
+    expect(container.textContent).toContain("Required");
+
+    props.validateWhen = false;
+    await tick();
+    expect(container.textContent).not.toContain("Required");
+    expect(show()).toBe("false");
+  });
+
+  it("shows errors once the user attempts Next, with validateWhen false", async () => {
+    mountForm(false);
+    await tick();
+    expect(show()).toBe("false");
+    (container.querySelector(".pw-shell__btn--next") as HTMLButtonElement).click();
+    await tick();
+    expect(show()).toBe("true");
+    expect(container.textContent).toContain("Required");
+  });
+});
+
 // ---------------------------------------------------------------------------
 // restart() from the completion panel (review finding A8 — the shell called
 // restart(path, initialData) against a zero-argument signature)
@@ -90,7 +150,8 @@ describe("PathShell (Svelte) — restart from the completion panel", () => {
 
 import InnerHost from "./fixtures/InnerHost.svelte";
 import AfterStep from "./fixtures/AfterStep.svelte";
-import { calls, resetCalls } from "./fixtures/nested-fixture";
+import TabsHost from "./fixtures/TabsHost.svelte";
+import { calls, outerSeen, resetCalls, twoTabs } from "./fixtures/nested-fixture";
 
 describe("PathShell (Svelte) — restoreKey remount fidelity", () => {
   const click = async (label: string) => {
@@ -128,6 +189,36 @@ describe("PathShell (Svelte) — restoreKey remount fidelity", () => {
     expect(container.textContent).toContain("City required");
     expect(calls).toEqual({ enterA: 1, leaveA: 1, enterB: 1 });
   });
+
+  // The value under restoreKey is { data, serializedState } (N7).
+  const outerOne: PathDefinition = { id: "outer", steps: [{ id: "host" }] };
+
+  it("stores only the inner data and its serialized state under restoreKey", async () => {
+    render({ path: outerOne, hideFooter: true, steps: { "outer:host": TabsHost } });
+    await tick();
+    await click("InnerNext");
+    expect(container.querySelector(".step-b")).not.toBeNull();
+    const stored = outerSeen.stored() as RestoreKeyValue;
+    expect(Object.keys(stored).sort()).toEqual(["data", "serializedState"]);
+    expect(stored.data).toEqual({ city: "Fresh" });
+    expect(stored.serializedState.currentStepIndex).toBe(1);
+  });
+
+  it("starts the inner path fresh from a stored value without serializedState (written before 0.13)", async () => {
+    const legacyEngine = new PathEngine();
+    await legacyEngine.start(twoTabs, { city: "Old" });
+    await legacyEngine.next();
+    render({
+      path: outerOne,
+      hideFooter: true,
+      initialData: { inner: legacyEngine.snapshot() },
+      steps: { "outer:host": TabsHost },
+    });
+    await tick();
+    await tick();
+    expect(container.textContent).toContain("Inner Content A Fresh");
+    expect(container.querySelector(".step-b")).toBeNull();
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -135,7 +226,6 @@ describe("PathShell (Svelte) — restoreKey remount fidelity", () => {
 // ---------------------------------------------------------------------------
 
 import LateEngineHost from "./fixtures/LateEngineHost.svelte";
-import { PathEngine } from "@daltonr/pathwrite-core";
 
 describe("PathShell (Svelte) — late engine prop", () => {
   it("shows the empty state until the engine arrives, then renders and drives that engine", async () => {

@@ -1,6 +1,6 @@
 # Narrow what serves no one
 
-A proposal to remove or narrow nine behaviours before 1.0. Status: **proposed 2026-12-21; to be done before workstream 5 (D3), agreed 2026-12-22**. Decisions on N1–N9, D1 and D2 are still open.
+A proposal to remove or narrow nine behaviours before 1.0, and add one (N10) that the new N2 default makes necessary; N10 is deferred and open (see N10). Status: **approved 2026-12-22**: done before workstream 5 (D3); N2 with `"discard"` as the default; N10 added; N4 dropped; N3 removes the field after a first pass that kept it (see each). The rest as recommended.
 
 This is not one of the workstreams in `STRATEGY.md`. If approved, it becomes workstream 11 and runs before workstream 5. It changes what workstream 5 tests (the retry cause, `suspend()`), so doing it first means that suite is written once.
 
@@ -74,7 +74,21 @@ Each item gives what the behaviour is for, who it serves, what it has cost, the 
 
 **Breaks.** Apps that rely on resuming after Cancel. They opt back in with `"keep"`.
 
-### N3. Every snapshot runs the Next guard to fill `canMoveNext` (core, adapters, docs)
+### N3. Every snapshot runs the Next guard to fill `canMoveNext` (core, adapters, docs): removed, 2026-12-22
+
+**Decided, after a first pass: option (a), remove it.** The first pass kept the field and fixed how it was taught (below). Asked what it was then for, the honest answer was little: none of the shells read it; a hint reads better from `fieldErrors`, and a guard's reason exists only after an attempt; the demo suites' oracle reads better as "call `next()` and see whether the step changed", which also covers async guards. Keeping it still ran every synchronous Next guard on every snapshot (every keystroke), before `onEnter` on first entry, and its name kept inviting a disabled Next. 0.17.0 already breaks, so it went: the field, `evaluateCanMoveNextSync`, and the warning's `canMoveNext` case; the tests now assert what `next()` does, and a new test shows a synchronous guard never runs outside navigation. `canMovePrevious` stays (the shells disable Back on it); that it hides a guard's reason the same way is an open item.
+
+The first pass, which the removal kept the docs half of:
+
+**Option (b), keep `canMoveNext`.** Two parts of the premise were wrong. Two demo property suites read it, as an oracle for walking a path until a step blocks (`apps/demo-path-tests/test/demo-paths.properties.test.ts:38`, the job-application workflow's at line 365), and the audit had searched source files only. And removing it would not remove the async-guard machinery: `canMovePrevious` (the shells' Back button) and `fieldErrors` go through the same evaluation, so the cache, the try/catch and the warning stay; removal deleted one seven-line function. For synchronous guards the field is accurate and useful, as a hint or a test oracle. The harm was in how it was taught. Done instead:
+
+- Every example that disabled Next on it now disables Next only while a navigation is pending; `first-path.md`'s claim that the shell keeps Next disabled is corrected; the navigation guide's new "Keep Next pressable" section says why, and how to build "disabled until valid" on `fieldErrors` with `validateWhen`.
+- The JSDoc and the reference say what it is: a synchronous view, `true` for an async guard, not a gate.
+- An async `canMoveNext` no longer warns (it is correct use). The warning stays for an async `canMovePrevious` and names it.
+
+Not done: an explicit async preview (`checkNext()`), until someone needs one.
+
+The original analysis, for reference:
 
 **What it does.** `snapshot()` calls the step's `canMoveNext` (or derives it from `fieldErrors`) synchronously on every snapshot (`packages/core/src/index.ts:1328`).
 
@@ -105,7 +119,13 @@ Each item gives what the behaviour is for, who it serves, what it has cost, the 
 
 **Breaks.** Custom footers that read `snapshot.canMoveNext`. None of the shells or demos do.
 
-### N4. `suspend()` changes engine state (core)
+### N4. `suspend()` changes engine state (core): dropped 2026-12-22
+
+**Dropped, because the premise was wrong.** Every shell's error panel offers "Save and come back later" when the store is configured, and it calls `suspend()`. No shell or demo listens for `suspended`, so clearing the error is the button's only visible effect; the async guide documents it ("so the shell drops its error panel"). Without the state change, the button would do nothing visible. The guard and the extra emit are legitimate: the emit is the rule that every state change emits, and the guard stops real defects (a navigation landing after a suspend; a completed path made submittable again).
+
+**Open, separate from narrowing:** the button says "Save", but `suspend()` saves only under `onEveryChange`, the one strategy that saves on the `stateChanged` it emits. Under the default `onNext` it saves nothing new. Either the observer saves on `suspended`, or the label changes.
+
+The original analysis, for reference:
 
 **What it does.** `suspend()` exists to emit `suspended` so the app can dismiss its UI. It also clears the error and the stored retry and sets status to `idle` (`packages/core/src/index.ts:1088`).
 
@@ -131,6 +151,10 @@ Each item gives what the behaviour is for, who it serves, what it has cost, the 
 
 **Breaks.** The type member, here and in the Angular adapter's copy (`packages/angular-adapter/src/index.ts:204`), and the tests that assert the `"retry"` phase sequence.
 
+### N6. `validateWhen` pushes a sticky flag into the engine (adapters): done, 2026-12-22
+
+**Done as recommended,** with one choice made: the context carries the derived `showErrors` (`hasAttemptedNext || hasValidated || validateWhen`), not the raw prop, so a step component reads one value instead of repeating the formula. The shells' summary and blocking error read it too, and so do React's `useField` and `FieldError`. Removed in all six shells: the effect (or watcher, or `ngOnChanges` branch) that called `validate()`, the ref, the re-apply after `start()` and after a restore. The tests found one more defect the re-apply had never covered: with an `engine` prop started after mount, `validate()` ran before there was a path and `validateWhen` was lost. Angular's shell writes the input into a `validateWhen` signal on the facade, the way it sets `services`; the facade's `showErrors` is computed from it. The five nested demos read the context value. `hasValidated` stays in the exported state, for apps that call `validate()`.
+
 ### N6. `validateWhen` pushes a sticky flag into the engine (adapters)
 
 **What it does.** The `validateWhen` prop says "show errors now". Each shell's effect turns it into an engine call, `validate()`, which sets `hasValidated`. Starting the path resets the flag, it is ignored while pending or completed, and it is never cleared when the prop goes false.
@@ -150,6 +174,10 @@ Each item gives what the behaviour is for, who it serves, what it has cost, the 
 **Recommendation.** Make `validateWhen` a render input. The shell passes it down through its context. Step components and the field helpers show errors when `hasAttemptedNext || hasValidated || validateWhen`. `validate()` and `hasValidated` stay for apps that call them directly; the shells stop calling them.
 
 **Breaks.** A step component that reads `snapshot.hasValidated` to honour `validateWhen` must read the context value instead. The four nested demos do this and would be updated.
+
+### N7. The pre-0.13 `restoreKey` restore branch (adapters): done, 2026-12-22
+
+**Done as recommended,** in all six shells: the shell writes `{ data, serializedState }`, typed by a new `RestoreKeyValue<TData>` in core (re-exported by every adapter) so the outer data type and the shells agree, and the start-then-`goToStep` branch is gone; with no usable stored state the shell starts from `initialData`. That includes a state `fromState()` rejects because the definition changed, which the legacy branch used to catch by restoring the stored data at the stored step; it now starts fresh, as `restoreOrStart()` does. The write skips a `stateChanged` with no exportable state rather than storing `serializedState: null`. One defect found on the way: four nested demos' completion screens read `details` as the inner data, so their laptop and permissions were always empty; they read `details.data` now.
 
 ### N7. The pre-0.13 `restoreKey` restore branch (adapters)
 
@@ -185,6 +213,30 @@ Each item gives what the behaviour is for, who it serves, what it has cost, the 
 
 ---
 
+### N10. A way to confirm a cancel (adapters), added 2026-12-22: deferred, open
+
+**Deferred, 2026-12-22, and still needed.** Cancel discards the saved record by default (N2), and that stays the default. But until this lands, an accidental press of Cancel loses the user's draft, with no built-in way to ask first. We need a good solution, not a quick one; it is open, not dropped.
+
+What a good solution has to settle, found when the work was about to start:
+
+- **Where it lives.** The recommendation below puts a prop in each of the six shells. That is the pattern that cost us in N6, where a re-apply after `start()` was missed in two shells and fixed later. The shells' part is one line; the hard part is around the question, and six copies would drift there. A shared helper in core (`formatFieldKey` and `errorPhaseMessage` are precedent), such as `confirmThenCancel(engine, confirm)`, with each shell wiring it, keeps that in one place.
+- **Not in the engine.** Asking is a UI act, and `cancel()` is also called from code (a logout, a timeout, a parent closing the wizard), which must not wait on a dialog. A `canCancel` on the definition would block those too.
+- **The edges.** A second press while the dialog is open; the path completing, failing or being swapped for another engine before the answer (a late "yes" must not cancel whatever is running then: the engine's generation counter can tell); a `confirm` that throws (treat as "don't cancel", and log it); whether Cancel can be pressed while a navigation is pending.
+- **Custom footers.** The `cancel` action the shells hand to `renderFooter` and its equivalents should go through the same confirmation, or apps with their own footer have to rebuild it.
+- **Proof.** Unit tests on the helper for each edge; a test per shell that its button and its footer action both use it; a parity property that the six shells cancel, or don't, alike for the same answers.
+
+The original recommendation, for reference:
+
+**Why.** N2 makes Cancel discard the saved record by default, so an accidental press now costs the user their draft. Nothing built in lets an app ask first: `onCancel` runs after the cancel. Today an app has to replace the whole footer (`renderFooter`, the `#footer` slot, the `footer` snippet, the Angular footer template) or hide the shell's Cancel and draw its own, rebuilding Back, Next and the busy state to add one question.
+
+**Recommendation.** A shell prop, `confirmCancel?: (snapshot) => boolean | Promise<boolean>`, in all six shells. The default footer's Cancel button awaits it and calls `cancel()` only on `true`; the app supplies the dialog, so it matches the app's UI. `engine.cancel()` stays synchronous, and the engine does not change. A property in the adapter parity suite keeps the six shells alike.
+
+**Not recommended:** a `canCancel` hook on the path definition. It would also cover headless apps and custom footers, but top-level `cancel()` is synchronous, so it would become a pending navigation with its own phase, which ripples into the snapshot model and workstream 5. Headless apps already decide when to call `cancel()`.
+
+**Breaks.** Nothing; it is new and optional.
+
+---
+
 ## Decisions needed
 
 **N1–N9.** Accept, reject, or change each recommendation above.
@@ -212,7 +264,7 @@ On a branch, as one pull request, one commit per item, each with its example tes
 
 1. **Store:** N1, N9, then N2 (the new option).
 2. **Core:** N8, N5, N4, then N3 (the snapshot field and its docs).
-3. **Adapters:** N6, then N7, in all six shells.
+3. **Adapters:** N6, then N7, then N10, in all six shells. N6 and N7 are done; N10 is deferred and open.
 4. **Docs:**
    - the persistence guide (`flush()` under `onComplete`, `cancelBehaviour`, the tombstone);
    - the navigation and async chapters, the getting-started guide and the framework guides (a pressable Next);

@@ -2,8 +2,14 @@
 import { createElement } from "react";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { render, screen, act, cleanup } from "@testing-library/react";
-import { PathDefinition, PathSnapshot, StepChoice } from "@daltonr/pathwrite-core";
-import { PathShell, PathShellActions, usePathContext } from "../src/index";
+import {
+  PathDefinition,
+  PathEngine,
+  PathSnapshot,
+  RestoreKeyValue,
+  StepChoice,
+} from "@daltonr/pathwrite-core";
+import { FieldError, PathShell, PathShellActions, useField, usePathContext } from "../src/index";
 
 afterEach(() => cleanup());
 
@@ -780,6 +786,80 @@ describe("PathShell — validateWhen", () => {
   });
 });
 
+// validateWhen is a render input (N6): the shell passes it to its step
+// components as context.showErrors and reads it for its own summary. It never
+// calls validate(), so nothing depends on when the engine starts.
+describe("PathShell — validateWhen is a render input", () => {
+  const formPath: PathDefinition = {
+    id: "p",
+    steps: [
+      { id: "step-a", title: "Step A", fieldErrors: () => ({ name: "Required" }) },
+      { id: "step-b", title: "Step B" },
+    ],
+  };
+  function StepA() {
+    const { showErrors } = usePathContext();
+    return createElement("div", { "data-testid": "show" }, String(showErrors));
+  }
+  const shell = (props: Record<string, unknown>) =>
+    createElement(PathShell, {
+      path: formPath,
+      validationDisplay: "summary",
+      steps: { "p:step-a": createElement(StepA), "p:step-b": createElement("div", null, "B") },
+      ...props,
+    } as never);
+
+  it("shows errors on an engine started after mount, without touching the engine", async () => {
+    const engine = new PathEngine();
+    await act(async () => render(shell({ engine, validateWhen: true })));
+    await act(() => engine.start(formPath));
+
+    expect(screen.getByText("Required")).toBeTruthy();
+    expect(screen.getByTestId("show").textContent).toBe("true");
+    expect(engine.snapshot()!.hasValidated).toBe(false);
+  });
+
+  it("hides the errors again when validateWhen goes false", async () => {
+    const { rerender } = await act(async () => render(shell({ validateWhen: true })));
+    expect(screen.getByText("Required")).toBeTruthy();
+
+    await act(async () => rerender(shell({ validateWhen: false })));
+    expect(screen.queryByText("Required")).toBeNull();
+    expect(screen.getByTestId("show").textContent).toBe("false");
+  });
+
+  it("shows errors once the user attempts Next, with validateWhen false", async () => {
+    await act(async () => render(shell({ validateWhen: false })));
+    expect(screen.getByTestId("show").textContent).toBe("false");
+    await act(async () => screen.getByText("Next").click());
+    expect(screen.getByTestId("show").textContent).toBe("true");
+    expect(screen.getByText("Required")).toBeTruthy();
+  });
+
+  it("useField and FieldError show the error under validateWhen", async () => {
+    function Field() {
+      const name = useField<{ name: string }, "name">("name");
+      return createElement(
+        "div",
+        null,
+        createElement("span", { "data-testid": "use-field" }, name.error ?? "none"),
+        createElement(FieldError, { field: "name" })
+      );
+    }
+    await act(async () =>
+      render(
+        shell({
+          validateWhen: true,
+          validationDisplay: "inline",
+          steps: { "p:step-a": createElement(Field), "p:step-b": createElement("div", null, "B") },
+        })
+      )
+    );
+    expect(screen.getByTestId("use-field").textContent).toBe("Required");
+    expect(document.querySelector(".pw-field-error")?.textContent).toBe("Required");
+  });
+});
+
 // ---------------------------------------------------------------------------
 // restoreKey — nested shell state sync and restoration
 // ---------------------------------------------------------------------------
@@ -802,7 +882,9 @@ describe("PathShell — restoreKey", () => {
     };
   }
 
-  it("syncs the inner snapshot to outer data under restoreKey on each state change", async () => {
+  // The value under restoreKey is { data, serializedState } (N7): the inner
+  // data, for the outer path to read, and the engine state to restore from.
+  it("stores only the inner data and its serialized state under restoreKey", async () => {
     let capturedOuterCtx: ReturnType<typeof usePathContext> | undefined;
 
     function OuterStep() {
@@ -810,12 +892,12 @@ describe("PathShell — restoreKey", () => {
       return createElement(PathShell, {
         path: innerTwoStepPath(),
         restoreKey: "inner",
-        hideFooter: false,
+        initialData: { city: "Cork" },
         steps: {
           "inner:inner-a": createElement("div", null, "Inner Content A"),
           "inner:inner-b": createElement("div", null, "Inner Content B"),
         },
-      } as any);
+      } as never);
     }
 
     await act(async () =>
@@ -824,37 +906,33 @@ describe("PathShell — restoreKey", () => {
           path: outerSingleStepPath(),
           hideFooter: true,
           steps: { "outer:outer-step": createElement(OuterStep) },
-        } as any)
+        } as never)
       )
     );
-
-    // Navigate inner shell to step-b
     await act(async () => screen.getByText("Next").click());
 
     expect(screen.getByText("Inner Content B")).toBeTruthy();
-    const stored = capturedOuterCtx?.snapshot?.data.inner as PathSnapshot | undefined;
-    expect(stored?.stepId).toBe("inner-b");
+    const stored = capturedOuterCtx?.snapshot?.data.inner as RestoreKeyValue;
+    expect(Object.keys(stored).sort()).toEqual(["data", "serializedState"]);
+    expect(stored.data).toEqual({ city: "Cork" });
+    expect(stored.serializedState.currentStepIndex).toBe(1);
   });
 
   it("restores inner shell to the stored step on mount when restoreKey data is present", async () => {
-    const { PathEngine } = await import("@daltonr/pathwrite-core");
-
-    // Build a pre-existing inner snapshot at step inner-b
     const innerEngine = new PathEngine();
     await innerEngine.start(innerTwoStepPath(), {});
     await innerEngine.next();
-    const storedSnapshot = innerEngine.snapshot();
+    const stored = { data: {}, serializedState: innerEngine.exportState() };
 
     function OuterStep() {
       return createElement(PathShell, {
         path: innerTwoStepPath(),
         restoreKey: "inner",
-        hideFooter: false,
         steps: {
           "inner:inner-a": createElement("div", null, "Inner Content A"),
           "inner:inner-b": createElement("div", null, "Inner Content B"),
         },
-      } as any);
+      } as never);
     }
 
     await act(async () =>
@@ -862,15 +940,53 @@ describe("PathShell — restoreKey", () => {
         createElement(PathShell, {
           path: outerSingleStepPath(),
           hideFooter: true,
-          initialData: { inner: storedSnapshot },
+          initialData: { inner: stored },
           steps: { "outer:outer-step": createElement(OuterStep) },
-        } as any)
+        } as never)
       )
     );
 
     // Inner shell should have restored to inner-b, not started at inner-a
     expect(screen.getByText("Inner Content B")).toBeTruthy();
     expect(screen.queryByText("Inner Content A")).toBeNull();
+  });
+
+  it("starts the inner path fresh from a stored value without serializedState (written before 0.13)", async () => {
+    // What 0.12 stored: the inner snapshot alone, here on inner-b.
+    const innerEngine = new PathEngine();
+    await innerEngine.start(innerTwoStepPath(), { city: "Old" });
+    await innerEngine.next();
+    const legacy = innerEngine.snapshot();
+
+    function InnerA() {
+      const { snapshot } = usePathContext();
+      return createElement("div", null, `Inner Content A ${String(snapshot.data.city)}`);
+    }
+    function OuterStep() {
+      return createElement(PathShell, {
+        path: innerTwoStepPath(),
+        restoreKey: "inner",
+        initialData: { city: "Fresh" },
+        steps: {
+          "inner:inner-a": createElement(InnerA),
+          "inner:inner-b": createElement("div", null, "Inner Content B"),
+        },
+      } as never);
+    }
+
+    await act(async () =>
+      render(
+        createElement(PathShell, {
+          path: outerSingleStepPath(),
+          hideFooter: true,
+          initialData: { inner: legacy },
+          steps: { "outer:outer-step": createElement(OuterStep) },
+        } as never)
+      )
+    );
+
+    expect(screen.getByText("Inner Content A Fresh")).toBeTruthy();
+    expect(screen.queryByText("Inner Content B")).toBeNull();
   });
 
   it("restoreKey is a no-op when there is no outer PathShell ancestor", async () => {

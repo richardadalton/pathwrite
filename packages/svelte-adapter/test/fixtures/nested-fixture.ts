@@ -27,3 +27,7 @@ export const innerPath: PathDefinition = {
     },
   ],
 };
+
+/** For the restoreKey storage tests: two plain tabs, and a handle on the outer context. */
+export const twoTabs: PathDefinition = { id: "inner", steps: [{ id: "inner-a" }, { id: "inner-b" }] };
+export const outerSeen: { stored: () => unknown } = { stored: () => undefined };

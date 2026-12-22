@@ -1,6 +1,7 @@
 import {
   ref,
   shallowRef,
+  computed,
   readonly,
   toRaw,
   toValue,
@@ -25,6 +26,7 @@ import {
   PathEvent,
   PathSnapshot,
   SerializedPathState,
+  RestoreKeyValue,
   ProgressLayout,
   RootProgress,
   formatFieldKey,
@@ -199,6 +201,8 @@ export function usePath<TData extends PathData = PathData>(
 interface PathContextValue {
   path: UsePathReturn;
   services: unknown;
+  /** Whether to show errors now; see `usePathContext().showErrors`. */
+  showErrors: Readonly<Ref<boolean>>;
 }
 
 /** Injection key used by PathShell and usePathContext. */
@@ -211,11 +215,20 @@ const PathInjectionKey: InjectionKey<PathContextValue> = Symbol("PathContext");
  * Both generics are type-level assertions, not runtime guarantees:
  * - `TData` narrows `snapshot.data`
  * - `TServices` types the `services` value — must match what was passed to `PathShell`
+ *
+ * `showErrors` says whether to show `fieldErrors` now: true once the user has
+ * attempted Next, after `validate()`, or while the shell's `validateWhen` prop
+ * is true. Read it rather than `snapshot.hasAttemptedNext`, so a nested shell's
+ * steps honour `validateWhen`.
  */
 export function usePathContext<TData extends PathData = PathData, TServices = unknown>(): Omit<
   UsePathReturn<TData>,
   "snapshot"
-> & { snapshot: DeepReadonly<Ref<PathSnapshot<TData>>>; services: TServices } {
+> & {
+  snapshot: DeepReadonly<Ref<PathSnapshot<TData>>>;
+  services: TServices;
+  showErrors: Readonly<Ref<boolean>>;
+} {
   const ctx = inject(PathInjectionKey, null);
   if (ctx === null) {
     throw new Error("usePathContext must be used within a PathShell component.");
@@ -225,6 +238,7 @@ export function usePathContext<TData extends PathData = PathData, TServices = un
       snapshot: DeepReadonly<Ref<PathSnapshot<TData>>>;
     }),
     services: ctx.services as TServices,
+    showErrors: ctx.showErrors,
   };
 }
 
@@ -276,6 +290,12 @@ export const PathShell = defineComponent({
      * When set, this shell automatically saves its state into the nearest outer `PathShell`'s
      * data under this key on every change, and restores from that stored state on remount.
      * No-op when used on a top-level shell with no outer `PathShell` ancestor.
+     *
+     * The stored value is `{ data, serializedState }` (`RestoreKeyValue`): the inner path's
+     * data, for the outer path to read, and the inner engine's `exportState()`, which a
+     * remount restores from. When there is no usable stored state (none yet, a value written
+     * before 0.13, or a path definition the state no longer fits), the shell starts its path
+     * afresh from `initialData`.
      */
     restoreKey: { type: String, default: undefined },
     autoStart: { type: Boolean, default: true },
@@ -316,7 +336,7 @@ export const PathShell = defineComponent({
      * Step components access it via `usePathContext<TData, TServices>()`.
      */
     services: { type: Object as PropType<object | null>, default: null },
-    /** When true, calls `validate()` on the engine so all steps show inline errors simultaneously. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. */
+    /** While true, the shell and its steps show errors (`usePathContext().showErrors`) before the user attempts Next. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. It does not touch the engine. */
     validateWhen: { type: Boolean, default: false },
   },
   emits: ["complete", "cancel", "event"],
@@ -350,10 +370,13 @@ export const PathShell = defineComponent({
         if (event.type === "completed") emit("complete", event.data);
         if (event.type === "cancelled") emit("cancel", event.data);
         if (props.restoreKey && outerCtx && event.type === "stateChanged") {
-          void outerCtx.path.setData(props.restoreKey, {
-            ...event.snapshot,
-            serializedState: currentEngine().exportState(),
-          });
+          const serializedState = currentEngine().exportState();
+          if (serializedState) {
+            void outerCtx.path.setData(props.restoreKey, {
+              data: event.snapshot.data,
+              serializedState,
+            } satisfies RestoreKeyValue);
+          }
         }
       },
     });
@@ -370,11 +393,17 @@ export const PathShell = defineComponent({
       restart,
       retry,
       suspend,
-      validate,
     } = pathReturn;
 
+    // Errors show once the user has attempted Next, after validate(), or
+    // while validateWhen is true.
+    const showErrors = computed(() => {
+      const snap = snapshot.value;
+      return props.validateWhen || (!!snap && (snap.hasAttemptedNext || snap.hasValidated));
+    });
+
     // Provide context so child components can use usePathContext()
-    provide(PathInjectionKey, { path: pathReturn, services: props.services ?? null });
+    provide(PathInjectionKey, { path: pathReturn, services: props.services ?? null, showErrors });
 
     const started = ref(false);
     onMounted(() => {
@@ -382,33 +411,11 @@ export const PathShell = defineComponent({
       // is responsible for starting it (e.g. via restoreOrStart).
       if (props.autoStart && !started.value && !props.engine && !restoredEngine) {
         started.value = true;
-        let startData: PathData = props.initialData;
-        let restoreStepId: string | undefined;
-        if (props.restoreKey && outerCtx) {
-          const stored = outerCtx.path.snapshot.value?.data[props.restoreKey] as PathSnapshot | undefined;
-          if (stored != null && typeof stored === "object" && "stepId" in stored) {
-            startData = stored.data as PathData;
-            if (stored.stepIndex > 0) restoreStepId = stored.stepId as string;
-          }
-        }
-        // start() resets the engine's validated flag, so a validateWhen that
-        // is already true at mount is re-applied once the path (and any
-        // restore jump) has settled.
-        start(props.path, startData)
-          .then(() => (restoreStepId ? goToStep(restoreStepId) : undefined))
-          .then(() => {
-            if (props.validateWhen) validate();
-          });
+        // Nothing usable under restoreKey (none stored, or a definition the
+        // stored state no longer fits): start fresh.
+        void start(props.path, props.initialData);
       }
     });
-
-    watch(
-      () => props.validateWhen,
-      (val) => {
-        if (val) validate();
-      },
-      { immediate: true }
-    );
 
     const actions: PathShellActions = {
       next,
@@ -504,9 +511,7 @@ export const PathShell = defineComponent({
         // Body — step content
         h("div", { class: "pw-shell__body" }, stepContent ?? []),
         // Validation messages — suppressed when validationDisplay="inline"
-        props.validationDisplay !== "inline" &&
-        (snap.hasAttemptedNext || snap.hasValidated) &&
-        Object.keys(snap.fieldErrors).length > 0
+        props.validationDisplay !== "inline" && showErrors.value && Object.keys(snap.fieldErrors).length > 0
           ? h(
               "ul",
               { class: "pw-shell__validation" },
@@ -534,9 +539,7 @@ export const PathShell = defineComponent({
             )
           : null,
         // Blocking error — guard returned { allowed: false, reason }
-        props.validationDisplay !== "inline" &&
-        (snap.hasAttemptedNext || snap.hasValidated) &&
-        snap.blockingError
+        props.validationDisplay !== "inline" && showErrors.value && snap.blockingError
           ? h("p", { class: "pw-shell__blocking-error" }, snap.blockingError)
           : null,
         // Error panel — replaces footer when an async operation has failed
@@ -780,6 +783,7 @@ export type {
   ProgressLayout,
   RootProgress,
   SerializedPathState,
+  RestoreKeyValue,
 } from "@daltonr/pathwrite-core";
 
 export { PathEngine } from "@daltonr/pathwrite-core";

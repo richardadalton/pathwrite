@@ -187,6 +187,8 @@ export function DetailsStep() {
 
 `usePathContext()` throws if called outside a `<PathProvider>` or `<PathShell>`. Its `snapshot` is typed `PathSnapshot` — never null — because both providers render their children only while a path is active. `PathProvider` is a headless shell: give it a `path` (started on mount with `initialData`) or an `engine` the parent owns, and it renders `children` while a path is active and `fallback` otherwise.
 
+It also returns `showErrors`: whether to show field errors now. It is true once the user has attempted Next on the step, after `validate()`, or while the shell's `validateWhen` prop is true. Gate inline errors on `showErrors` rather than on `snapshot.hasAttemptedNext`, so a step inside a nested shell shows its errors when the outer step is attempted.
+
 ---
 
 ## `PathShell` — default UI component
@@ -199,9 +201,9 @@ export function DetailsStep() {
 |------|------|---------|-------------|
 | `path` | `PathDefinition` | required | The path to drive. |
 | `steps` | `Record<string, ReactNode>` | required | Map of `"pathId:stepId"` → content. See [How step content works](#how-step-content-works). |
-| `initialData` | `PathData` | `{}` | Initial data passed to `engine.start()`. Overridden by the stored snapshot when `restoreKey` is set. |
+| `initialData` | `PathData` | `{}` | Initial data passed to `engine.start()` when the shell starts its path; not used when it restores one under `restoreKey`. |
 | `engine` | `PathEngine` | — | An externally-managed engine (e.g. from `restoreOrStart()`). When provided, `PathShell` skips its own `start()`. May be provided after mount (e.g. once an async `restoreOrStart()` resolves): the shell adopts it, re-subscribing and re-seeding from the new engine. Set `autoStart` to `false` if the shell should not start its own path in the meantime. |
-| `restoreKey` | `string` | — | Save this shell's full state (data + active step) into the nearest outer `PathShell`'s data under this key on every change, and restore from it on remount. No-op on a top-level shell. |
+| `restoreKey` | `string` | — | Keep this shell's state in the nearest outer `PathShell`'s data under this key, as `{ data, serializedState }` (`RestoreKeyValue`), updated on every change. On remount the shell restores from `serializedState`: same step, data and attempted state, and no `onEnter` / `onLeave` re-runs. The outer path reads inner values from `data[restoreKey].data`. Without usable stored state (none yet, a value written before 0.13, or a definition the state no longer fits), the shell starts afresh from `initialData`. No-op on a shell with no outer `PathShell`. |
 | `autoStart` | `boolean` | `true` | Start the path automatically on mount. |
 | `onComplete` | `(data: PathData) => void` | — | Called when the path completes. |
 | `onCancel` | `(data: PathData) => void` | — | Called when the path is cancelled. |
@@ -215,7 +217,7 @@ export function DetailsStep() {
 | `hideProgress` | `boolean` | `false` | Hide the progress header (dots, title, progress bar). Also hidden automatically for single-step top-level paths. |
 | `progressLayout` | `"merged" \| "rootOnly" \| "activeOnly"` | `"merged"` | Which progress indicators to show while a sub-path is active: the root path\'s bar above the active dots, only the root bar, or only the active dots. |
 | `hideFooter` | `boolean` | `false` | Hide the footer (navigation buttons). The error panel is still shown on async failure. |
-| `validateWhen` | `boolean` | `false` | When `true` (including already at mount), calls `validate()` on the engine so all steps show inline errors at once. Bind to the outer snapshot's `hasAttemptedNext` when this shell is nested inside a step of an outer shell. |
+| `validateWhen` | `boolean` | `false` | While `true` (including already at mount), the shell's summary and its steps show errors before the user attempts Next; step components read `usePathContext().showErrors`. Bind to the outer snapshot's `hasAttemptedNext` when this shell is nested inside a step of an outer shell. It does not change the engine. |
 | `disableBodyScroll` | `boolean` | `false` | Replace the `ScrollView` body wrapper with a plain `View`. Use when the step content contains a `FlatList` or other virtualized list to avoid the "VirtualizedList inside ScrollView" warning. The step is then responsible for its own scrolling. |
 | `keyboardVerticalOffset` | `number` | `0` | Passed to the internal `KeyboardAvoidingView`. Set it to the height of any header or navigation bar above the shell (e.g. a React Navigation header) so inputs are not hidden behind the keyboard. |
 | `layout` | `"wizard" \| "form" \| "auto" \| "tabs"` | `"auto"` | `"wizard"`: Back on left, Cancel+Submit on right. `"form"`: Cancel on left, Submit on right, no Back. `"tabs"`: No progress header or footer — for tabbed interfaces. `"auto"` picks `"form"` for single-step paths. |
@@ -228,7 +230,7 @@ export function DetailsStep() {
 
 The package README ([packages/react-native-adapter/README.md](../../../packages/react-native-adapter/README.md)) is the canonical reference for these props.
 
-Unlike the web shells, the default footer's Next/Complete button is never disabled because `canMoveNext` is false — it is only disabled while a navigation is pending (`pending !== null`). Tapping it on an invalid step runs `next()`, which marks the step as attempted and surfaces `fieldErrors` without navigating. `<PathShell>` is also a `forwardRef` component exposing a `PathShellHandle` with `restart()`, so a parent can restart the flow in place with `shellRef.current?.restart()`.
+Like the web shells, the default footer's Next/Complete button is never disabled because `canMoveNext` is false — it is only disabled while a navigation is pending (`pending !== null`). Tapping it on an invalid step runs `next()`, which marks the step as attempted and surfaces `fieldErrors` without navigating. `<PathShell>` is also a `forwardRef` component exposing a `PathShellHandle` with `restart()`, so a parent can restart the flow in place with `shellRef.current?.restart()`.
 
 ### How step content works
 
@@ -289,7 +291,8 @@ export const onboardingPath: PathDefinition<OnboardingData> = {
     {
       id: "terms",
       title: "Terms of Service",
-      canMoveNext: ({ data }) => data.agreedToTerms === true,
+      canMoveNext: ({ data }) =>
+        data.agreedToTerms === true || { allowed: false, reason: "You must agree to continue." },
     },
   ],
 };
@@ -357,9 +360,7 @@ export function TermsStep() {
         />
         <Text style={styles.switchLabel}>I agree to the terms</Text>
       </View>
-      {!snapshot.canMoveNext && snapshot.hasAttemptedNext ? (
-        <Text style={styles.error}>You must agree to continue.</Text>
-      ) : null}
+      {snapshot.blockingError ? <Text style={styles.error}>{snapshot.blockingError}</Text> : null}
     </View>
   );
 }
@@ -403,7 +404,7 @@ export function OnboardingScreen() {
 
 **What this demonstrates:**
 
-- `fieldErrors` on the first step with auto-derived `canMoveNext`.
+- `fieldErrors` on the first step, which blocks Next with no explicit guard.
 - An explicit `canMoveNext` guard on the second step (checkbox must be ticked).
 - `snapshot.hasAttemptedNext` gates error display so the user is not warned before they've tried to proceed.
 - `usePathContext()` inside step components — context is provided by `<PathShell>` automatically.

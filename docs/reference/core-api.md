@@ -30,14 +30,13 @@ interface PathSnapshot<TData = PathData> { ... }
 | `rootProgress` | `RootProgress \| undefined` | Progress summary of the root (top-level) path. Present only when `nestingLevel > 0`. |
 | `status` | `PathStatus` | The engine's settled state: `"idle"`, `"completed"` or `"error"`. See the status table below. |
 | `pending` | `PendingNavigation \| null` | The navigation in flight, as `{ action, phase }`, or `null` when the engine is settled. Every other field describes the last committed state, so during a navigation they still describe the step the user is on. See [`PendingNavigation`](#pendingnavigation). |
-| `canMoveNext` | `boolean` | Synchronous evaluation of the current step's `canMoveNext` guard. `true` if no guard is defined or if the guard is async (optimistic default). |
 | `canMovePrevious` | `boolean` | Synchronous evaluation of the current step's `canMovePrevious` guard. |
 | `fieldErrors` | `Record<string, string>` | Map of field ID to error message for the current step. Empty object when no errors or no `fieldErrors` hook. |
 | `fieldWarnings` | `Record<string, string>` | Map of field ID to warning message for the current step. Warnings are always shown and never block navigation. |
 | `blockingError` | `string \| null` | The `reason` from the most recent `canMoveNext` or `canMovePrevious` returning `{ allowed: false, reason }`. Cleared when a step is entered, and on `start()` / `restart()`. |
 | `isDirty` | `boolean` | `true` if any data value has changed since entering the current step (shallow comparison). Resets to `false` on navigation, `resetStep()`, or `restart()`. |
 | `hasAttemptedNext` | `boolean` | `true` once `next()` — or `goToStep` / `goToStepChecked` with `{ validateOnLeave: true }` — has been called on the current step. Tracked **per step id and persistent**: leaving the step and returning later still reports `true`. Scoped to the path instance (a freshly launched sub-path starts clean) and cleared for every step only by `start()` / `restart()`. Use to gate error display until the first submission attempt. |
-| `hasValidated` | `boolean` | `true` after `validate()` has been called on this engine. Unlike `hasAttemptedNext` it is global — it does not vary by step. Cleared by `start()` / `restart()`. Use `hasAttemptedNext \|\| hasValidated` to gate errors in tabbed shells where every step must reveal its errors at once. |
+| `hasValidated` | `boolean` | `true` after `validate()` has been called on this engine. Unlike `hasAttemptedNext` it is global — it does not vary by step. Cleared by `start()` / `restart()`. The shells do not call `validate()`: under a shell, gate errors on the context's `showErrors`, which also covers the shell's `validateWhen` prop. |
 | `stepEnteredAt` | `number` | `Date.now()` timestamp when the current step was entered. |
 | `hasPersistence` | `boolean` | `true` when the engine was constructed with `PathEngineOptions.hasPersistence: true` (`restoreOrStart` from `@daltonr/pathwrite-store` sets it for you). Shells use it to decide whether to promise the user that progress is saved. |
 | `error` | `{ message: string; action: PendingAction; phase: PendingPhase; retryCount: number } \| null` | Details of the most recent failed navigation. Non-null when `status === "error"`. `action` is the navigation that failed and `phase` is where it failed. `retryCount` starts at `0` and increments on each `retry()`. |
@@ -51,7 +50,7 @@ interface PathSnapshot<TData = PathData> { ... }
 | Value | Meaning |
 |---|---|
 | `"idle"` | On a step, waiting for user input. A navigation may still be pending: check `pending` before enabling navigation buttons. |
-| `"completed"` | The path has finished and `completionBehaviour` is `"stayOnFinal"` (the default). The engine remains active: `snapshot()` returns a non-null snapshot with all steps marked completed, `progress === 1`, and `canMoveNext === false`. `PathShell` renders the completion panel. Call `engine.restart()` to start a new run. |
+| `"completed"` | The path has finished and `completionBehaviour` is `"stayOnFinal"` (the default). The engine remains active: `snapshot()` returns a non-null snapshot with all steps marked completed, and `progress === 1`. `PathShell` renders the completion panel. Call `engine.restart()` to start a new run. |
 | `"error"` | A navigation failed and committed nothing. `snapshot.error` has details. |
 
 ### `PendingNavigation`
@@ -237,12 +236,11 @@ type StateChangeCause =
   | "resetStep"
   | "cancel"
   | "restart"
-  | "retry"
   | "suspend"
   | "validate";
 ```
 
-Each value names the public method that triggered the `stateChanged` event. `"complete"` is emitted when the path transitions to `status === "completed"` (i.e. `completionBehaviour: "stayOnFinal"`). It fires before the `completed` event so observers can distinguish the "engine is now in completed state" snapshot from subsequent navigation. `"cancel"` is the cause when a sub-path is cancelled and the parent becomes active again. `"retry"` is the cause of the events a navigation re-run via `retry()` emits while it is in flight, and of a repeat failure. Its commit carries the cause of the action that was originally issued (`"next"`, `"cancel"`, …), because that is the move that happened: observers such as `matchesStrategy("onNext")` pick moves by that cause.
+Each value names the public method that triggered the `stateChanged` event. `"complete"` is emitted when the path transitions to `status === "completed"` (i.e. `completionBehaviour: "stayOnFinal"`). It fires before the `completed` event so observers can distinguish the "engine is now in completed state" snapshot from subsequent navigation. `"cancel"` is the cause when a sub-path is cancelled and the parent becomes active again. A navigation re-run via `retry()` carries the cause of the action that was originally issued (`"next"`, `"cancel"`, …) on every event it emits, because it is that action again: observers such as `matchesStrategy("onNext")` pick moves by that cause. `snapshot.error.retryCount` says how many times it has been retried.
 
 ### Event reference
 
@@ -381,7 +379,7 @@ Accepts the same `{ validateOnLeave }` option as `goToStep()`, and targeting the
 engine.setData<K extends string & keyof TData>(key: K, value: TData[K]): Promise<void>
 ```
 
-Update a single data value. Emits `stateChanged` with cause `"setData"`. Sets `isDirty` to `true` if the new value differs from the entry value (shallow comparison). Rebuilds `fieldErrors`, `fieldWarnings`, `canMoveNext`, and `canMovePrevious` synchronously on the new snapshot. No-op once the path has `completed`.
+Update a single data value. Emits `stateChanged` with cause `"setData"`. Sets `isDirty` to `true` if the new value differs from the entry value (shallow comparison). Rebuilds `fieldErrors`, `fieldWarnings` and `canMovePrevious` synchronously on the new snapshot. No-op once the path has `completed`.
 
 ---
 
@@ -562,6 +560,19 @@ interface SerializedPathState {
 ```
 
 Every optional field is written by the current engine but may be absent from states saved by older versions; `fromState()` falls back to an empty value (no attempted or skipped steps, `hasValidated: false`, `blockingError: null`, `initialData: {}`, `stepEntryData` = `data`). Out-of-range step indexes are clamped into the definition, and `StepChoice` selections are re-derived from the data rather than stored.
+
+---
+
+## RestoreKeyValue
+
+What a nested shell with `restoreKey` stores under `data[restoreKey]` in the outer path, updated on every change of the inner path:
+
+```typescript
+interface RestoreKeyValue<TData extends PathData = PathData> {
+  data: TData;                          // the inner path's data, for the outer path to read
+  serializedState: SerializedPathState; // what the inner shell restores from on remount
+}
+```
 
 ---
 

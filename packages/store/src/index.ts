@@ -237,6 +237,21 @@ export interface PersistenceOptions {
   /** When to automatically save. Defaults to `"onNext"`. */
   strategy?: ObserverStrategy;
   /**
+   * What a top-level `cancel()` does to the saved record. Defaults to
+   * `"discard"`.
+   *
+   * - `"discard"`: delete it, so the next session starts fresh rather than
+   *   resuming a path the user threw away. Nothing is saved again until a
+   *   new path starts.
+   * - `"keep"`: leave it, so the next session resumes where the user left
+   *   off. Use when Cancel means "close for now".
+   *
+   * Cancelling a sub-path returns to its parent and never deletes anything.
+   * Under `"onComplete"` there is no resumable record to discard, so a cancel
+   * leaves an earlier audit record in place.
+   */
+  cancelBehaviour?: "discard" | "keep";
+  /**
    * Debounce window in milliseconds. When > 0, rapid events are collapsed into
    * a single save after the window expires. Only useful with `"onEveryChange"`.
    * Defaults to 0 (no debouncing).
@@ -273,6 +288,8 @@ export interface PersistenceObserver extends PathObserver {
    * Save now. Cancels a pending debounce window, writes the engine's current
    * state if anything changed since the last save (or if the strategy is
    * `"manual"`), and resolves once every queued store operation has landed.
+   * Under `"onComplete"` it writes nothing: that strategy keeps an audit
+   * record of the finished path, not a resumable one.
    * Call it from `beforeunload` / `visibilitychange` handlers or before a
    * host component unmounts. Resolves immediately when no engine has been
    * seen yet.
@@ -289,6 +306,7 @@ export interface PersistenceObserver extends PathObserver {
 export function persistence(options: PersistenceOptions): PersistenceObserver {
   const strategy = options.strategy ?? "onNext";
   const debounceMs = options.debounceMs ?? 0;
+  const cancelBehaviour = options.cancelBehaviour ?? "discard";
 
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -317,13 +335,13 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
   // and offers a resume into a path whose onComplete has already run. Cleared
   // when a new path starts, so completionBehaviour "reset" persists again.
   let finished = false;
-  // Bumped on every completion. A save waits in the queue tagged with the
-  // session it was requested in, and one requested before completion never
-  // runs after it. That covers two cases: with the path finished it would
-  // write the finished path again after `completed`; and with
-  // completionBehaviour "reset" the new session's save request was folded
-  // into it (`saveQueued`), so it ran *ahead of* the completion delete,
-  // wrote the new session, and the delete then wiped it.
+  // Bumped on every completion and every discard. A save waits in the queue
+  // tagged with the session it was requested in, and one requested before a
+  // completion or a discard never runs after it. With the path finished it
+  // would write the finished path again after `completed`. And when a new
+  // path starts at once (completionBehaviour "reset", or "Start over" after a
+  // cancel), it would export the new session ahead of the delete and mark it
+  // saved; the delete then wiped it, and nothing wrote it again.
   let session = 0;
 
   /** Runs `op` after every previously queued operation, whether they succeeded or not. */
@@ -340,7 +358,7 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
     saveQueued = true;
     const requestedIn = session;
     return enqueue(async () => {
-      if (requestedIn !== session) return; // requested before a completion
+      if (requestedIn !== session) return; // requested before a completion or discard
       saveQueued = false;
       changedSinceSave = false;
       const state = engine.exportState();
@@ -375,22 +393,34 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
       // and submits twice. Overwrite it with a tombstone instead: it is a valid
       // SerializedPathState marked "completed", which restoreOrStart refuses to
       // resume. Best effort; if this fails too there is nothing further to try.
+      //
+      // It holds none of the user's data: the delete exists so a finished
+      // path's data does not stay in storage, and restoreOrStart never reads
+      // a completed record's data. Only what makes it a valid record is kept.
       try {
-        const exported = lastEngine?.exportState();
         const tombstone: SerializedPathState = {
-          ...(exported ?? {
-            version: 1 as const,
-            pathId: event.pathId,
-            currentStepIndex: 0,
-            visitedStepIds: [],
-            pathStack: [],
-          }),
-          data: event.data,
+          version: 1,
+          pathId: event.pathId,
+          currentStepIndex: 0,
+          visitedStepIds: [],
+          pathStack: [],
+          data: {},
           _status: "completed",
         };
         await options.store.save(options.key, tombstone);
       } catch (err) {
         console.warn("[pathwrite] Failed to mark saved state completed after a failed delete:", err);
+      }
+    });
+
+  // A top-level cancel under "discard". No tombstone if the delete fails, as
+  // there is after a completion: resuming a cancelled path submits nothing.
+  const performDiscard = (): Promise<void> =>
+    enqueue(async () => {
+      try {
+        await options.store.delete(options.key);
+      } catch (err) {
+        console.warn("[pathwrite] Failed to delete saved state after cancel:", err);
       }
     });
 
@@ -421,15 +451,9 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
         // "stayOnFinal" / "reset"; for "dismiss" it is already gone, so the
         // record is synthesised from the event.
         //
-        // It goes through the queue like every other write, and latches
-        // `finished`. Written directly, it raced a flush() still on the wire
-        // (a visibilitychange handler, an unmount): that older "idle" save
-        // landed after it and overwrote it, so the next session resumed the
-        // final step and Next ran onComplete a second time.
-        finished = true;
-        session++;
-        saveQueued = false;
-        changedSinceSave = false;
+        // It is the only write this strategy makes: flush() saves nothing
+        // mid-path. It goes through the queue so that flush() can wait for it
+        // to land.
         const exported = engine.exportState();
         const finalState: SerializedPathState = {
           ...(exported ?? {
@@ -470,6 +494,24 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
       return;
     }
 
+    if (event.type === "cancelled" && cancelBehaviour === "discard") {
+      // No latch is needed: after a top-level cancel the engine holds no
+      // path, so a debounce that fires or a flush() exports nothing and writes
+      // nothing. The queue needs telling, though, in case a new path starts
+      // before the saves already waiting have run ("Start over"):
+      //
+      // - A save requested before the cancel must not run (`session`). It
+      //   would export the new session ahead of this delete and mark it saved,
+      //   the delete would wipe it, and the next flush() would see nothing to
+      //   write.
+      // - The new session's save request must queue behind this delete, not
+      //   fold into a save waiting ahead of it (`saveQueued`).
+      session++;
+      saveQueued = false;
+      performDiscard();
+      return;
+    }
+
     if (matchesStrategy(strategy, event)) scheduleSave(engine);
   }) as PersistenceObserver;
 
@@ -479,6 +521,12 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
       saveTimer = null;
       changedSinceSave = true; // the debounced save never ran
     }
+    // "onComplete" keeps an audit record, not a resumable one, so flush()
+    // writes nothing mid-path: it only waits for queued writes. A mid-path
+    // save would be a record the next session resumes, and if the audit
+    // write then failed, that session would resume the finished path and
+    // run onComplete a second time.
+    if (strategy === "onComplete") return queue;
     if (lastEngine && !disposed && !finished && (changedSinceSave || strategy === "manual")) {
       void performSave(lastEngine);
     }

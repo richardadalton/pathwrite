@@ -17,7 +17,7 @@
     PathShellActions,
   } from "./index.svelte.js";
   import { PathEngine as PathEngineClass } from "@daltonr/pathwrite-core";
-  import type { SerializedPathState } from "@daltonr/pathwrite-core";
+  import type { RestoreKeyValue, SerializedPathState } from "@daltonr/pathwrite-core";
   import type { Snippet, Component } from "svelte";
 
   interface Props {
@@ -28,6 +28,12 @@
      * When set, this shell automatically saves its state into the nearest outer `PathShell`'s
      * data under this key on every change, and restores from that stored state on remount.
      * No-op when used on a top-level shell with no outer `PathShell` ancestor.
+     *
+     * The stored value is `{ data, serializedState }` (`RestoreKeyValue`): the inner path's
+     * data, for the outer path to read, and the inner engine's `exportState()`, which a
+     * remount restores from. When there is no usable stored state (none yet, a value written
+     * before 0.13, or a path definition the state no longer fits), the shell starts its path
+     * afresh from `initialData`.
      */
     restoreKey?: string;
     autoStart?: boolean;
@@ -40,7 +46,7 @@
     hideProgress?: boolean;
     /** If true, hide the footer (navigation buttons). The error panel is still shown on async failure regardless of this prop. */
     hideFooter?: boolean;
-    /** When true, calls `validate()` on the engine so all steps show inline errors simultaneously. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. */
+    /** While true, the shell and its steps show errors (`usePathContext().showErrors`) before the user attempts Next. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. It does not touch the engine. */
     validateWhen?: boolean;
     /**
      * Shell layout mode:
@@ -154,10 +160,13 @@
       if (event.type === "completed") oncomplete?.(event.data);
       if (event.type === "cancelled") oncancel?.(event.data);
       if (restoreKey && outerCtx && event.type === "stateChanged") {
-        void outerCtx.setData(restoreKey, {
-          ...event.snapshot,
-          serializedState: currentEngine().exportState(),
-        });
+        const serializedState = currentEngine().exportState();
+        if (serializedState) {
+          void outerCtx.setData(restoreKey, {
+            data: event.snapshot.data,
+            serializedState,
+          } satisfies RestoreKeyValue);
+        }
       }
     },
   });
@@ -199,6 +208,9 @@
     get services() {
       return services;
     },
+    get showErrors() {
+      return showErrors;
+    },
   });
 
   // Dev-mode warning: camelCase callback props are silently ignored in Svelte.
@@ -228,29 +240,10 @@
     if (autoStart && !started && !engineProp && !restoredEngine) {
       if (!path) throw new Error('[PathShell] "path" is required when no "engine" is provided');
       started = true;
-      let startData: PathData = initialData ?? {};
-      let restoreStepId: string | undefined;
-      if (restoreKey && outerCtx) {
-        const stored = outerCtx.snapshot?.data[restoreKey] as PathSnapshot | undefined;
-        if (stored != null && typeof stored === "object" && "stepId" in stored) {
-          startData = stored.data as PathData;
-          if (stored.stepIndex > 0) restoreStepId = stored.stepId as string;
-        }
-      }
-      // start() resets the engine's validated flag, and validate() is a no-op
-      // while the first step's navigation is pending, so a validateWhen that
-      // is already true at mount is re-applied once the path (and any
-      // restore jump) has settled.
-      Promise.resolve(start(path, startData))
-        .then(() => (restoreStepId ? goToStep(restoreStepId) : undefined))
-        .then(() => {
-          if (validateWhen) validate();
-        });
+      // Nothing usable under restoreKey (none stored, or a definition the
+      // stored state no longer fits): start fresh.
+      void start(path, initialData ?? {});
     }
-  });
-
-  $effect(() => {
-    if (validateWhen) pathReturn.validate();
   });
 
   function warnMissingStep(key: string): void {
@@ -258,6 +251,9 @@
   }
 
   let snap = $derived(pathReturn.snapshot);
+  // Errors show once the user has attempted Next, after validate(), or while
+  // validateWhen is true.
+  let showErrors = $derived(validateWhen || (!!snap && (snap.hasAttemptedNext || snap.hasValidated)));
   let stepKey = $derived(snap ? `${snap.pathId}:${snap.formId ?? snap.stepId}` : "");
   let actions: PathShellActions = $derived({
     next,
@@ -394,7 +390,7 @@
     </div>
 
     <!-- Validation messages — suppressed when validationDisplay="inline" -->
-    {#if validationDisplay !== "inline" && (snap.hasAttemptedNext || snap.hasValidated) && Object.keys(snap.fieldErrors).length > 0}
+    {#if validationDisplay !== "inline" && showErrors && Object.keys(snap.fieldErrors).length > 0}
       <ul class="pw-shell__validation">
         {#each Object.entries(snap.fieldErrors) as [key, msg]}
           <li class="pw-shell__validation-item">
@@ -416,7 +412,7 @@
     {/if}
 
     <!-- Blocking error — guard returned { allowed: false, reason } -->
-    {#if validationDisplay !== "inline" && (snap.hasAttemptedNext || snap.hasValidated) && snap.blockingError}
+    {#if validationDisplay !== "inline" && showErrors && snap.blockingError}
       <p class="pw-shell__blocking-error">{snap.blockingError}</p>
     {/if}
 

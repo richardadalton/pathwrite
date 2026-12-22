@@ -81,6 +81,17 @@ export interface SerializedPathState {
 }
 
 /**
+ * What a nested `PathShell` with `restoreKey` stores under `data[restoreKey]`
+ * in the outer path: the inner path's data, for the outer path to read, and
+ * the inner engine's `exportState()`, which the shell restores from when it
+ * remounts.
+ */
+export interface RestoreKeyValue<TData extends PathData = PathData> {
+  data: TData;
+  serializedState: SerializedPathState;
+}
+
+/**
  * The interface every path state store must implement.
  *
  * `HttpStore` from `@daltonr/pathwrite-store` is the reference
@@ -168,9 +179,9 @@ export interface PathStep<TData extends PathData = PathData> {
    * by field name) so consumers do not need to duplicate validation logic in
    * the template. Return `undefined` for a field to indicate no error.
    *
-   * When `fieldErrors` is provided and `canMoveNext` is **not**, the engine
-   * automatically derives `canMoveNext` as `true` when all values are `undefined`
-   * (i.e. no messages), eliminating the need to express the same logic twice.
+   * When `fieldErrors` is provided and `canMoveNext` is **not**, `next()`
+   * treats the step as blocked while any message is present, eliminating the
+   * need to express the same logic twice.
    *
    * Evaluated synchronously on every snapshot; async functions default to `{}`.
    *
@@ -396,8 +407,6 @@ export interface PathSnapshot<TData extends PathData = PathData> {
    * when showing the "come back later" escalation message.
    */
   hasPersistence: boolean;
-  /** Whether the current step's `canMoveNext` guard allows advancing. Async guards default to `true`. Auto-derived as `true` when `fieldErrors` is defined and returns no messages, and `canMoveNext` is not explicitly defined. */
-  canMoveNext: boolean;
   /** Whether the current step's `canMovePrevious` guard allows going back. Async guards default to `true`. */
   canMovePrevious: boolean;
   /**
@@ -506,7 +515,6 @@ export type StateChangeCause =
   | "resetStep"
   | "cancel"
   | "restart"
-  | "retry"
   | "suspend"
   | "validate";
 
@@ -725,7 +733,7 @@ export class PathEngine<TData extends PathData = PathData> {
   private _error: { message: string; action: PendingAction; phase: PendingPhase; retryCount: number } | null =
     null;
   /** Re-issues the failed navigation from the start. Null when no error is pending. */
-  private _failed: ((cause: StateChangeCause) => Promise<void>) | null = null;
+  private _failed: (() => Promise<void>) | null = null;
   /**
    * True while a navigation is running, from its first await to its commit or
    * failure. This is the busy guard: a navigation started while it is set is
@@ -756,9 +764,10 @@ export class PathEngine<TData extends PathData = PathData> {
   /**
    * Guards / fieldErrors functions that returned a promise when a snapshot
    * evaluated them. snapshot() has to call a function once to discover that
-   * it is async; after that it must not call it again — an async canMoveNext
-   * that hits an API would otherwise fire on every setData (keystroke) via
-   * stateChanged → snapshot(). Navigation still awaits these normally.
+   * it is async; after that it must not call it again — an async
+   * canMovePrevious or fieldErrors that hits an API would otherwise fire on
+   * every setData (keystroke) via stateChanged → snapshot(). Navigation still
+   * awaits these normally.
    */
   private readonly _knownAsyncFns = new WeakSet<(...args: never[]) => unknown>();
 
@@ -981,7 +990,6 @@ export class PathEngine<TData extends PathData = PathData> {
 
   public next(): Promise<void> {
     const active = this.requireActivePath();
-    this._beginNavigation();
     if (this._busy || this._status === "completed") return Promise.resolve();
     // Record that the user has attempted to advance — used by shells and step
     // templates to gate error display ("punish late, reward early"). It records
@@ -992,14 +1000,9 @@ export class PathEngine<TData extends PathData = PathData> {
 
   public previous(): Promise<void> {
     const active = this.requireActivePath();
-    // Back on the first step of a top-level path is a documented no-op, and it
-    // has to be a *true* no-op. `_beginNavigation()` clears `_error` and the
-    // pending retry, so running it before the no-op check let a call that
-    // navigates nowhere silently throw away the "Try again" the shell is
-    // offering: the panel stays on screen, the button does nothing, and no
-    // event is emitted to tell anyone otherwise.
+    // Back on the first step of a top-level path is a documented no-op: it
+    // emits nothing and changes nothing, so a pending "Try again" survives it.
     if (this.isTopLevelFirstStep(active)) return Promise.resolve();
-    this._beginNavigation();
     return this._navigate("previous", "validating", "previous", (d, phase) => this.previousOp(d, phase));
   }
 
@@ -1018,14 +1021,16 @@ export class PathEngine<TData extends PathData = PathData> {
   }
 
   /**
-   * Resets the retry sequence before a fresh user-initiated navigation. If we
-   * are recovering from an error the user explicitly acted again — clear the
-   * error so the navigation can run. The navigation's first phase is emitted
-   * synchronously, so the cleared error is never observable without an event.
+   * The user acted again after a failure, so the failure no longer stands:
+   * clear the error, and the pending retry with it. Called only once an action
+   * is certain to act (a navigation emitting its first phase, a top-level
+   * cancel), never before a check that might make it a no-op: a call that
+   * emits nothing must change nothing, or the shell's "Try again" stays on
+   * screen with nothing behind it. A fresh action also restarts the retry
+   * count; `retry()` keeps it, having just incremented it.
    */
-  private _beginNavigation(): void {
-    if (this._busy) return;
-    this._retryCount = 0;
+  private clearFailure(fresh: boolean): void {
+    if (fresh) this._retryCount = 0;
     this._error = null;
     this._failed = null;
     if (this._status === "error") this._status = "idle";
@@ -1042,11 +1047,7 @@ export class PathEngine<TData extends PathData = PathData> {
   public retry(): Promise<void> {
     if (!this._failed || this._status !== "error" || this._busy) return Promise.resolve();
     this._retryCount++;
-    const fn = this._failed;
-    this._failed = null;
-    this._error = null;
-    this._status = "idle";
-    return fn("retry");
+    return this._failed();
   }
 
   /**
@@ -1108,7 +1109,6 @@ export class PathEngine<TData extends PathData = PathData> {
    *  consistency. */
   public async cancel(): Promise<void> {
     const active = this.requireActivePath();
-    this._beginNavigation();
     if (this._busy || this._status === "completed") return;
 
     if (this.pathStack.length > 0) {
@@ -1121,6 +1121,7 @@ export class PathEngine<TData extends PathData = PathData> {
   private async cancelTopLevel(active: ActivePath): Promise<void> {
     const cancelledPathId = active.definition.id;
     const cancelledData = { ...active.data };
+    this.clearFailure(true);
     this.activePath = null;
     this.emit({ type: "cancelled", pathId: cancelledPathId, data: cancelledData });
     if (active.definition.onCancel) {
@@ -1173,7 +1174,6 @@ export class PathEngine<TData extends PathData = PathData> {
     if (targetIndex === active.currentStepIndex) {
       return this._stayOnCurrentStep(active, options, "goToStep");
     }
-    this._beginNavigation();
     if (this._busy || this._status === "completed") return Promise.resolve();
     if (options?.validateOnLeave) active.attemptedNextSteps.add(this.getCurrentItem(active).id);
     return this._navigate("goToStep", "leaving", "goToStep", (d, phase) =>
@@ -1219,7 +1219,6 @@ export class PathEngine<TData extends PathData = PathData> {
     if (targetIndex === active.currentStepIndex) {
       return this._stayOnCurrentStep(active, options, "goToStepChecked");
     }
-    this._beginNavigation();
     if (this._busy || this._status === "completed") return Promise.resolve();
     if (options?.validateOnLeave) active.attemptedNextSteps.add(this.getCurrentItem(active).id);
     return this._navigate("goToStepChecked", "validating", "goToStepChecked", (d, phase) =>
@@ -1325,7 +1324,6 @@ export class PathEngine<TData extends PathData = PathData> {
       hasValidated: this._hasValidated,
       hasAttemptedNext: active.attemptedNextSteps.has(item.id),
       blockingError: this._blockingError,
-      canMoveNext: isCompleted ? false : this.evaluateCanMoveNextSync(effectiveStep, active),
       canMovePrevious: isCompleted ? false : this.evaluateGuardSync(effectiveStep.canMovePrevious, active),
       fieldErrors: isCompleted ? {} : this.evaluateFieldMessagesSync(effectiveStep.fieldErrors, active),
       fieldWarnings: isCompleted ? {} : this.evaluateFieldMessagesSync(effectiveStep.fieldWarnings, active),
@@ -1441,22 +1439,23 @@ export class PathEngine<TData extends PathData = PathData> {
    * A failure drops the draft and records a retry that re-issues the whole
    * navigation, guard and hooks included.
    *
-   * `cause` labels the events emitted on the way: each phase, and a failure.
-   * `commitCause` labels the commit, and is always the cause of the action
-   * that was first issued. A retried `next()` emits its phases with cause
-   * "retry", but its commit says "next", because moving forward is what
-   * happened. Observers such as `matchesStrategy("onNext")` pick moves by
-   * that cause, and the position of a retried navigation changes only at
-   * its commit.
+   * `cause` labels every event it emits: each phase, a failure, and the
+   * commit. A retry re-issues the same navigation, so it carries the same
+   * cause: a retried `next()` says "next" throughout, which is what
+   * observers such as `matchesStrategy("onNext")` pick moves by.
+   * `snapshot.error.retryCount` is what says a retry is under way.
    */
   private async _navigate(
     action: PendingAction,
     firstPhase: PendingPhase,
     cause: StateChangeCause,
     op: (draft: Draft, phase: (p: PendingPhase) => void) => Promise<Outcome>,
-    commitCause: StateChangeCause = cause
+    fresh = true
   ): Promise<void> {
     if (this._busy || this._status === "completed" || !this.activePath) return;
+    // It will act now: its first phase is emitted below, synchronously, so the
+    // cleared failure is never observable without an event.
+    this.clearFailure(fresh);
     this._busy = true;
     const gen = this._generation;
     const draft = this.openDraft();
@@ -1469,7 +1468,7 @@ export class PathEngine<TData extends PathData = PathData> {
       this._pending = { action, phase: p };
       this.emitStateChanged(cause);
     };
-    const retry = (c: StateChangeCause) => this._navigate(action, firstPhase, c, op, commitCause);
+    const retry = () => this._navigate(action, firstPhase, cause, op, false);
 
     phase(firstPhase);
     let outcome: Outcome;
@@ -1481,7 +1480,7 @@ export class PathEngine<TData extends PathData = PathData> {
       return;
     }
     if (this.isStale(gen)) return;
-    await this.commit(draft, outcome, commitCause);
+    await this.commit(draft, outcome, cause);
   }
 
   /** Clones the committed path and the stack under it. Hooks run against the clone. */
@@ -1579,7 +1578,7 @@ export class PathEngine<TData extends PathData = PathData> {
     err: unknown,
     action: PendingAction,
     phase: PendingPhase,
-    retry: (cause: StateChangeCause) => Promise<void>,
+    retry: () => Promise<void>,
     cause: StateChangeCause
   ): void {
     this._busy = false;
@@ -2014,6 +2013,11 @@ export class PathEngine<TData extends PathData = PathData> {
     return { pathId: active.definition.id, stepId, data: { ...active.data }, isFirstEntry };
   }
 
+  /**
+   * Evaluates `canMovePrevious` synchronously for `snapshot.canMovePrevious`,
+   * which the shells disable Back on. An async one cannot be awaited here, so
+   * it reports `true` and warns once.
+   */
   private evaluateGuardSync(
     guard: ((ctx: PathStepContext) => GuardResult | Promise<GuardResult>) | undefined,
     active: ActivePath
@@ -2028,14 +2032,13 @@ export class PathEngine<TData extends PathData = PathData> {
       if (result === true) return true;
       if (result && typeof (result as Promise<unknown>).then === "function") {
         // Async guard detected - remember it so snapshots stop calling it,
-        // suppress the unhandled rejection, warn once, return optimistic default
+        // suppress the unhandled rejection, return the optimistic default
         this._knownAsyncFns.add(guard);
         (result as Promise<unknown>).catch(() => {});
         console.warn(
-          `[pathwrite] Async guard detected on step "${item.id}". ` +
-            `Guards in snapshots must be synchronous. ` +
-            `Returning true (optimistic) as default. ` +
-            `The async guard will still be enforced during actual navigation.`
+          `[pathwrite] Async guard detected on step "${item.id}" (canMovePrevious). ` +
+            `A snapshot cannot await it, so snapshot.canMovePrevious reports true and the shell's ` +
+            `Back button stays enabled. The guard is still enforced when the user navigates.`
         );
         return true;
       }
@@ -2051,20 +2054,6 @@ export class PathEngine<TData extends PathData = PathData> {
       );
       return true;
     }
-  }
-
-  /**
-   * Evaluates `canMoveNext` synchronously for inclusion in the snapshot.
-   * When `canMoveNext` is defined, delegates to `evaluateGuardSync`.
-   * When absent but `fieldErrors` is defined, auto-derives: `true` iff no messages.
-   * When neither is defined, returns `true`.
-   */
-  private evaluateCanMoveNextSync(step: PathStep, active: ActivePath): boolean {
-    if (step.canMoveNext) return this.evaluateGuardSync(step.canMoveNext, active);
-    if (step.fieldErrors) {
-      return Object.keys(this.evaluateFieldMessagesSync(step.fieldErrors, active)).length === 0;
-    }
-    return true;
   }
 
   /**

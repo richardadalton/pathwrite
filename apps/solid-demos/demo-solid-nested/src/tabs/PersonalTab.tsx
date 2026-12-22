@@ -8,7 +8,7 @@ export default function PersonalTab() {
 
   const errors = createMemo(() => {
     const snap = ctx.snapshot();
-    return snap?.hasAttemptedNext || snap?.hasValidated ? (snap?.fieldErrors ?? {}) : {};
+    return ctx.showErrors() ? (snap?.fieldErrors ?? {}) : {};
   });
 
   return (

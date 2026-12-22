@@ -111,7 +111,6 @@ function observable(s: PathSnapshot | null) {
     isLastStep: s.isLastStep,
     nestingLevel: s.nestingLevel,
     status: s.status,
-    canMoveNext: s.canMoveNext,
     canMovePrevious: s.canMovePrevious,
     hasValidated: s.hasValidated,
     hasAttemptedNext: s.hasAttemptedNext,

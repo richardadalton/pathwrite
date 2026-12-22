@@ -11,9 +11,8 @@ const PERMISSIONS = [
   { key: "permFinance", label: "Finance Access", desc: "Accounting & expense systems" },
 ] as const;
 
-const { snapshot, setData } = usePathContext<EmployeeDetails>();
+const { snapshot, setData, showErrors } = usePathContext<EmployeeDetails>();
 
-const showErrors = computed(() => snapshot.value.hasAttemptedNext || snapshot.value.hasValidated);
 const errors = computed(() => (showErrors.value ? snapshot.value.fieldErrors : {}));
 </script>
 

@@ -1,9 +1,9 @@
-import type { PathSnapshot } from "@daltonr/pathwrite-core";
+import type { RestoreKeyValue } from "@daltonr/pathwrite-core";
 import type { EmployeeDetails } from "./employee-details.types";
 
 export interface OnboardingData {
   employeeName: string;
-  details?: PathSnapshot<EmployeeDetails>;
+  details?: RestoreKeyValue<EmployeeDetails>;
   [key: string]: unknown;
 }
 

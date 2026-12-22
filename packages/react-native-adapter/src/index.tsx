@@ -29,6 +29,7 @@ import {
   PathEvent,
   PathSnapshot,
   SerializedPathState,
+  RestoreKeyValue,
   ProgressLayout,
   RootProgress,
   formatFieldKey,
@@ -224,6 +225,17 @@ export function usePath<TData extends PathData = PathData>(
 interface PathContextValue {
   path: UsePathReturn;
   services: unknown;
+  /** The shell's `validateWhen` prop; false under `PathProvider`. */
+  validateWhen: boolean;
+}
+
+/**
+ * Whether step components should show `fieldErrors` and `blockingError` now:
+ * once the user has attempted Next, after `validate()`, or while the shell's
+ * `validateWhen` prop is true.
+ */
+function errorsShown(snapshot: PathSnapshot | null, validateWhen: boolean): boolean {
+  return validateWhen || (!!snapshot && (snapshot.hasAttemptedNext || snapshot.hasValidated));
 }
 
 const PathContext = createContext<PathContextValue | null>(null);
@@ -264,7 +276,7 @@ export function PathProvider({
   }, []);
   return createElement(
     PathContext.Provider,
-    { value: { path, services: services ?? null } },
+    { value: { path, services: services ?? null, validateWhen: false } },
     path.snapshot ? children : fallback
   );
 }
@@ -274,11 +286,16 @@ export function PathProvider({
  * Throws if used outside of a `<PathProvider>` or `<PathShell>`.
  *
  * `TData` narrows `snapshot.data`; `TServices` types the `services` value.
+ *
+ * `showErrors` says whether to show `fieldErrors` now: true once the user has
+ * attempted Next, after `validate()`, or while the shell's `validateWhen` prop
+ * is true. Read it rather than `snapshot.hasAttemptedNext`, so a nested shell's
+ * steps honour `validateWhen`.
  */
 export function usePathContext<TData extends PathData = PathData, TServices = unknown>(): Omit<
   UsePathReturn<TData>,
   "snapshot"
-> & { snapshot: PathSnapshot<TData>; services: TServices } {
+> & { snapshot: PathSnapshot<TData>; services: TServices; showErrors: boolean } {
   const ctx = useContext(PathContext);
   if (ctx === null) {
     throw new Error("usePathContext must be used within a <PathProvider>.");
@@ -292,6 +309,7 @@ export function usePathContext<TData extends PathData = PathData, TServices = un
       services: TServices;
     }),
     services: ctx.services as TServices,
+    showErrors: errorsShown(ctx.path.snapshot, ctx.validateWhen),
   };
 }
 
@@ -323,19 +341,20 @@ export interface PathShellProps {
   engine?: PathEngine;
   /** Map of `"pathId:stepId"` → React Native content for each step the shell can show, including sub-path steps. For a StepChoice, `stepId` is the selected inner step's id (`formId`). */
   steps: Record<string, ReactNode>;
-  /** Initial data passed to `engine.start()`. Used on first visit. Overridden by a stored snapshot when `restoreKey` is set. */
+  /** Initial data passed to `engine.start()`. Used when the shell starts its path: not when it restores one under `restoreKey`. */
   initialData?: PathData;
   /**
    * When set, this shell automatically saves its state into the nearest outer `PathShell`'s
    * data under this key on every change, and restores from that stored state on remount.
    * No-op when used on a top-level shell with no outer `PathShell` ancestor.
    *
-   * The stored value is the inner `PathSnapshot` plus a `serializedState` field (the inner
-   * engine's `exportState()`). On remount the inner engine is rebuilt from that state with
-   * `PathEngine.fromState()`, so the user resumes exactly where they were: same step, data,
-   * attempted / visited state, and no `onEnter` / `onLeave` hooks re-run. A stored value
-   * without `serializedState` (written by an older version) still restores, by starting the
-   * path and jumping to the step.
+   * The stored value is `{ data, serializedState }` (`RestoreKeyValue`): the inner path's
+   * data, for the outer path to read, and the inner engine's `exportState()`. On remount the
+   * inner engine is rebuilt from that state with `PathEngine.fromState()`, so the user
+   * resumes exactly where they were: same step, data, attempted / visited state, and no
+   * `onEnter` / `onLeave` hooks re-run. When there is no usable stored state (none yet, a
+   * value written before 0.13, or a path definition the state no longer fits), the shell
+   * starts its path afresh from `initialData`.
    */
   restoreKey?: string;
   /** If true, the path is started automatically on mount. Defaults to true. */
@@ -368,7 +387,7 @@ export interface PathShellProps {
   progressLayout?: ProgressLayout;
   /** If true, hide the footer (navigation buttons). Defaults to `false`. The error panel is still shown on async failure regardless of this prop. */
   hideFooter?: boolean;
-  /** When true, calls `validate()` on the engine so all steps show inline errors simultaneously. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. */
+  /** While true, the shell and its steps show errors (`usePathContext().showErrors`) before the user attempts Next. Useful when this shell is nested inside a step of an outer shell: bind to the outer snapshot's `hasAttemptedNext`. It does not touch the engine. */
   validateWhen?: boolean;
   /**
    * Shell layout mode:
@@ -502,10 +521,13 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
       if (event.type === "completed") onComplete?.(event.data);
       if (event.type === "cancelled") onCancel?.(event.data);
       if (restoreKey && outerCtx && event.type === "stateChanged") {
-        void outerCtx.path.setData(restoreKey, {
-          ...event.snapshot,
-          serializedState: engine.exportState(),
-        });
+        const serializedState = engine.exportState();
+        if (serializedState) {
+          void outerCtx.path.setData(restoreKey, {
+            data: event.snapshot.data,
+            serializedState,
+          } satisfies RestoreKeyValue);
+        }
       }
     },
   });
@@ -522,19 +544,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     restart,
     retry,
     suspend,
-    validate,
   } = pathReturn;
-
-  useEffect(() => {
-    if (validateWhen) validate();
-  }, [validateWhen, validate]);
-  // The effect above runs before the mount start() below, and start() resets
-  // the engine's validated flag — so a validateWhen that is already true at
-  // mount has to be re-applied once the path (and any restore jump) has
-  // settled. Read the latest value through a ref: the prop may have changed
-  // by the time start() resolves.
-  const validateWhenRef = useRef(validateWhen);
-  validateWhenRef.current = validateWhen;
 
   useImperativeHandle(ref, () => ({
     restart: () => restart(),
@@ -544,20 +554,9 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   useEffect(() => {
     if (autoStart && !startedRef.current && !externalEngine && !restoredEngine) {
       startedRef.current = true;
-      let startData: PathData = initialData;
-      let restoreStepId: string | undefined;
-      if (restoreKey && outerCtx) {
-        const stored = outerCtx.path.snapshot?.data[restoreKey] as PathSnapshot | undefined;
-        if (stored != null && typeof stored === "object" && "stepId" in stored) {
-          startData = stored.data as PathData;
-          if (stored.stepIndex > 0) restoreStepId = stored.stepId as string;
-        }
-      }
-      Promise.resolve(start(pathDef, startData))
-        .then(() => (restoreStepId ? goToStep(restoreStepId) : undefined))
-        .then(() => {
-          if (validateWhenRef.current) validate();
-        });
+      // Nothing usable under restoreKey (none stored, or a definition the
+      // stored state no longer fits): start fresh.
+      void start(pathDef, initialData);
     }
   }, []);
 
@@ -566,7 +565,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     ? (steps[`${snapshot.pathId}:${snapshot.formId ?? snapshot.stepId}`] ?? null)
     : null;
 
-  const contextValue: PathContextValue = { path: pathReturn, services: services ?? null };
+  const contextValue: PathContextValue = { path: pathReturn, services: services ?? null, validateWhen };
 
   const actions: PathShellActions = {
     next,
@@ -719,6 +718,8 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
       ? true
       : (snapshot.stepCount > 1 || snapshot.nestingLevel > 0) && progressLayout !== "rootOnly");
 
+  const showErrors = errorsShown(snapshot, validateWhen);
+
   return (
     <PathContext.Provider value={contextValue}>
       <KeyboardAvoidingView
@@ -741,26 +742,24 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
         )}
 
         {/* Validation messages */}
-        {validationDisplay !== "inline" &&
-          (snapshot.hasAttemptedNext || snapshot.hasValidated) &&
-          Object.keys(snapshot.fieldErrors).length > 0 && (
-            <View
-              style={styles.validation}
-              testID="pw-validation"
-              // The summary appears in response to pressing Next, after focus
-              // has already moved on. Without a live region a screen reader
-              // never mentions it.
-              accessibilityLiveRegion="polite"
-              accessibilityRole="alert"
-            >
-              {Object.entries(snapshot.fieldErrors).map(([key, msg]) => (
-                <Text key={key} style={styles.validationItem}>
-                  {key !== "_" && <Text style={styles.validationLabel}>{formatFieldKey(key)}: </Text>}
-                  {msg}
-                </Text>
-              ))}
-            </View>
-          )}
+        {validationDisplay !== "inline" && showErrors && Object.keys(snapshot.fieldErrors).length > 0 && (
+          <View
+            style={styles.validation}
+            testID="pw-validation"
+            // The summary appears in response to pressing Next, after focus
+            // has already moved on. Without a live region a screen reader
+            // never mentions it.
+            accessibilityLiveRegion="polite"
+            accessibilityRole="alert"
+          >
+            {Object.entries(snapshot.fieldErrors).map(([key, msg]) => (
+              <Text key={key} style={styles.validationItem}>
+                {key !== "_" && <Text style={styles.validationLabel}>{formatFieldKey(key)}: </Text>}
+                {msg}
+              </Text>
+            ))}
+          </View>
+        )}
 
         {/* Warning messages */}
         {validationDisplay !== "inline" && Object.keys(snapshot.fieldWarnings).length > 0 && (
@@ -775,18 +774,16 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
         )}
 
         {/* Blocking error — guard returned { allowed: false, reason } */}
-        {validationDisplay !== "inline" &&
-          (snapshot.hasAttemptedNext || snapshot.hasValidated) &&
-          snapshot.blockingError && (
-            <Text
-              style={styles.blockingError}
-              testID="pw-blocking-error"
-              accessibilityLiveRegion="polite"
-              accessibilityRole="alert"
-            >
-              {snapshot.blockingError}
-            </Text>
-          )}
+        {validationDisplay !== "inline" && showErrors && snapshot.blockingError && (
+          <Text
+            style={styles.blockingError}
+            testID="pw-blocking-error"
+            accessibilityLiveRegion="polite"
+            accessibilityRole="alert"
+          >
+            {snapshot.blockingError}
+          </Text>
+        )}
 
         {/* Error panel — replaces footer when an async operation has failed */}
         {snapshot.status === "error" && snapshot.error ? (
@@ -1164,6 +1161,7 @@ export type {
   ProgressLayout,
   RootProgress,
   SerializedPathState,
+  RestoreKeyValue,
   StepChoice,
   StepStatus,
 } from "@daltonr/pathwrite-core";

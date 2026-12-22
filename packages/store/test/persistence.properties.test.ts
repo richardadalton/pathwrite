@@ -14,6 +14,7 @@ beforeEach(() => {
   captureExpectedConsole([
     "Failed to delete saved state after completion",
     "Failed to mark saved state completed after a failed delete",
+    "Failed to delete saved state after cancel",
     // The generated paths may have an async guard; the engine says so once.
     "Async guard detected",
   ]);

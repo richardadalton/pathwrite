@@ -80,7 +80,7 @@ Saves when a sub-path finishes and the parent path resumes. This is the natural 
 persistence({ store, key: "user:123:onboarding", strategy: "onComplete" })
 ```
 
-Saves a single record when the path completes — nothing mid-flow. Use this when you only want to capture the final submitted state for audit purposes, not to enable resumption. Unlike every other strategy, `"onComplete"` does *not* delete the record after saving, since the record is the point. The record is a normal `SerializedPathState` with `_status: "completed"` and the final `data`; `restoreOrStart` recognises it and starts fresh rather than resuming a finished path. Ordering matters: the record is written on the `completed` event, which the engine emits only after `PathDefinition.onComplete` has resolved — so if `onComplete` throws, the path is in the error state and nothing is saved until a `retry()` succeeds.
+Saves a single record when the path completes — nothing mid-flow. Use this when you only want to capture the final submitted state for audit purposes, not to enable resumption. Unlike every other strategy, `"onComplete"` does *not* delete the record after saving, since the record is the point. The record is a normal `SerializedPathState` with `_status: "completed"` and the final `data`; `restoreOrStart` recognises it and starts fresh rather than resuming a finished path. Ordering matters: the record is written on the `completed` event, which the engine emits only after `PathDefinition.onComplete` has resolved — so if `onComplete` throws, the path is in the error state and nothing is saved until a `retry()` succeeds. `flush()` writes nothing mid-path under this strategy either: a mid-path record could be resumed, and if the audit write then failed, the next session would resume the finished path and run `onComplete` a second time. If the audit write fails, the app hears about it through `onSaveError`, and the next session starts fresh. Treat the audit record as a convenience, not as the system of record: a store that cannot be reached loses it, and only your server can guarantee that a submission is processed once.
 
 ### `"manual"`
 
@@ -268,11 +268,23 @@ Saved state that cannot be used never blocks the app. If `store.load` fails (cor
 
 ### Completion cleanup
 
-When a path completes, the `persistence` observer automatically calls `store.delete(key)`. A user who returns after finishing the path starts fresh. The sole exception is the `"onComplete"` strategy, which saves a final record and deliberately leaves it in place — `restoreOrStart` treats any record with `_status: "completed"` as finished and starts fresh, so a leftover completed record never resumes.
+When a path completes, the `persistence` observer automatically calls `store.delete(key)`. A user who returns after finishing the path starts fresh. If the delete fails, the observer writes a record marked `completed` in its place, so `restoreOrStart` still starts fresh; that record holds none of the user's data. The sole exception is the `"onComplete"` strategy, which saves a final record and deliberately leaves it in place — `restoreOrStart` treats any record with `_status: "completed"` as finished and starts fresh, so a leftover completed record never resumes.
+
+### Cancelling
+
+When the user cancels the whole path, the observer deletes the saved record by default, so a user who returns starts fresh rather than finding the form they abandoned already filled in. The delete goes through the same queue as every save, so a save still on its way lands first and the delete removes it, and a new path started straight away ("Start over") is saved behind the delete rather than wiped by it.
+
+If your Cancel means "close for now", keep the record so the next session resumes it:
+
+```typescript
+persistence({ store, key: "user:123:onboarding", strategy: "onNext", cancelBehaviour: "keep" })
+```
+
+Cancelling a sub-path returns to its parent and never deletes anything. Under `"onComplete"` there is no resumable record, so a cancel leaves an earlier audit record in place. If the delete fails, the record stays and the next session resumes the cancelled path; nothing is submitted by resuming it.
 
 ### Flushing and disposing
 
-`persistence()` returns the observer with two extra methods. `flush()` saves right now — cancelling any pending debounce window — and resolves once every queued store operation has landed; call it from a `beforeunload` or `visibilitychange` handler, or before the host component unmounts, so a debounced save is never lost. A save that failed is not counted as saved, so the next `flush()` writes that state again; and once the path has completed, `flush()` writes nothing, so it never brings back the record of a finished path. `dispose()` cancels a pending debounce window and makes the observer ignore every later event, so a timer never outlives the component that created it.
+`persistence()` returns the observer with two extra methods. `flush()` saves right now — cancelling any pending debounce window — and resolves once every queued store operation has landed; call it from a `beforeunload` or `visibilitychange` handler, or before the host component unmounts, so a debounced save is never lost. A save that failed is not counted as saved, so the next `flush()` writes that state again; and once the path has completed, `flush()` writes nothing, so it never brings back the record of a finished path. Under `"onComplete"`, `flush()` writes nothing mid-path; it only waits for the audit record to land. `dispose()` cancels a pending debounce window and makes the observer ignore every later event, so a timer never outlives the component that created it.
 
 ```typescript
 const saver = persistence({ store, key, strategy: "onEveryChange", debounceMs: 500 });

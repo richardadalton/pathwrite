@@ -387,10 +387,12 @@ describe("PathFacade — generic typing <TData>", () => {
       steps: [{ id: "s1", canMoveNext: (ctx) => (ctx.data as StepData).count > 0 }, { id: "s2" }],
     };
     await facade.start(path, { name: "", count: 0 });
-    expect(facade.snapshot()?.canMoveNext).toBe(false);
+    await facade.next();
+    expect(facade.snapshot()?.stepId).toBe("s1");
 
     await facade.setData("count", 1);
-    expect(facade.snapshot()?.canMoveNext).toBe(true);
+    await facade.next();
+    expect(facade.snapshot()?.stepId).toBe("s2");
   });
 });
 
@@ -456,13 +458,14 @@ describe("PathFacade — fieldErrors", () => {
     expect(latest).toEqual({ field: "Required" });
   });
 
-  it("auto-derives canMoveNext from fieldErrors when canMoveNext is absent", async () => {
+  it("fieldErrors blocks next() when canMoveNext is absent", async () => {
     const facade = new PathFacade();
     await facade.start({
       id: "w",
-      steps: [{ id: "step1", fieldErrors: () => ({ name: "Required" }) }],
+      steps: [{ id: "step1", fieldErrors: () => ({ name: "Required" }) }, { id: "step2" }],
     });
-    expect(facade.snapshot()?.canMoveNext).toBe(false);
+    await facade.next();
+    expect(facade.snapshot()?.stepId).toBe("step1");
   });
 });
 
@@ -589,12 +592,14 @@ describe("syncFormGroup", () => {
     const form = createMockFormGroup({ name: "" });
     syncFormGroup(facade, form);
 
-    expect(facade.snapshot()?.canMoveNext).toBe(false);
+    await facade.next();
+    expect(facade.snapshot()?.stepId).toBe("s1");
 
     form.emit({ name: "Alice" });
     await Promise.resolve();
 
-    expect(facade.snapshot()?.canMoveNext).toBe(true);
+    await facade.next();
+    expect(facade.snapshot()?.stepId).toBe("s2");
   });
 
   it("does nothing when no path is active (no throw)", () => {

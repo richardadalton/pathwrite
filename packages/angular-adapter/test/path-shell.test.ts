@@ -10,9 +10,10 @@ import {
   BrowserDynamicTestingModule,
   platformBrowserDynamicTesting,
 } from "@angular/platform-browser-dynamic/testing";
-import type { PathDefinition } from "@daltonr/pathwrite-core";
+import type { PathDefinition, RestoreKeyValue } from "@daltonr/pathwrite-core";
 import { PathEngine } from "@daltonr/pathwrite-core";
 import { PathShellComponent, PathStepDirective, PathShellHeaderDirective } from "../src/shell";
+import { usePathContext } from "../src/index";
 
 beforeAll(() => {
   // vitest compiles TypeScript with esbuild, which emits no decorator
@@ -67,6 +68,88 @@ describe("PathShell (Angular) — validateWhen true at mount", () => {
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector(".step-a")).not.toBeNull();
     expect(el.querySelector(".pw-shell__validation")).not.toBeNull();
+    expect(el.textContent).toContain("Required");
+  });
+});
+
+// validateWhen is a render input (N6): the shell passes it to its step
+// components as usePathContext().showErrors and reads it for its own summary.
+// It never calls validate(), so nothing depends on when the engine starts.
+describe("PathShell (Angular) — validateWhen is a render input", () => {
+  const formPath: PathDefinition = {
+    id: "p",
+    steps: [
+      { id: "step-a", title: "Step A", fieldErrors: () => ({ name: "Required" }) },
+      { id: "step-b", title: "Step B" },
+    ],
+  };
+
+  @Component({
+    standalone: true,
+    selector: "show-errors-step",
+    template: `<div data-testid="show">{{ ctx.showErrors() }}</div>`,
+  })
+  class ShowErrorsStep {
+    protected readonly ctx = usePathContext();
+  }
+
+  async function mountForm(validateWhen: boolean, engine: PathEngine | null = null) {
+    @Component({
+      standalone: true,
+      imports: [PathShellComponent, PathStepDirective, ShowErrorsStep],
+      template: `
+        <pw-shell [path]="path" [engine]="engine" [validateWhen]="vw" validationDisplay="summary">
+          <ng-template pwStep="p:step-a"><show-errors-step /></ng-template>
+          <ng-template pwStep="p:step-b"><div class="step-b">B</div></ng-template>
+        </pw-shell>
+      `,
+    })
+    class Host {
+      path = formPath;
+      engine: PathEngine | null = engine;
+      vw = validateWhen;
+    }
+    const fixture = TestBed.createComponent(Host);
+    const settle = async () => {
+      for (let i = 0; i < 3; i++) {
+        fixture.detectChanges();
+        await tick();
+      }
+      fixture.detectChanges();
+    };
+    await settle();
+    const el: HTMLElement = fixture.nativeElement;
+    const show = () => el.querySelector('[data-testid="show"]')?.textContent;
+    return { fixture, settle, el, show };
+  }
+
+  it("shows errors on an engine started after mount, without touching the engine", async () => {
+    const engine = new PathEngine();
+    const { settle, el, show } = await mountForm(true, engine);
+    await engine.start(formPath);
+    await settle();
+
+    expect(el.textContent).toContain("Required");
+    expect(show()).toBe("true");
+    expect(engine.snapshot()!.hasValidated).toBe(false);
+  });
+
+  it("hides the errors again when validateWhen goes false", async () => {
+    const { fixture, settle, el, show } = await mountForm(true);
+    expect(el.textContent).toContain("Required");
+
+    fixture.componentInstance.vw = false;
+    await settle();
+    expect(el.textContent).not.toContain("Required");
+    expect(show()).toBe("false");
+  });
+
+  it("shows errors once the user attempts Next, with validateWhen false", async () => {
+    const { settle, el, show } = await mountForm(false);
+    expect(show()).toBe("false");
+    (el.querySelector(".pw-shell__btn--next") as HTMLButtonElement).click();
+    await settle();
+    expect(show()).toBe("true");
     expect(el.textContent).toContain("Required");
   });
 });
@@ -299,6 +382,75 @@ describe("PathShell (Angular) — restoreKey remount fidelity", () => {
     expect(el.querySelector(".inner-b")).not.toBeNull();
     expect(el.textContent).toContain("City required");
     expect(calls).toEqual({ enterA: 1, leaveA: 1, enterB: 1 });
+  });
+
+  // The value under restoreKey is { data, serializedState } (N7).
+  const twoTabs: PathDefinition = { id: "inner", steps: [{ id: "inner-a" }, { id: "inner-b" }] };
+  const outerOne: PathDefinition = { id: "outer", steps: [{ id: "host" }] };
+
+  @Component({
+    standalone: true,
+    selector: "city-step",
+    template: `<div class="city">Inner Content A {{ ctx.snapshot()?.data?.["city"] }}</div>`,
+  })
+  class CityStep {
+    protected readonly ctx = usePathContext();
+  }
+
+  async function mountNested(outerData: Record<string, unknown>) {
+    @Component({
+      standalone: true,
+      imports: [PathShellComponent, PathStepDirective, CityStep],
+      template: `
+        <pw-shell #outerShell [path]="outer" [initialData]="outerData" [hideFooter]="true">
+          <ng-template pwStep="outer:host">
+            <pw-shell [path]="inner" restoreKey="inner" [initialData]="innerData" nextLabel="InnerNext">
+              <ng-template pwStep="inner:inner-a"><city-step /></ng-template>
+              <ng-template pwStep="inner:inner-b"><div class="inner-b">Inner Content B</div></ng-template>
+            </pw-shell>
+          </ng-template>
+        </pw-shell>
+      `,
+    })
+    class Host {
+      outer = outerOne;
+      inner = twoTabs;
+      outerData = outerData;
+      innerData = { city: "Fresh" };
+    }
+    const fixture = TestBed.createComponent(Host);
+    const settle = async () => {
+      for (let i = 0; i < 4; i++) {
+        fixture.detectChanges();
+        await tick();
+      }
+      fixture.detectChanges();
+    };
+    await settle();
+    const el: HTMLElement = fixture.nativeElement;
+    const outerShell = fixture.debugElement.queryAll(By.directive(PathShellComponent))[0]
+      .componentInstance as PathShellComponent;
+    return { el, settle, stored: () => outerShell.facade.snapshot()?.data["inner"] as RestoreKeyValue };
+  }
+
+  it("stores only the inner data and its serialized state under restoreKey", async () => {
+    const { el, settle, stored } = await mountNested({});
+    const next = Array.from(el.querySelectorAll("button")).find((b) => b.textContent?.trim() === "InnerNext");
+    (next as HTMLButtonElement).click();
+    await settle();
+    expect(el.querySelector(".inner-b")).not.toBeNull();
+    expect(Object.keys(stored()).sort()).toEqual(["data", "serializedState"]);
+    expect(stored().data).toEqual({ city: "Fresh" });
+    expect(stored().serializedState.currentStepIndex).toBe(1);
+  });
+
+  it("starts the inner path fresh from a stored value without serializedState (written before 0.13)", async () => {
+    const legacyEngine = new PathEngine();
+    await legacyEngine.start(twoTabs, { city: "Old" });
+    await legacyEngine.next();
+    const { el } = await mountNested({ inner: legacyEngine.snapshot() });
+    expect(el.textContent).toContain("Inner Content A Fresh");
+    expect(el.querySelector(".inner-b")).toBeNull();
   });
 });
 

@@ -7,7 +7,8 @@
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, act, cleanup } from "@testing-library/react";
-import type { PathDefinition } from "@daltonr/pathwrite-core";
+import { PathEngine } from "@daltonr/pathwrite-core";
+import type { PathDefinition, RestoreKeyValue } from "@daltonr/pathwrite-core";
 import { PathShell, usePathContext } from "../src/index";
 
 afterEach(() => cleanup());
@@ -137,6 +138,57 @@ describe("PathShell (React Native) — validateWhen true at mount", () => {
   });
 });
 
+// validateWhen is a render input (N6): the shell passes it to its step
+// components as context.showErrors and reads it for its own summary. It never
+// calls validate(), so nothing depends on when the engine starts.
+describe("PathShell (React Native) — validateWhen is a render input", () => {
+  const formPath: PathDefinition = {
+    id: "p",
+    steps: [
+      { id: "step-a", title: "Step A", fieldErrors: () => ({ name: "Required" }) },
+      { id: "step-b", title: "Step B" },
+    ],
+  };
+  function StepA() {
+    const { showErrors } = usePathContext();
+    return createElement("span", { "data-testid": "show" }, String(showErrors));
+  }
+  const shell = (props: Record<string, unknown>) =>
+    createElement(PathShell, {
+      path: formPath,
+      validationDisplay: "summary",
+      steps: { "p:step-a": createElement(StepA), "p:step-b": createElement("span", null, "B") },
+      ...props,
+    } as never);
+
+  it("shows errors on an engine started after mount, without touching the engine", async () => {
+    const engine = new PathEngine();
+    await act(async () => render(shell({ engine, validateWhen: true })));
+    await act(() => engine.start(formPath));
+
+    expect(screen.getByText("Required")).not.toBeNull();
+    expect(screen.getByTestId("show").textContent).toBe("true");
+    expect(engine.snapshot()!.hasValidated).toBe(false);
+  });
+
+  it("hides the errors again when validateWhen goes false", async () => {
+    const { rerender } = await act(async () => render(shell({ validateWhen: true })));
+    expect(screen.getByText("Required")).not.toBeNull();
+
+    await act(async () => rerender(shell({ validateWhen: false })));
+    expect(screen.queryByText("Required")).toBeNull();
+    expect(screen.getByTestId("show").textContent).toBe("false");
+  });
+
+  it("shows errors once the user attempts Next, with validateWhen false", async () => {
+    await act(async () => render(shell({ validateWhen: false })));
+    expect(screen.getByTestId("show").textContent).toBe("false");
+    await act(async () => nextButton().click());
+    expect(screen.getByTestId("show").textContent).toBe("true");
+    expect(screen.getByText("Required")).not.toBeNull();
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Custom header visibility (review finding A7 — same drift as Solid)
 // ---------------------------------------------------------------------------
@@ -218,6 +270,61 @@ describe("PathShell (React Native) — restoreKey remount fidelity", () => {
     expect(enterA).toHaveBeenCalledTimes(1);
     expect(leaveA).toHaveBeenCalledTimes(1);
     expect(enterB).toHaveBeenCalledTimes(1);
+  });
+
+  // The value under restoreKey is { data, serializedState } (N7).
+  const twoTabs: PathDefinition = { id: "inner", steps: [{ id: "inner-a" }, { id: "inner-b" }] };
+  const outerOne: PathDefinition = { id: "outer", steps: [{ id: "host" }] };
+  function InnerA() {
+    const { snapshot } = usePathContext();
+    return createElement("span", null, `Inner Content A ${String(snapshot.data.city)}`);
+  }
+  async function mountNested(outerData: Record<string, unknown>, onOuter?: (data: unknown) => void) {
+    function Host() {
+      const outerCtx = usePathContext();
+      onOuter?.(outerCtx.snapshot.data.inner);
+      return createElement(PathShell, {
+        path: twoTabs,
+        restoreKey: "inner",
+        initialData: { city: "Fresh" },
+        steps: {
+          "inner:inner-a": createElement(InnerA),
+          "inner:inner-b": createElement("span", null, "Inner Content B"),
+        },
+      } as never);
+    }
+    await act(async () =>
+      render(
+        createElement(PathShell, {
+          path: outerOne,
+          hideFooter: true,
+          initialData: outerData,
+          steps: { "outer:host": createElement(Host) },
+        } as never)
+      )
+    );
+  }
+
+  it("stores only the inner data and its serialized state under restoreKey", async () => {
+    let stored: RestoreKeyValue | undefined;
+    await mountNested({}, (v) => (stored = v as RestoreKeyValue));
+    await act(async () => {
+      (screen.getByText(/^Next →$/).closest("button") as HTMLButtonElement).click();
+    });
+    expect(screen.getByText("Inner Content B")).not.toBeNull();
+    expect(Object.keys(stored!).sort()).toEqual(["data", "serializedState"]);
+    expect(stored!.data).toEqual({ city: "Fresh" });
+    expect(stored!.serializedState.currentStepIndex).toBe(1);
+  });
+
+  it("starts the inner path fresh from a stored value without serializedState (written before 0.13)", async () => {
+    const legacyEngine = new PathEngine();
+    await legacyEngine.start(twoTabs, { city: "Old" });
+    await legacyEngine.next();
+    await mountNested({ inner: legacyEngine.snapshot() });
+
+    expect(screen.getByText("Inner Content A Fresh")).not.toBeNull();
+    expect(screen.queryByText("Inner Content B")).toBeNull();
   });
 });
 

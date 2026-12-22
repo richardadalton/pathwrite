@@ -2,8 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { PathShell, usePathContext } from "../src/index.js";
-import { createRoot } from "solid-js";
-import type { PathDefinition, PathSnapshot } from "@daltonr/pathwrite-core";
+import { createRoot, createSignal } from "solid-js";
+import { PathEngine } from "@daltonr/pathwrite-core";
+import type { PathDefinition, PathSnapshot, RestoreKeyValue } from "@daltonr/pathwrite-core";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -674,6 +675,73 @@ describe("PathShell (Solid) — validateWhen true at mount", () => {
   });
 });
 
+// validateWhen is a render input (N6): the shell passes it to its step
+// components as context.showErrors and reads it for its own summary. It never
+// calls validate(), so nothing depends on when the engine starts.
+describe("PathShell (Solid) — validateWhen is a render input", () => {
+  const formPath: PathDefinition = {
+    id: "p",
+    steps: [
+      { id: "step-a", title: "Step A", fieldErrors: () => ({ name: "Required" }) },
+      { id: "step-b", title: "Step B" },
+    ],
+  };
+  function StepA() {
+    const { showErrors } = usePathContext();
+    return <div data-testid="show">{String(showErrors())}</div>;
+  }
+  function mountForm(validateWhen: boolean, engine?: PathEngine) {
+    const [vw, setVw] = createSignal(validateWhen);
+    dispose = render(
+      () => (
+        <PathShell
+          path={formPath}
+          engine={engine}
+          validateWhen={vw()}
+          validationDisplay="summary"
+          steps={{ "p:step-a": () => <StepA />, "p:step-b": () => <div>B</div> }}
+        />
+      ),
+      container
+    );
+    return setVw;
+  }
+  const show = () => container.querySelector('[data-testid="show"]')?.textContent;
+
+  it("shows errors on an engine started after mount, without touching the engine", async () => {
+    const engine = new PathEngine();
+    mountForm(true, engine);
+    await tick();
+    await engine.start(formPath);
+    await tick();
+
+    expect(container.textContent).toContain("Required");
+    expect(show()).toBe("true");
+    expect(engine.snapshot()!.hasValidated).toBe(false);
+  });
+
+  it("hides the errors again when validateWhen goes false", async () => {
+    const setVw = mountForm(true);
+    await tick();
+    expect(container.textContent).toContain("Required");
+
+    setVw(false);
+    await tick();
+    expect(container.textContent).not.toContain("Required");
+    expect(show()).toBe("false");
+  });
+
+  it("shows errors once the user attempts Next, with validateWhen false", async () => {
+    mountForm(false);
+    await tick();
+    expect(show()).toBe("false");
+    (container.querySelector(".pw-shell__btn--next") as HTMLButtonElement).click();
+    await tick();
+    expect(show()).toBe("true");
+    expect(container.textContent).toContain("Required");
+  });
+});
+
 // ---------------------------------------------------------------------------
 // StepChoice content lookup — keyed by the selected inner step id (formId)
 // ---------------------------------------------------------------------------
@@ -856,6 +924,66 @@ describe("PathShell (Solid) — restoreKey remount fidelity", () => {
     expect(enterA).toHaveBeenCalledTimes(1);
     expect(leaveA).toHaveBeenCalledTimes(1);
     expect(enterB).toHaveBeenCalledTimes(1);
+  });
+
+  // The value under restoreKey is { data, serializedState } (N7).
+  const twoTabs: PathDefinition = { id: "inner", steps: [{ id: "inner-a" }, { id: "inner-b" }] };
+  const outerOne: PathDefinition = { id: "outer", steps: [{ id: "host" }] };
+  function InnerA() {
+    const { snapshot } = usePathContext();
+    return <div>{`Inner Content A ${String(snapshot().data.city)}`}</div>;
+  }
+  function mountNested(outerData: Record<string, unknown>) {
+    let outerSnapshot: () => PathSnapshot | null = () => null;
+    function Host() {
+      const outerCtx = usePathContext();
+      outerSnapshot = outerCtx.snapshot;
+      return (
+        <PathShell
+          path={twoTabs}
+          restoreKey="inner"
+          initialData={{ city: "Fresh" }}
+          nextLabel="InnerNext"
+          steps={{ "inner:inner-a": () => <InnerA />, "inner:inner-b": () => <div>Inner Content B</div> }}
+        />
+      );
+    }
+    dispose = render(
+      () => (
+        <PathShell
+          path={outerOne}
+          hideFooter
+          initialData={outerData}
+          steps={{ "outer:host": () => <Host /> }}
+        />
+      ),
+      container
+    );
+    return () => outerSnapshot()?.data.inner as RestoreKeyValue;
+  }
+
+  it("stores only the inner data and its serialized state under restoreKey", async () => {
+    const stored = mountNested({});
+    await tick();
+    const next = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "InnerNext"
+    );
+    (next as HTMLButtonElement).click();
+    await tick();
+    expect(container.textContent).toContain("Inner Content B");
+    expect(Object.keys(stored()).sort()).toEqual(["data", "serializedState"]);
+    expect(stored().data).toEqual({ city: "Fresh" });
+    expect(stored().serializedState.currentStepIndex).toBe(1);
+  });
+
+  it("starts the inner path fresh from a stored value without serializedState (written before 0.13)", async () => {
+    const legacyEngine = new PathEngine();
+    await legacyEngine.start(twoTabs, { city: "Old" });
+    await legacyEngine.next();
+    mountNested({ inner: legacyEngine.snapshot() });
+    await tick();
+    expect(container.textContent).toContain("Inner Content A Fresh");
+    expect(container.textContent).not.toContain("Inner Content B");
   });
 });
 
