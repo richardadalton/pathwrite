@@ -228,6 +228,15 @@
       color: var(--color-text-muted);
     }
 
+    /* Other interfaces */
+    .interfaces__grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1.25rem;
+    }
+    .pillar.interfaces__card { padding: 1.5rem; }
+    .interfaces__link { display: inline-block; margin-top: 0.75rem; font-size: 0.9rem; color: var(--color-primary-light); }
+
     /* Three pillars */
     .pillars {
       padding: 4rem 0;
@@ -278,6 +287,7 @@
     <div class="nav__links">
       <a href="#insight">How it works</a>
       <a href="#compare">Compare</a>
+      <a href="#interfaces">Interfaces</a>
       <a href="#demos">Demos</a>
       <a href="#docs">Docs</a>
       <a href="https://github.com/richardadalton/pathwrite" class="btn btn--sm btn--outline" target="_blank" rel="noopener">GitHub</a>
@@ -758,14 +768,47 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
   </div>
 </section>
 
+<!-- ===== OTHER INTERFACES ===== -->
+<section class="section" id="interfaces">
+  <div class="container">
+    <h2 class="section__title">It doesn't have to be a web page.</h2>
+    <p class="section__subtitle">The engine is headless: it takes answers and reports where the flow is. Anything that can do both can be the interface, and the rules stay in your <code>PathDefinition</code>.</p>
+
+    <div class="interfaces__grid">
+      <div class="pillar interfaces__card" style="--accent:#34d399">
+        <svg class="flow flow--small" viewBox="0 0 200 110" aria-hidden="true"><rect x="12" y="3" width="176" height="104" rx="7" fill="#000" stroke="#4a4a60"/><path d="M12 19V10a7 7 0 0 1 7-7H181a7 7 0 0 1 7 7V19Z" fill="#2a2a3a"/><circle cx="22" cy="11" r="2.8" fill="#ef4444"/><circle cx="31" cy="11" r="2.8" fill="#eab308"/><circle cx="40" cy="11" r="2.8" fill="#22c55e"/><g class="flow__console"><text x="20" y="37">Email: <tspan fill="#e4e4ed">ada</tspan></text><text x="20" y="53" fill="#f87171">! Enter a valid email address.</text><text x="20" y="75">Email: <tspan fill="#e4e4ed">ada@example.com</tspan></text><text x="20" y="91">Plan (free or team):</text></g><rect class="flow__cursor" x="125" y="83" width="5.5" height="10"/></svg>
+        <h3>Console</h3>
+        <p>Ask for each step's fields in a terminal, and print whatever the path refuses. It takes only a few lines of code and the core package.</p>
+      </div>
+      <div class="pillar interfaces__card" style="--accent:#fbbf24">
+        <svg class="flow flow--small" viewBox="0 0 200 110" aria-hidden="true"><path class="flow__card" d="M40 8H112a9 9 0 0 1 9 9V29a9 9 0 0 1-9 9H46l-11 8V17a9 9 0 0 1 9-9Z"/><path class="flow__text" d="M49 23h56"/><path class="flow__bubble" d="M98 44H156a9 9 0 0 1 9 9V77l-11-7H98a9 9 0 0 1-9-9V53a9 9 0 0 1 9-9Z"/><path d="M104 57h44" stroke="var(--color-code-bg)" stroke-width="4"/><path class="flow__card" d="M44 74H88a9 9 0 0 1 9 9V89a9 9 0 0 1-9 9H46l-11 8V83a9 9 0 0 1 9-9Z"/><g class="flow__dot"><circle cx="54" cy="86" r="3"/><circle cx="66" cy="86" r="3"/><circle cx="78" cy="86" r="3"/></g></svg>
+        <h3>Chatbot</h3>
+        <p>Each step becomes a question, and each reply becomes data. When a guard refuses an answer, its reason is the bot's next message.</p>
+        <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/12-beyond-wizards.md#conversational-and-chatbot-flows" class="interfaces__link" target="_blank" rel="noopener">Conversational flows guide &rarr;</a>
+      </div>
+      <div class="pillar interfaces__card" style="--accent:#a78bfa">
+        <svg class="flow flow--small" viewBox="0 0 200 110" aria-hidden="true"><path class="flow__line--on" d="M72 48H116"/><path class="flow__line--on" d="M116 64H72"/><path class="flow__arrow" d="M110 42l7 6-7 6M78 58l-7 6 7 6"/><circle class="flow__halo" cx="42" cy="56" r="30"/><path class="flow__button" d="M42 34C44 49 49 54 64 56C49 58 44 63 42 78C40 63 35 58 20 56C35 54 40 49 42 34Z"/><rect class="flow__box" x="126" y="6" width="52" height="98" rx="12"/><path class="flow__line--on" d="M152 25V55"/><path class="flow__line" d="M152 55V85"/><circle class="flow__node flow__node--done" cx="152" cy="25" r="10"/><path class="flow__tick" d="M147 25l4 4 7-8"/><circle class="flow__node flow__node--now" cx="152" cy="55" r="10"/><circle class="flow__dot" cx="152" cy="55" r="4"/><circle class="flow__node" cx="152" cy="85" r="10"/></svg>
+        <h3>AI assistant, over MCP</h3>
+        <p>Deploy your workflow as an MCP server, and people can work through it in conversation with their AI assistant. The assistant does the talking. The path decides what is needed, what is allowed and when it is finished.</p>
+      </div>
+      <div class="pillar interfaces__card" style="--accent:#60a5fa">
+        <svg class="flow flow--small" viewBox="0 0 200 110" aria-hidden="true"><path class="flow__line--on" d="M38 90H100M38 52V78M100 52V78"/><path class="flow__line" d="M100 90H162M162 52V78"/><path class="flow__cube" d="M27 13c3-3 6-3 8 0l4 6c1 2 1 4-1 6l-3 2c2 4 5 7 9 9l2-3c2-2 4-2 6-1l6 4c3 2 3 5 0 8-4 4-9 4-15 1-9-4-15-11-18-19-2-5-2-9 2-13Z" transform="translate(-4 -2)"/><rect class="flow__card" x="74" y="8" width="52" height="38" rx="5"/><path class="flow__line" d="M74 18H126"/><path class="flow__text" d="M83 27h26"/><rect class="flow__button" x="103" y="34" width="16" height="7" rx="2"/><path class="flow__bubble" d="M147 10H177a7 7 0 0 1 7 7V31a7 7 0 0 1-7 7H156l-9 8V38a7 7 0 0 1-7-7V17a7 7 0 0 1 7-7Z"/><path d="M151 20h22M151 28h13" stroke="var(--color-code-bg)" stroke-width="3.5"/><circle class="flow__node flow__node--done" cx="38" cy="90" r="10"/><path class="flow__tick" d="M33 90l4 4 7-8"/><circle class="flow__node flow__node--now" cx="100" cy="90" r="10"/><circle class="flow__dot" cx="100" cy="90" r="4"/><circle class="flow__node" cx="162" cy="90" r="10"/></svg>
+        <h3>Multiple UIs</h3>
+        <p>Start an insurance claim by phone, continue it online, and reply to a text with the last detail. Each is another interface to the same workflow, with the same rules and the same saved answers.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ===== DEMOS ===== -->
 <section class="section section--dark" id="demos">
   <div class="container">
     <h2 class="section__title">Live demos</h2>
-    <p class="section__subtitle">Every demo runs the same workflow package across all adapters.</p>
+    <p class="section__subtitle">Every demo, built with each of the five web adapters.</p>
 
     <div class="demo-grid" style="max-width:960px;margin:0 auto">
-      <div class="demo-card">
+      <div class="demo-card" style="--accent:#a78bfa">
+        <svg class="flow" viewBox="0 0 400 130" aria-hidden="true"><path class="flow__line flow__line--on" d="M60 65H250"/><path class="flow__line" d="M250 65H340"/><circle class="flow__node flow__node--done" cx="60" cy="65" r="14"/><path class="flow__tick" d="M55 65l4 4 7-8"/><circle class="flow__node flow__node--done" cx="155" cy="65" r="14"/><path class="flow__tick" d="M150 65l4 4 7-8"/><circle class="flow__halo" cx="247" cy="65" r="22"/><circle class="flow__node flow__node--now" cx="247" cy="65" r="14"/><circle class="flow__dot" cx="247" cy="65" r="4.5"/><circle class="flow__node" cx="340" cy="65" r="14"/></svg>
         <h3 class="demo-card__title">Linear Wizard</h3>
         <p class="demo-card__desc">Guards, per-field validation, lifecycle hooks, and a review step.</p>
         <div class="demo-card__links">
@@ -777,7 +820,8 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
         </div>
       </div>
 
-      <div class="demo-card">
+      <div class="demo-card" style="--accent:#22d3ee">
+        <svg class="flow" viewBox="0 0 400 130" aria-hidden="true"><path class="flow__line flow__line--on" d="M60 78H155"/><path class="flow__line flow__line--off" d="M155 78H340"/><path class="flow__line flow__line--on" d="M155 78C180 12 315 12 340 78"/><circle class="flow__node flow__node--done" cx="60" cy="78" r="14"/><path class="flow__tick" d="M55 78l4 4 7-8"/><circle class="flow__node flow__node--done" cx="155" cy="78" r="14"/><path class="flow__tick" d="M150 78l4 4 7-8"/><circle class="flow__node flow__node--off" cx="247" cy="78" r="14"/><circle class="flow__halo" cx="340" cy="78" r="22"/><circle class="flow__node flow__node--now" cx="340" cy="78" r="14"/><circle class="flow__dot" cx="340" cy="78" r="4.5"/></svg>
         <h3 class="demo-card__title">Conditional Steps</h3>
         <p class="demo-card__desc">Steps dynamically skipped based on user choices. Stepper updates automatically.</p>
         <div class="demo-card__links">
@@ -789,7 +833,8 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
         </div>
       </div>
 
-      <div class="demo-card">
+      <div class="demo-card" style="--accent:#34d399">
+        <svg class="flow" viewBox="0 0 400 130" aria-hidden="true"><path class="flow__line flow__line--on" d="M70 32H200"/><path class="flow__line" d="M200 32H330"/><rect class="flow__box" x="105" y="72" width="190" height="46" rx="12"/><path class="flow__line flow__line--on" d="M200 32C150 44 135 60 135 95"/><path class="flow__line flow__line--on" d="M135 95H265"/><path class="flow__line" d="M265 95C265 60 250 44 200 32"/><circle class="flow__node flow__node--done" cx="70" cy="32" r="14"/><path class="flow__tick" d="M65 32l4 4 7-8"/><circle class="flow__halo" cx="200" cy="32" r="22"/><circle class="flow__node flow__node--now" cx="200" cy="32" r="14"/><circle class="flow__dot" cx="200" cy="32" r="4.5"/><circle class="flow__node" cx="330" cy="32" r="14"/><circle class="flow__node flow__node--done" cx="135" cy="95" r="10"/><path class="flow__tick" d="M130 95l4 4 7-8"/><circle class="flow__node flow__node--done" cx="200" cy="95" r="10"/><path class="flow__tick" d="M195 95l4 4 7-8"/><circle class="flow__node" cx="265" cy="95" r="10"/></svg>
         <h3 class="demo-card__title">Sub-Path (Nested)</h3>
         <p class="demo-card__desc">Nested sub-wizards that auto-resume the parent on completion.</p>
         <div class="demo-card__links">
@@ -801,7 +846,8 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
         </div>
       </div>
 
-      <div class="demo-card">
+      <div class="demo-card" style="--accent:#fbbf24">
+        <svg class="flow" viewBox="0 0 400 130" aria-hidden="true"><rect class="flow__card" x="110" y="10" width="180" height="110" rx="10"/><rect class="flow__field" x="126" y="24" width="148" height="20" rx="5"/><path class="flow__text" d="M135 34h60"/><path class="flow__tick flow__tick--accent" d="M255 34l4 4 7-8"/><rect class="flow__field flow__field--bad" x="126" y="53" width="148" height="20" rx="5"/><path class="flow__text" d="M135 63h34"/><path class="flow__text flow__text--bad" d="M128 82h72"/><rect class="flow__button" x="214" y="92" width="60" height="18" rx="5"/></svg>
         <h3 class="demo-card__title">Single-Step Form</h3>
         <p class="demo-card__desc">Contact form with field validation, error timing, and form-mode layout.</p>
         <div class="demo-card__links">
@@ -813,7 +859,8 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
         </div>
       </div>
 
-      <div class="demo-card">
+      <div class="demo-card" style="--accent:#f472b6">
+        <svg class="flow" viewBox="0 0 400 130" aria-hidden="true"><path class="flow__line flow__line--off" d="M70 65C120 65 130 24 200 24"/><path class="flow__line flow__line--on" d="M70 65H200"/><path class="flow__line flow__line--off" d="M70 65C120 65 130 106 200 106"/><path class="flow__line flow__line--off" d="M200 24C270 24 280 65 330 65"/><path class="flow__line" d="M200 65H330"/><path class="flow__line flow__line--off" d="M200 106C270 106 280 65 330 65"/><circle class="flow__node flow__node--done" cx="70" cy="65" r="14"/><path class="flow__tick" d="M65 65l4 4 7-8"/><circle class="flow__node flow__node--off" cx="200" cy="24" r="11"/><circle class="flow__halo" cx="200" cy="65" r="22"/><circle class="flow__node flow__node--now" cx="200" cy="65" r="14"/><circle class="flow__dot" cx="200" cy="65" r="4.5"/><circle class="flow__node flow__node--off" cx="200" cy="106" r="11"/><circle class="flow__node" cx="330" cy="65" r="14"/></svg>
         <h3 class="demo-card__title">StepChoice (Dynamic Routing)</h3>
         <p class="demo-card__desc">Steps that branch at runtime — show different sub-steps based on user data.</p>
         <div class="demo-card__links">
@@ -825,7 +872,8 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
         </div>
       </div>
 
-      <div class="demo-card">
+      <div class="demo-card" style="--accent:#60a5fa">
+        <svg class="flow" viewBox="0 0 400 130" aria-hidden="true"><path class="flow__line flow__line--on" d="M60 34H200"/><path class="flow__line" d="M200 34H340"/><path class="flow__line flow__line--on" d="M188 46V84"/><path class="flow__line flow__line--on" d="M212 84V46"/><path class="flow__arrow" d="M183 78l5 7 5-7M207 53l5-7 5 7"/><path class="flow__disk" d="M168 95v16c0 5 14 9 32 9s32-4 32-9V95"/><ellipse class="flow__disk" cx="200" cy="95" rx="32" ry="8"/><circle class="flow__node flow__node--done" cx="60" cy="34" r="14"/><path class="flow__tick" d="M55 34l4 4 7-8"/><circle class="flow__node flow__node--done" cx="130" cy="34" r="14"/><path class="flow__tick" d="M125 34l4 4 7-8"/><circle class="flow__halo" cx="200" cy="34" r="22"/><circle class="flow__node flow__node--now" cx="200" cy="34" r="14"/><circle class="flow__dot" cx="200" cy="34" r="4.5"/><circle class="flow__node" cx="270" cy="34" r="14"/><circle class="flow__node" cx="340" cy="34" r="14"/></svg>
         <h3 class="demo-card__title">Persistence &amp; Sessions</h3>
         <p class="demo-card__desc">LocalStorage persistence with auto-save, multi-session management, and progress restore. Cancel asks before it deletes a saved session.</p>
         <div class="demo-card__links">
@@ -837,7 +885,8 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
         </div>
       </div>
 
-      <div class="demo-card demo-card--featured">
+      <div class="demo-card demo-card--featured" style="--accent:#a78bfa">
+        <svg class="flow" viewBox="0 0 400 130" aria-hidden="true"><path class="flow__line" style="stroke:#61dafb" d="M112 65C190 65 200 17 290 17"/><circle cx="300" cy="17" r="8" fill="#61dafb"/><path class="flow__line" style="stroke:#42b883" d="M112 65C190 65 200 41 290 41"/><circle cx="300" cy="41" r="8" fill="#42b883"/><path class="flow__line" style="stroke:#dd0031" d="M112 65C190 65 200 65 290 65"/><circle cx="300" cy="65" r="8" fill="#dd0031"/><path class="flow__line" style="stroke:#ff3e00" d="M112 65C190 65 200 89 290 89"/><circle cx="300" cy="89" r="8" fill="#ff3e00"/><path class="flow__line" style="stroke:#4f88c6" d="M112 65C190 65 200 113 290 113"/><circle cx="300" cy="113" r="8" fill="#4f88c6"/><path class="flow__cube" d="M86 36l28 15v29l-28 15-28-15V51z"/><path class="flow__cube" d="M58 51l28 15 28-15M86 66v29"/></svg>
         <div class="demo-card__badge">Workflow as Artifact</div>
         <h3 class="demo-card__title">Async Guards &amp; Shared Workflow</h3>
         <p class="demo-card__desc">One workflow package imported by all adapters. Async eligibility guard, async conditional step, services injected at runtime.</p>
@@ -858,19 +907,23 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
   <div class="container">
     <h2 class="section__title">Documentation</h2>
     <div class="docs-grid">
-      <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/getting-started/installation.md" class="docs-card" target="_blank" rel="noopener">
+      <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/getting-started/installation.md" class="docs-card" style="--accent:#34d399" target="_blank" rel="noopener">
+        <svg class="flow flow--small" viewBox="0 0 200 110" aria-hidden="true"><rect class="flow__card" x="35" y="12" width="130" height="86" rx="9"/><path class="flow__line" d="M35 32H165"/><circle cx="47" cy="22" r="3" fill="#ef4444"/><circle cx="57" cy="22" r="3" fill="#eab308"/><circle cx="67" cy="22" r="3" fill="#22c55e"/><path class="flow__arrow" d="M48 45l7 6-7 6"/><path class="flow__text" d="M64 51h54"/><path class="flow__tick--accent" d="M48 77l4 4 7-8"/><path class="flow__text" d="M68 77h34"/><path class="flow__line--on" d="M110 72v11"/></svg>
         <h3>Getting Started</h3>
         <p>Installation, core concepts, and your first path — step by step.</p>
       </a>
-      <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/README.md" class="docs-card" target="_blank" rel="noopener">
+      <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/README.md" class="docs-card" style="--accent:#a78bfa" target="_blank" rel="noopener">
+        <svg class="flow flow--small" viewBox="0 0 200 110" aria-hidden="true"><path class="flow__cube" d="M100 28C84 16 58 14 34 18V88C58 84 84 86 100 98C116 86 142 84 166 88V18C142 14 116 16 100 28Z"/><path class="flow__line--on" d="M100 28V98"/><path class="flow__text" d="M48 36c12-1 24 0 36 5M48 51c12-1 24 0 36 5M48 66c9-1 16 0 24 2M130 38c-5 1-10 2-14 3M152 52c-12-1-24 0-36 5M152 66c-9-1-16 0-24 2"/><path class="flow__arrow" d="M138 14V44l7-6 7 6V16"/></svg>
         <h3>Developer Guide</h3>
         <p>12-chapter narrative guide from engine model through persistence, testing, and beyond.</p>
       </a>
-      <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/reference/core-api.md" class="docs-card" target="_blank" rel="noopener">
+      <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/reference/core-api.md" class="docs-card" style="--accent:#22d3ee" target="_blank" rel="noopener">
+        <svg class="flow flow--small" viewBox="0 0 200 110" aria-hidden="true"><path class="flow__line--on" stroke-width="4" d="M56 14C42 14 46 30 46 40S42 55 34 55C42 55 46 60 46 70S42 96 56 96M144 14C158 14 154 30 154 40S158 55 166 55C158 55 154 60 154 70S158 96 144 96"/><g stroke-width="5"><path class="flow__line--on" d="M66 31h22M66 55h14M66 79h28"/><path d="M100 31h32M92 55h30M106 79h20" stroke="#6a6a82"/></g></svg>
         <h3>Core API Reference</h3>
         <p>Full PathEngine, PathSnapshot, PathStore, and utility function reference.</p>
       </a>
-      <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/reference/shell-css.md" class="docs-card" target="_blank" rel="noopener">
+      <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/reference/shell-css.md" class="docs-card" style="--accent:#f472b6" target="_blank" rel="noopener">
+        <svg class="flow flow--small" viewBox="0 0 200 110" aria-hidden="true"><rect class="flow__card" x="25" y="12" width="104" height="86" rx="9"/><path class="flow__line--on" d="M44 30H77"/><path class="flow__line" d="M77 30H110"/><circle cx="44" cy="30" r="5" fill="var(--accent)"/><circle cx="77" cy="30" r="5" fill="var(--accent)"/><circle cx="110" cy="30" r="5" class="flow__node"/><rect class="flow__field" x="39" y="46" width="76" height="14" rx="4"/><rect class="flow__button" x="83" y="74" width="32" height="13" rx="4"/><path class="flow__line--off" d="M132 26h12M132 55h12M132 84h12"/><circle cx="160" cy="26" r="11" fill="#f472b6"/><circle cx="160" cy="55" r="11" fill="#a78bfa"/><circle cx="160" cy="84" r="11" fill="#22d3ee"/></svg>
         <h3>Shell CSS</h3>
         <p>Every CSS custom property for theming PathShell with no selector battles.</p>
       </a>
