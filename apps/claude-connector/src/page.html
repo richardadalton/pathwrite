@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pathwrite with Claude</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        background: #0b0b10;
+        color: #e8e8f0;
+      }
+      body {
+        max-width: 34rem;
+        margin: 0 auto;
+        padding: 2rem 1.25rem;
+      }
+      h1 {
+        font-size: 1.5rem;
+        margin: 0;
+      }
+      h2 {
+        font-size: 0.85rem;
+        color: #9a9ab0;
+        margin: 2rem 0 0.5rem;
+      }
+      p {
+        margin: 0.25rem 0;
+      }
+      ol,
+      dl {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      li {
+        padding: 0.4rem 0.75rem;
+        border-left: 3px solid #2c2c3a;
+        color: #9a9ab0;
+      }
+      li.completed {
+        border-color: #22c55e;
+        color: #e8e8f0;
+      }
+      li.current {
+        border-color: #8b5cf6;
+        color: #fff;
+        font-weight: 600;
+        background: #17171f;
+      }
+      dt {
+        color: #9a9ab0;
+        font-size: 0.85rem;
+        margin-top: 0.75rem;
+      }
+      dd {
+        margin: 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      #blocked {
+        border: 1px solid #f59e0b;
+        color: #fbbf24;
+        border-radius: 8px;
+        padding: 0.75rem;
+        margin-top: 1rem;
+      }
+      li ol {
+        margin: 0.5rem 0 0.25rem;
+        font-weight: 400;
+      }
+      dd dl {
+        border-left: 3px solid #2c2c3a;
+        padding-left: 0.75rem;
+        margin: 0.25rem 0 0.75rem;
+      }
+      #warning {
+        color: #fbbf24;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        margin-top: 2rem;
+        padding: 0.7rem 1.5rem;
+        border: 0;
+        border-radius: 8px;
+        background: #8b5cf6;
+        color: #fff;
+        cursor: pointer;
+      }
+      button:disabled {
+        background: #2c2c3a;
+        color: #9a9ab0;
+        cursor: default;
+      }
+      .muted {
+        color: #9a9ab0;
+        font-size: 0.9rem;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1 id="title">Loading…</h1>
+    <p class="muted">
+      Follows the conversation with Claude. A demo: use made-up details, nothing is sent anywhere.
+    </p>
+    <h2>Steps</h2>
+    <ol id="steps"></ol>
+    <p id="blocked" role="status" hidden></p>
+    <p id="warning" role="status" hidden></p>
+    <h2>Answers so far</h2>
+    <dl id="answers"></dl>
+    <button id="submit" disabled>Submit</button>
+    <p id="note" class="muted" role="status"></p>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const add = (parent, tag, text, className = "") =>
+        parent.append(Object.assign(document.createElement(tag), { textContent: text, className }));
+      let shown = "";
+      let busy = false;
+
+      const words = (name) => name.replace(/([A-Z])/g, " $1").replace(/^./, (letter) => letter.toUpperCase());
+      const addSteps = (list, steps, view) => {
+        for (const step of steps) {
+          add(list, "li", step.title, view.status === "completed" ? "completed" : step.status);
+        }
+      };
+      function addData(list, data) {
+        for (const [name, value] of Object.entries(data)) {
+          if (value === undefined || value === null || value === "") continue;
+          for (const one of Array.isArray(value) ? value : [value]) {
+            add(list, "dt", words(name));
+            add(list, "dd", typeof one === "object" ? "" : String(one));
+            if (typeof one === "object") {
+              list.lastChild.append(document.createElement("dl"));
+              addData(list.lastChild.firstChild, one);
+            }
+          }
+        }
+      }
+
+      function show(view) {
+        const next = JSON.stringify(view);
+        if (next === shown) return;
+        shown = next;
+        $("title").textContent = view.title;
+        $("steps").replaceChildren();
+        addSteps($("steps"), view.outerSteps ?? view.steps, view);
+        if (view.outerSteps) {
+          const inner = document.createElement("ol");
+          addSteps(inner, view.steps, view);
+          $("steps").querySelector(".current").append(inner);
+        }
+        const blocked = view.blockingError ?? view.error;
+        $("blocked").hidden = !blocked;
+        $("blocked").textContent = blocked ?? "";
+        const warnings = Object.values(view.fieldWarnings);
+        $("warning").hidden = warnings.length === 0;
+        $("warning").textContent = warnings.join(" ");
+        $("answers").replaceChildren();
+        addData($("answers"), view.data);
+        if (!$("answers").firstChild) add($("answers"), "dd", "None yet.", "muted");
+        const done = view.status === "completed";
+        $("submit").disabled = busy || !view.canSubmit;
+        $("submit").hidden = done;
+        $("note").textContent = done
+          ? "Submitted. Tell Claude, and it will see that too."
+          : view.canSubmit
+            ? "Check the answers above, then submit. To change one, tell Claude."
+            : "You can submit once you reach the last step.";
+      }
+
+      async function load(action, options) {
+        const response = await fetch(`${location.pathname}/${action}`, options);
+        if (!response.ok) throw new Error(await response.text());
+        show(await response.json());
+      }
+      async function follow() {
+        try {
+          if (!busy) await load("state");
+        } catch {
+          $("note").textContent = "Cannot reach the server, or this page has expired.";
+          shown = "";
+        }
+        setTimeout(follow, 1000);
+      }
+      $("submit").addEventListener("click", async () => {
+        busy = $("submit").disabled = true;
+        try {
+          await load("submit", { method: "POST" });
+        } catch {
+          $("note").textContent = "That did not go through. Try again.";
+        } finally {
+          busy = false;
+          shown = "";
+        }
+      });
+      follow();
+    </script>
+  </body>
+</html>

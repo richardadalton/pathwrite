@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { isDeepStrictEqual } from "node:util";
 import { PathEngine } from "@daltonr/pathwrite-core";
 import type { PathSnapshot } from "@daltonr/pathwrite-core";
-import { arbScenario, buildPaths, perform, position } from "./scenarios";
+import { arbScenario, buildPaths, COMPLETING_SCENARIO, perform, position } from "./scenarios";
 import type { Scenario } from "./scenarios";
 
 /**
@@ -221,6 +221,6 @@ export async function assertParity(
       const violations = await runParityScenario(s, makeDriver, mode, reached);
       if (violations.length) throw new Error(violations.slice(0, 5).join("\n"));
     }),
-    { numRuns: runs }
+    { numRuns: runs, examples: [[COMPLETING_SCENARIO]] }
   );
 }

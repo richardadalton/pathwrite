@@ -1,0 +1,5 @@
+node_modules/
+.env
+.deploy.env
+# Pins what is bundled into the server; the repo ignores it for the other apps.
+!package-lock.json

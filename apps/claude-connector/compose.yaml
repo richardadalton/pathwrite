@@ -1,0 +1,27 @@
+name: pathwrite-claude
+services:
+  app:
+    build: .
+    image: pathwrite-claude:local
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?set it in .env}
+      CONNECTOR_KEY: ${CONNECTOR_KEY:?set it in .env}
+    # No published port: the reverse proxy reaches it over the shared "proxy" network as http://pathwrite-claude:3000.
+    networks:
+      proxy:
+        aliases: [pathwrite-claude]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  # Shared with the reverse proxy (made once on the server: docker network create proxy)
+  proxy:
+    external: true
