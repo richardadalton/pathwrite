@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Car insurance claim</title>
+    <title>Pathwrite with Claude</title>
     <style>
       :root {
         color-scheme: dark;
@@ -106,9 +106,9 @@
     </style>
   </head>
   <body>
-    <h1>Car insurance claim</h1>
+    <h1 id="title">Loading…</h1>
     <p class="muted">
-      Follows the conversation with Claude. A demo: use made-up details, nothing goes to an insurer.
+      Follows the conversation with Claude. A demo: use made-up details, nothing is sent anywhere.
     </p>
     <h2>Steps</h2>
     <ol id="steps"></ol>
@@ -116,7 +116,7 @@
     <p id="warning" role="status" hidden></p>
     <h2>Answers so far</h2>
     <dl id="answers"></dl>
-    <button id="submit" disabled>Submit claim</button>
+    <button id="submit" disabled>Submit</button>
     <p id="note" class="muted" role="status"></p>
     <script>
       const $ = (id) => document.getElementById(id);
@@ -133,7 +133,7 @@
       };
       function addData(list, data) {
         for (const [name, value] of Object.entries(data)) {
-          if (value === undefined || value === null) continue;
+          if (value === undefined || value === null || value === "") continue;
           for (const one of Array.isArray(value) ? value : [value]) {
             add(list, "dt", words(name));
             add(list, "dd", typeof one === "object" ? "" : String(one));
@@ -149,6 +149,7 @@
         const next = JSON.stringify(view);
         if (next === shown) return;
         shown = next;
+        $("title").textContent = view.title;
         $("steps").replaceChildren();
         addSteps($("steps"), view.outerSteps ?? view.steps, view);
         if (view.outerSteps) {
@@ -184,7 +185,7 @@
         try {
           if (!busy) await load("state");
         } catch {
-          $("note").textContent = "Cannot reach the server, or this claim has expired.";
+          $("note").textContent = "Cannot reach the server, or this page has expired.";
           shown = "";
         }
         setTimeout(follow, 1000);

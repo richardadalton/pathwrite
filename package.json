@@ -10,6 +10,7 @@
   },
   "workspaces": [
     "packages/*",
+    "apps/conversation-adapter",
     "apps/shared-workflows/*",
     "apps/angular-demos/*",
     "apps/react-demos/*",
@@ -19,7 +20,7 @@
     "apps/vue-demos/*"
   ],
   "scripts": {
-    "build": "npm run build -w packages/core && npm run build -w packages/react-adapter && npm run build -w packages/react-native-adapter && npm run build -w packages/vue-adapter && npm run build -w packages/store && npm run build -w packages/svelte-adapter && npm run build -w packages/angular-adapter && npm run build -w packages/solid-adapter && npm run build -w @daltonr/pathwrite-demo-workflow-job-application",
+    "build": "npm run build -w packages/core && npm run build -w packages/react-adapter && npm run build -w packages/react-native-adapter && npm run build -w packages/vue-adapter && npm run build -w packages/store && npm run build -w packages/svelte-adapter && npm run build -w packages/angular-adapter && npm run build -w packages/solid-adapter && npm run build -w @daltonr/pathwrite-demo-workflow-job-application && npm run build -w @daltonr/pathwrite-demo-workflow-insurance-claim && npm run build -w @daltonr/pathwrite-conversation",
     "clean": "npm run clean -ws --if-present && rm -rf packages/*/dist packages/*/*.tsbuildinfo",
     "test": "vitest run && npm run test:native && npm run test:types",
     "test:native": "jest --config packages/react-native-adapter/jest.config.cjs",
@@ -50,6 +51,7 @@
     "demo:vue:subwizard": "npm run -w @daltonr/pathwrite-demo-vue-subwizard start",
     "demo:vue:skip": "npm run -w @daltonr/pathwrite-demo-vue-skip start",
     "demo:vue:course": "npm run -w @daltonr/pathwrite-demo-vue-course start",
+    "demo:vue:insurance": "npm run -w @daltonr/pathwrite-demo-vue-insurance start",
     "demo:vue:storage": "npm run -w @daltonr/pathwrite-demo-vue-storage start",
     "demo:vue:stepchoice": "npm run -w @daltonr/pathwrite-demo-vue-stepchoice start",
     "demo:svelte:form": "npm run -w @daltonr/pathwrite-demo-svelte-form start",

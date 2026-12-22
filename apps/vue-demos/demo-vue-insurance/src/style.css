@@ -1,0 +1,53 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #f5f7fb;
+  color: #1f2937;
+}
+.page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 40px 24px;
+}
+.subtitle,
+small {
+  color: #5b677a;
+}
+.fields {
+  display: grid;
+  gap: 18px;
+}
+.field {
+  display: grid;
+  gap: 6px;
+  font-weight: 500;
+}
+.field small {
+  font-weight: 400;
+}
+input,
+select,
+button {
+  font: inherit;
+  padding: 9px 12px;
+  border: 1px solid #c5cbd6;
+  border-radius: 6px;
+  background: #fff;
+}
+.sub-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sub-path button,
+.review button,
+.result button {
+  cursor: pointer;
+}
+.field .error {
+  color: #b91c1c;
+}
+.warning,
+.field .warning {
+  color: #92400e;
+}

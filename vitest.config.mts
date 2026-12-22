@@ -22,13 +22,16 @@ export default defineConfig({
       // packages/ on purpose: they import demo app source, and the
       // published engine's test suite must not depend on unpublished demos.
       "apps/demo-path-tests/test/**/*.test.ts",
-      "apps/claude-connector/test/**/*.test.ts",
+      "apps/conversation-adapter/test/**/*.test.ts",
     ],
     // The real-React-Native suite runs under Jest (packages/react-native-adapter/jest.config.cjs).
     exclude: ["**/node_modules/**", "**/*.native.test.tsx"],
   },
   resolve: {
     alias: {
+      "@daltonr/pathwrite-demo-workflow-insurance-claim": fileURLToPath(
+        new URL("apps/shared-workflows/demo-workflow-insurance-claim/src/index.ts", import.meta.url)
+      ),
       "@daltonr/pathwrite-demo-workflow-job-application": fileURLToPath(
         new URL("apps/shared-workflows/demo-workflow-job-application/src/index.ts", import.meta.url)
       ),

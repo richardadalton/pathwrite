@@ -6,36 +6,35 @@ import type {
   PathStepContext,
   StepChoice,
 } from "@daltonr/pathwrite-core";
-import type { Policy, PolicyService } from "./policies.ts";
+import type { Policy, PolicyService } from "./policies";
 
 // A car insurance claim. Every rule is here, as ordinary Pathwrite guards,
-// field errors, skips, choices and sub-paths. A front end only shows a step's
-// `meta` and calls the engine.
+// field errors, skips, choices and sub-paths. A step's `meta` describes its
+// data for any front end: what the fields are, never how they look or are
+// asked for.
 
-/** What a front end needs to show a field: the markup does in a web form. */
 export interface FieldInfo {
   label: string;
   hint?: string;
   options?: readonly string[];
 }
 
-/** A sub-path a front end can offer on a step, as a form would with a button. */
+/** A sub-path a front end can offer on a step. */
 export interface SubPathInfo {
   label: string;
   path: PathDefinition;
-  /** Set when it changes an existing item: what the sub-path starts with. */
+  /** Set when it changes something already added: item `item`, from 1, or `undefined` if there is none. */
   edit?: (data: PathData, item: number) => PathData | undefined;
 }
 
-export interface StepInfo {
-  purpose: string;
+export interface StepDescription {
   fields?: Record<string, FieldInfo>;
   subPaths?: Record<string, SubPathInfo>;
 }
 
 type Ctx = PathStepContext<PathData>;
 type Step = PathStep | StepChoice;
-const info = (meta: StepInfo) => meta as unknown as Record<string, unknown>;
+const describe = (meta: StepDescription) => meta as unknown as Record<string, unknown>;
 
 // ---------------------------------------------------------------------------
 // Rules used by several steps
@@ -95,8 +94,7 @@ const vehiclePath: PathDefinition = {
     {
       id: "which-vehicle",
       title: "The vehicle",
-      meta: info({
-        purpose: "Identify the other vehicle, and learn whether its driver stopped.",
+      meta: describe({
         fields: {
           description: { label: "Vehicle", hint: "Such as: red Golf" },
           stopped: { label: "Did the driver stop, or was it parked?", options: YES_NO },
@@ -113,8 +111,7 @@ const vehiclePath: PathDefinition = {
       id: "driver",
       title: "Its driver",
       shouldSkip: ({ data }) => data.stopped === "no",
-      meta: info({
-        purpose: "Get the driver's name, or the owner's if it was parked.",
+      meta: describe({
         fields: { driverName: { label: "Driver or owner", hint: 'Or "unknown".' } },
       }),
       fieldErrors: ({ data }) => ({ driverName: required(data.driverName) }),
@@ -122,8 +119,7 @@ const vehiclePath: PathDefinition = {
     {
       id: "vehicle-damage",
       title: "Its damage",
-      meta: info({
-        purpose: "Learn what damage the other vehicle has.",
+      meta: describe({
         fields: { damage: { label: "Damage" } },
       }),
       fieldErrors: ({ data }) => ({ damage: required(data.damage) }),
@@ -140,8 +136,7 @@ const personPath: PathDefinition = {
     {
       id: "injury",
       title: "The injury",
-      meta: info({
-        purpose: "Learn who was hurt and how. Be kind: this may be the person you are talking to.",
+      meta: describe({
         fields: {
           person: { label: "Who was hurt" },
           injury: { label: "Injury", hint: "In their own words." },
@@ -158,8 +153,7 @@ const personPath: PathDefinition = {
       id: "hospital",
       title: "Hospital",
       shouldSkip: ({ data }) => data.treatment !== "hospital",
-      meta: info({
-        purpose: "Find out which hospital treated them.",
+      meta: describe({
         fields: { hospitalName: { label: "Hospital" } },
       }),
       fieldErrors: ({ data }) => ({ hospitalName: required(data.hospitalName) }),
@@ -167,8 +161,7 @@ const personPath: PathDefinition = {
     {
       id: "consent",
       title: "Contact",
-      meta: info({
-        purpose: "Ask whether an injury adviser may contact them.",
+      meta: describe({
         fields: { mayContact: { label: "May we contact them?", options: YES_NO } },
       }),
       fieldErrors: ({ data }) => ({ mayContact: oneOf(YES_NO, data.mayContact) }),
@@ -185,8 +178,7 @@ const recoveryPath: PathDefinition = {
     {
       id: "pick-up",
       title: "Pick-up",
-      meta: info({
-        purpose: "Arrange for the car to be collected.",
+      meta: describe({
         fields: {
           carLocation: { label: "Where the car is now" },
           takeTo: { label: "Where to take it", options: DESTINATION },
@@ -200,8 +192,7 @@ const recoveryPath: PathDefinition = {
     {
       id: "phone",
       title: "Contact number",
-      meta: info({
-        purpose: "Get a number for the recovery driver to call.",
+      meta: describe({
         fields: { phone: { label: "Phone number", hint: "Made up, for this demo." } },
       }),
       fieldErrors: ({ data }) => ({
@@ -218,8 +209,7 @@ const removePath: PathDefinition = {
     {
       id: "which",
       title: "Which one",
-      meta: info({
-        purpose: "Find out which one to remove from the list.",
+      meta: describe({
         fields: { number: { label: "Its place in the list", hint: "1 for the first." } },
       }),
       fieldErrors: ({ data }) => ({ number: count(data.number, 1) }),
@@ -290,10 +280,7 @@ export function createClaimPath(policies: PolicyService): PathDefinition {
     {
       id: "safety",
       title: "Safety",
-      // Back on the first step would cancel the claim.
-      canMovePrevious: () => ({ allowed: false, reason: "This is the first step." }),
-      meta: info({
-        purpose: "Before anything else, find out whether everyone is all right.",
+      meta: describe({
         fields: {
           anyoneHurt: { label: "Was anyone hurt?", options: YES_NO },
           safeNow: { label: "Is everyone safe now?", options: YES_NO },
@@ -308,8 +295,7 @@ export function createClaimPath(policies: PolicyService): PathDefinition {
       id: "emergency",
       title: "Emergency help",
       shouldSkip: ({ data }) => data.safeNow !== "no",
-      meta: info({
-        purpose: "Somebody is not safe. Tell them to call the emergency services now; the claim can wait.",
+      meta: describe({
         fields: { helpCalled: { label: "Have the emergency services been called?", options: YES_NO } },
       }),
       fieldErrors: ({ data }) => ({
@@ -319,8 +305,7 @@ export function createClaimPath(policies: PolicyService): PathDefinition {
     {
       id: "policy",
       title: "Your policy",
-      meta: info({
-        purpose: "Find their policy.",
+      meta: describe({
         fields: {
           policyNumber: {
             label: "Policy number",
@@ -341,8 +326,7 @@ export function createClaimPath(policies: PolicyService): PathDefinition {
     {
       id: "incident",
       title: "What happened",
-      meta: info({
-        purpose: "Learn what kind of incident it was, when and where.",
+      meta: describe({
         fields: {
           incidentType: {
             label: "Kind of incident",
@@ -374,8 +358,7 @@ export function createClaimPath(policies: PolicyService): PathDefinition {
         {
           id: "collision",
           title: "The collision",
-          meta: info({
-            purpose: "Hear what happened, and how many other vehicles were involved.",
+          meta: describe({
             fields: {
               account: { label: "What happened", hint: "In their own words." },
               otherVehicles: { label: "How many other vehicles", hint: "0 if none." },
@@ -389,8 +372,7 @@ export function createClaimPath(policies: PolicyService): PathDefinition {
         {
           id: "theft",
           title: "The theft",
-          meta: info({
-            purpose: "Learn what was stolen, and where the keys were.",
+          meta: describe({
             fields: {
               stolen: { label: "What was stolen", options: ["car", "contents"] },
               keysInCar: { label: "Were the keys left in the car?", options: YES_NO },
@@ -408,8 +390,7 @@ export function createClaimPath(policies: PolicyService): PathDefinition {
         {
           id: "weather",
           title: "The weather damage",
-          meta: info({
-            purpose: "Learn what the weather did to the car.",
+          meta: describe({
             fields: { account: { label: "What happened", hint: "Such as: a tree fell on the roof." } },
           }),
           fieldErrors: ({ data }) => ({ account: required(data.account) }),
@@ -417,8 +398,7 @@ export function createClaimPath(policies: PolicyService): PathDefinition {
         {
           id: "glass",
           title: "The broken glass",
-          meta: info({
-            purpose: "Learn which glass is damaged.",
+          meta: describe({
             fields: { pane: { label: "Which glass", options: GLASS } },
           }),
           fieldErrors: ({ data }) => ({ pane: oneOf(GLASS, data.pane) }),
@@ -429,10 +409,9 @@ export function createClaimPath(policies: PolicyService): PathDefinition {
       id: "vehicles",
       title: "Other vehicles",
       shouldSkip: ({ data }) => !isCollision(data) || text(data.otherVehicles) === "0",
-      meta: info({
-        purpose: "Add each of the other vehicles, one at a time.",
+      meta: describe({
         fields: {
-          otherVehicles: { label: "How many other vehicles", hint: "Change it if they remember another." },
+          otherVehicles: { label: "How many other vehicles", hint: "Including any added since." },
         },
         subPaths: listSubPaths("vehicles", "a vehicle", vehiclePath),
       }),
@@ -452,8 +431,7 @@ export function createClaimPath(policies: PolicyService): PathDefinition {
       id: "injuries",
       title: "Injuries",
       shouldSkip: ({ data }) => !isHurt(data),
-      meta: info({
-        purpose: "Add each person who was hurt, one at a time.",
+      meta: describe({
         fields: { peopleHurt: { label: "How many people were hurt" } },
         subPaths: listSubPaths("injured", "an injured person", personPath),
       }),
@@ -473,9 +451,7 @@ export function createClaimPath(policies: PolicyService): PathDefinition {
       id: "police",
       title: "Police report",
       shouldSkip: ({ data }) => !needsPolice(data),
-      meta: info({
-        purpose:
-          "A police report is needed for a theft, an injury, or a driver who did not stop. If they have not reported it, they must before the claim can go in.",
+      meta: describe({
         fields: { policeReference: { label: "Police reference", hint: "Such as: PC-4471" } },
       }),
       fieldErrors: ({ data }) => ({
@@ -488,14 +464,14 @@ export function createClaimPath(policies: PolicyService): PathDefinition {
       id: "drivable",
       title: "Getting you moving",
       shouldSkip: ({ data }) => data.incidentType === "theft",
-      meta: info({
-        purpose: "Find out whether the car can be driven. If it cannot, arrange recovery.",
+      meta: describe({
         fields: { canDrive: { label: "Can the car be driven?", options: YES_NO } },
         subPaths: {
-          arrange: {
-            label: "Arrange recovery, or change it",
+          arrange: { label: "Arrange recovery", path: recoveryPath },
+          change: {
+            label: "Change the recovery",
             path: recoveryPath,
-            edit: (data) => data.recovery as PathData | undefined,
+            edit: (data, item) => (item === 1 ? (data.recovery as PathData | undefined) : undefined),
           },
         },
       }),
@@ -509,9 +485,6 @@ export function createClaimPath(policies: PolicyService): PathDefinition {
     {
       id: "review",
       title: "Review and submit",
-      meta: info({
-        purpose: "Read the claim back briefly and correct anything wrong. They submit it themselves.",
-      }),
       fieldWarnings: ({ data }) => ({ incidentDate: isLate(data) }),
     },
   ];

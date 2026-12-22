@@ -17,9 +17,15 @@ SERVER="${DEPLOY_SERVER:?set DEPLOY_SERVER (user@host) in the environment or in 
 URL="${PUBLIC_URL:?set PUBLIC_URL in the environment or in .deploy.env}"
 REMOTE_DIR="pathwrite-claude"
 
-echo "▶ Testing..."
+echo "▶ Building..."
+W=@daltonr/pathwrite-demo-workflow
+(cd ../.. && npm run build -w @daltonr/pathwrite-core -w $W-insurance-claim -w $W-job-application \
+  -w @daltonr/pathwrite-conversation >/dev/null)
 npm run check >/dev/null
-(cd ../.. && npx vitest run apps/claude-connector >/dev/null 2>&1) \
+npm run build >/dev/null
+
+echo "▶ Testing..."
+(cd ../.. && npx vitest run apps/conversation-adapter apps/shared-workflows >/dev/null 2>&1) \
   || { echo "ABORT: the tests fail. Nothing was deployed." >&2; exit 1; }
 
 echo "▶ Sending files to $SERVER..."

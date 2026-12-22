@@ -2,14 +2,17 @@
 
 An experiment: can a Pathwrite path shape and control a conversation in the Claude app, typed or spoken?
 
-The server runs a car insurance claim, a `PathDefinition` with choices, skips, sub-paths and async guards, on a
-`PathEngine`. Claude is only the front end: it gets one tool, `insurance_claim`, whose actions are the engine's own
-(`setData`, `next`, `previous`, `goToStepChecked`, `startSubPath`, `retry`), and it gets the snapshot back. The person
-submits on a web page that follows the conversation, never through Claude.
+It runs two workflows, each its own package, through one general adapter:
 
-- `src/claim-path.ts`: the path. Every rule is here.
-- `src/adapter.ts`: the engine's actions and snapshot, for a conversation. No state and no rules.
-- `src/server.ts`: the MCP endpoint and the page.
+- `apps/shared-workflows/*`: the paths. Every rule is there.
+- `apps/conversation-adapter`: the engine's actions and snapshot, for a conversation. No state, no rules, and nothing
+  about Claude or any one path.
+- `src/workflows.ts`: which workflows this server offers, and how to talk about each step. The insurance claim describes
+  its own fields; the job application was written for forms, so its fields are given here.
+- `src/server.ts`: the MCP endpoint, with one tool for each workflow, and the page.
+
+Claude is only the front end: it works the engine and gets the snapshot back. The person submits on a web page that
+follows the conversation, never through Claude. `apps/vue-demos/demo-vue-insurance` runs the same claim as a form.
 
 ## Deploy it
 
@@ -22,10 +25,10 @@ Then check it from anywhere: `npm run smoke -- https://<host>/mcp/<key>`
 ## Connect Claude
 
 On claude.ai: Customize > Connectors > + > Add custom connector, with `https://<host>/mcp/<key>` and no sign-in.
-Then say you have had an accident and want to use the connector. `https://<host>/latest/<key>` shows the newest claim,
+Then say you have had an accident and want to use the connector. `https://<host>/latest/<key>` shows the newest run,
 live. After the tool's name or inputs change, Claude may need the connector refreshed, and a new chat.
 
 ## Limits
 
 Use made-up details. Anyone with the address can use the connector, there is no sign-in, and answers pass through
-Claude. Claims are held in memory: a restart or a day forgets them. Submitting sends nothing.
+Claude. Runs are held in memory: a restart or a day forgets them. Submitting sends nothing.

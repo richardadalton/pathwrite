@@ -19,12 +19,20 @@
       "@daltonr/pathwrite-solid": ["packages/solid-adapter/src/index.tsx"],
       "@daltonr/pathwrite-angular": ["packages/angular-adapter/src/index.ts"],
       "@daltonr/pathwrite-angular/shell": ["packages/angular-adapter/src/shell.ts"],
+      "@daltonr/pathwrite-demo-workflow-insurance-claim": [
+        "apps/shared-workflows/demo-workflow-insurance-claim/src/index.ts"
+      ],
       "@daltonr/pathwrite-demo-workflow-job-application": [
         "apps/shared-workflows/demo-workflow-job-application/src/index.ts"
       ],
       "react-native": ["packages/react-native-adapter/test/__mocks__/react-native.ts"]
     }
   },
-  "include": ["packages/*/test/**/*.ts", "packages/*/test/**/*.tsx", "apps/demo-path-tests/test/**/*.ts"],
+  "include": [
+    "packages/*/test/**/*.ts",
+    "packages/*/test/**/*.tsx",
+    "apps/demo-path-tests/test/**/*.ts",
+    "apps/conversation-adapter/test/**/*.ts"
+  ],
   "exclude": ["**/node_modules", "**/dist", "packages/solid-adapter/**"]
 }

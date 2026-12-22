@@ -14,17 +14,17 @@ for (const mode of ["legacy", "auto"] as const) {
   const { tools } = await client.listTools();
   assert.deepEqual(
     tools.map((tool) => tool.name),
-    ["insurance_claim"]
+    ["insurance_claim", "job_application"]
   );
-  const call = async (args: Record<string, unknown>) => {
-    const result = await client.callTool({ name: "insurance_claim", arguments: args });
+  const call = async (args: Record<string, unknown>, name = "insurance_claim") => {
+    const result = await client.callTool({ name, arguments: args });
     const [block] = result.content as { type: string; text: string }[];
     return { isError: result.isError === true, text: block.text };
   };
-  const { claim_id } = JSON.parse((await call({})).text);
-  const go = async (args: Record<string, unknown>) => JSON.parse((await call({ claim_id, ...args })).text);
+  const { id } = JSON.parse((await call({})).text);
+  const go = async (args: Record<string, unknown>) => JSON.parse((await call({ id, ...args })).text);
   const next = (set: Record<string, unknown>) => go({ set, go: "next" });
-  const submit = async () => (await fetch(`${origin}/c/${claim_id}/submit`, { method: "POST" })).json();
+  const submit = async () => (await fetch(`${origin}/r/${id}/submit`, { method: "POST" })).json();
 
   await next({ anyoneHurt: "no", safeNow: "yes" });
   await next({ policyNumber: 1001 });
@@ -41,12 +41,22 @@ for (const mode of ["legacy", "auto"] as const) {
   assert.match((await go({ go: "next" })).refused, /Only the person/);
   assert.equal((await submit()).status, "completed");
   assert.equal((await go({})).status, "completed");
-  assert.equal((await call({ claim_id: "nope" })).isError, true);
+  assert.equal((await call({ id: "nope" })).isError, true);
+
+  // The job application, a workflow with no descriptions of its own.
+  const job = JSON.parse((await call({}, "job_application")).text);
+  assert.ok(job.fields.roleId.options.includes("design"));
+  assert.equal((await call({ id: job.id })).isError, true, "an id belongs to its own workflow");
+  const apply = async (set: Record<string, unknown>) =>
+    JSON.parse((await call({ id: job.id, set, go: "next" }, "job_application")).text);
+  await apply({ roleId: "design" });
+  await apply({ yearsExperience: 1, skills: "Figma" });
+  assert.match((await apply({})).blockingError, /2 years/);
   console.log(`${mode}: ok, protocol ${client.getNegotiatedProtocolVersion()}`);
   await client.close();
 }
 assert.match(await (await fetch(origin)).text(), /it is running/);
-assert.equal((await fetch(`${origin}/c/unknown`)).status, 404);
+assert.equal((await fetch(`${origin}/r/unknown`)).status, 404);
 const wrongKey = await fetch(address.slice(0, -1) + (address.endsWith("x") ? "y" : "x"), { method: "POST" });
 assert.equal(wrongKey.status, 404);
 console.log("wrong key: refused");
