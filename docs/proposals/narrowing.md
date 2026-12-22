@@ -1,6 +1,6 @@
 # Narrow what serves no one
 
-A proposal to remove or narrow nine behaviours before 1.0, and add one (N10) that the new N2 default makes necessary. Status: **approved 2026-12-22**: done before workstream 5 (D3); N2 with `"discard"` as the default; N10 added; N4 dropped; N3 removes the field after a first pass that kept it (see each). The rest as recommended.
+A proposal to remove or narrow nine behaviours before 1.0, and add one (N10) that the new N2 default makes necessary; N10 is deferred and open (see N10). Status: **approved 2026-12-22**: done before workstream 5 (D3); N2 with `"discard"` as the default; N10 added; N4 dropped; N3 removes the field after a first pass that kept it (see each). The rest as recommended.
 
 This is not one of the workstreams in `STRATEGY.md`. If approved, it becomes workstream 11 and runs before workstream 5. It changes what workstream 5 tests (the retry cause, `suspend()`), so doing it first means that suite is written once.
 
@@ -213,7 +213,19 @@ The original analysis, for reference:
 
 ---
 
-### N10. A way to confirm a cancel (adapters), added 2026-12-22
+### N10. A way to confirm a cancel (adapters), added 2026-12-22: deferred, open
+
+**Deferred, 2026-12-22, and still needed.** Cancel discards the saved record by default (N2), and that stays the default. But until this lands, an accidental press of Cancel loses the user's draft, with no built-in way to ask first. We need a good solution, not a quick one; it is open, not dropped.
+
+What a good solution has to settle, found when the work was about to start:
+
+- **Where it lives.** The recommendation below puts a prop in each of the six shells. That is the pattern that cost us in N6, where a re-apply after `start()` was missed in two shells and fixed later. The shells' part is one line; the hard part is around the question, and six copies would drift there. A shared helper in core (`formatFieldKey` and `errorPhaseMessage` are precedent), such as `confirmThenCancel(engine, confirm)`, with each shell wiring it, keeps that in one place.
+- **Not in the engine.** Asking is a UI act, and `cancel()` is also called from code (a logout, a timeout, a parent closing the wizard), which must not wait on a dialog. A `canCancel` on the definition would block those too.
+- **The edges.** A second press while the dialog is open; the path completing, failing or being swapped for another engine before the answer (a late "yes" must not cancel whatever is running then: the engine's generation counter can tell); a `confirm` that throws (treat as "don't cancel", and log it); whether Cancel can be pressed while a navigation is pending.
+- **Custom footers.** The `cancel` action the shells hand to `renderFooter` and its equivalents should go through the same confirmation, or apps with their own footer have to rebuild it.
+- **Proof.** Unit tests on the helper for each edge; a test per shell that its button and its footer action both use it; a parity property that the six shells cancel, or don't, alike for the same answers.
+
+The original recommendation, for reference:
 
 **Why.** N2 makes Cancel discard the saved record by default, so an accidental press now costs the user their draft. Nothing built in lets an app ask first: `onCancel` runs after the cancel. Today an app has to replace the whole footer (`renderFooter`, the `#footer` slot, the `footer` snippet, the Angular footer template) or hide the shell's Cancel and draw its own, rebuilding Back, Next and the busy state to add one question.
 
@@ -252,7 +264,7 @@ On a branch, as one pull request, one commit per item, each with its example tes
 
 1. **Store:** N1, N9, then N2 (the new option).
 2. **Core:** N8, N5, N4, then N3 (the snapshot field and its docs).
-3. **Adapters:** N6, then N7, then N10, in all six shells.
+3. **Adapters:** N6, then N7, then N10, in all six shells. N6 and N7 are done; N10 is deferred and open.
 4. **Docs:**
    - the persistence guide (`flush()` under `onComplete`, `cancelBehaviour`, the tombstone);
    - the navigation and async chapters, the getting-started guide and the framework guides (a pressable Next);

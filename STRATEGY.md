@@ -227,11 +227,18 @@ session resumed the finished path and submitted twice. After a failed save,
 queued at completion swallowed the new session's save, which the completion
 delete then wiped.
 
-**Open: two persistence behaviours nobody has decided.** A failed
-`onComplete` audit write leaves an earlier `flush()` record that can be
-resumed, and a top-level `cancel()` leaves the saved record, so the next
-session resumes a cancelled path. Neither is part of the 1.0 gate unless
-decided otherwise.
+**Decided since: the two persistence behaviours this left open.** Both are
+settled by the narrowing work (`docs/proposals/narrowing.md`, for 0.17.0):
+under `onComplete`, `flush()` writes nothing mid-path (N1), so a failed audit
+write leaves nothing to resume; and a top-level `cancel()` discards the saved
+record by default (N2), with `cancelBehaviour: "keep"` to keep it.
+
+**Open: a good way to confirm a cancel.** Because Cancel now discards the
+saved record, an accidental press loses the user's draft, and nothing built
+in lets an app ask first. Deferred on 2026-12-22 to get it right rather than
+quick: what it has to settle (one shared implementation rather than six,
+not in the engine, a late answer after the path changed, custom footers) is
+under N10 in the narrowing proposal.
 
 The original plan, for reference:
 
