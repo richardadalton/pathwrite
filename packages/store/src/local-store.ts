@@ -1,5 +1,4 @@
-import { UnusableStateError } from "./errors.js";
-import type { SerializedPathState, PathStore } from "@daltonr/pathwrite-core";
+import { KeyValueStore } from "./key-value-store.js";
 
 /**
  * Minimal interface for a synchronous key-value string storage backend.
@@ -68,99 +67,33 @@ function createMemoryStorage(): StorageAdapter {
   };
 }
 
-export class LocalStorageStore implements PathStore {
-  private prefix: string;
-  private storage: StorageAdapter;
+/** The browser's `localStorage`, looked up on each use. */
+function browserStorage(): StorageAdapter {
+  return {
+    getItem: (k: string) => localStorage.getItem(k),
+    setItem: (k: string, v: string) => localStorage.setItem(k, v),
+    removeItem: (k: string) => localStorage.removeItem(k),
+    getAllKeys: () => {
+      const keys: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k !== null) keys.push(k);
+      }
+      return keys;
+    },
+  };
+}
 
-  constructor(options: LocalStorageStoreOptions = {}) {
-    this.prefix = options.prefix ?? "@daltonr/pathwrite:";
-
-    if (options.storage !== undefined) {
-      this.storage = options.storage !== null ? options.storage : createMemoryStorage();
-    } else if (localStorageIsUsable()) {
-      this.storage = {
-        getItem: (k: string) => localStorage.getItem(k),
-        setItem: (k: string, v: string) => localStorage.setItem(k, v),
-        removeItem: (k: string) => localStorage.removeItem(k),
-        getAllKeys: () => {
-          const keys: string[] = [];
-          for (let i = 0; i < localStorage.length; i++) {
-            const k = localStorage.key(i);
-            if (k !== null) keys.push(k);
-          }
-          return keys;
-        },
-      };
-    } else {
-      this.storage = createMemoryStorage();
-    }
-  }
-
-  private storageKey(key: string): string {
-    return this.prefix + encodeURIComponent(key);
-  }
-
-  async save(key: string, state: SerializedPathState): Promise<void> {
-    try {
-      this.storage.setItem(this.storageKey(key), JSON.stringify(state));
-    } catch (err) {
-      throw err instanceof Error ? err : new Error(String(err));
-    }
-  }
-
-  async load(key: string): Promise<SerializedPathState | null> {
-    const raw = this.storage.getItem(this.storageKey(key));
-    if (raw === null || raw === undefined) return null;
-    try {
-      return JSON.parse(raw) as SerializedPathState;
-    } catch (err) {
-      // We read the record; its contents are not JSON. That is a property of
-      // the record, not of the storage, so it is reported as unusable and
-      // restoreOrStart may clear it. A getItem() failure above is left to
-      // propagate as-is: it says nothing about the record.
-      throw new UnusableStateError(
-        `LocalStorageStore.load: the stored value for "${key}" is not valid JSON.`,
-        { cause: err }
-      );
-    }
-  }
-
-  async delete(key: string): Promise<void> {
-    try {
-      this.storage.removeItem(this.storageKey(key));
-    } catch (err) {
-      throw err instanceof Error ? err : new Error(String(err));
-    }
-  }
-
-  /**
-   * Returns every key stored under this store's prefix, decoded back to the
-   * original key strings passed to `save()`.
-   */
-  async list(): Promise<string[]> {
-    if (!this.storage.getAllKeys) {
-      throw new Error(
-        "LocalStorageStore.list() requires the StorageAdapter to implement getAllKeys(). " +
-          "Add getAllKeys() to your custom adapter or use the built-in localStorage/memory backends."
-      );
-    }
-    try {
-      return this.storage
-        .getAllKeys()
-        .filter((k) => k.startsWith(this.prefix))
-        .map((k) => decodeURIComponent(k.slice(this.prefix.length)));
-    } catch (err) {
-      throw err instanceof Error ? err : new Error(String(err));
-    }
-  }
-
-  /**
-   * Removes every entry stored under this store's prefix.
-   */
-  async clear(): Promise<void> {
-    const keys = await this.list();
-    for (const key of keys) {
-      await this.delete(key);
-    }
+export class LocalStorageStore extends KeyValueStore {
+  constructor({ prefix, storage }: LocalStorageStoreOptions = {}) {
+    // Only when the caller left it out: `null` asks for memory.
+    if (storage === undefined && localStorageIsUsable()) storage = browserStorage();
+    super(
+      "LocalStorageStore",
+      "the StorageAdapter to implement getAllKeys(). " +
+        "Add getAllKeys() to your custom adapter or use the built-in localStorage/memory backends.",
+      storage ?? createMemoryStorage(),
+      prefix
+    );
   }
 }

@@ -8,7 +8,7 @@ npm workspaces. All publishable packages in `packages/`, demo apps in `apps/`.
 
 | Package | Path | Notes |
 |---|---|---|
-| `@daltonr/pathwrite-core` | `packages/core` | Zero-dep engine, single source file `src/index.ts` |
+| `@daltonr/pathwrite-core` | `packages/core` | Zero-dep engine in `src/index.ts`; `defineServices` in `src/services.ts` |
 | `@daltonr/pathwrite-react` | `packages/react-adapter` | `usePath()` hook, `PathShell` component |
 | `@daltonr/pathwrite-angular` | `packages/angular-adapter` | `PathFacade` injectable, RxJS + signals |
 | `@daltonr/pathwrite-vue` | `packages/vue-adapter` | `usePath()` composable |

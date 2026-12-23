@@ -6,6 +6,10 @@ const workspaceRoot = path.resolve(projectRoot, "../../..");
 
 const config = getDefaultConfig(projectRoot);
 
+const packagesRoot = path.join(workspaceRoot, "packages") + path.sep;
+const isPackageSource = (file) =>
+  file.startsWith(packagesRoot) && file.slice(packagesRoot.length).split(path.sep)[1] === "src";
+
 // Watch workspace packages so Metro picks up live source changes
 config.watchFolders = [workspaceRoot];
 
@@ -51,6 +55,13 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     } catch {
       // Module not found in app — fall through to normal resolution
     }
+  }
+  // The tsconfig `paths` point at our packages' TypeScript source, so that edits
+  // show without a build. TypeScript imports a neighbouring file by the name it
+  // has once built ("./services.js" for services.ts), which Metro cannot follow.
+  // Apps load the built packages, where the .js file exists.
+  if (/^\.{1,2}\/.*\.js$/.test(moduleName) && isPackageSource(context.originModulePath)) {
+    return context.resolveRequest(context, moduleName.slice(0, -".js".length), platform);
   }
   return context.resolveRequest(context, moduleName, platform);
 };

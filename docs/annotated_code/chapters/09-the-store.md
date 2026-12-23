@@ -9,9 +9,9 @@ A store is anything with these:
 ```source packages/core/src/index.ts PathStore
 ```
 
-Three are supplied. `LocalStorageStore` uses the browser, `AsyncStorageStore` uses the same kind of storage on a phone, and `HttpStore` talks to a server. The first two are almost the same class, and short:
+Three are supplied. `LocalStorageStore` uses the browser, `AsyncStorageStore` uses the same kind of storage on a phone, and `HttpStore` talks to a server. The first two differ only in where the storage comes from, so they share one short class:
 
-```source packages/store/src/local-store.ts LocalStorageStore.load
+```source packages/store/src/key-value-store.ts KeyValueStore.load
 ```
 
 The important part is the error it throws.
@@ -103,14 +103,14 @@ The `finally` matters. Without it, a finished request would leave behind a timer
 
 ## Services
 
-The engine's file holds one more helper, `defineServices`, which has nothing to do with paths. Steps often load the same reference data, such as a list of roles or countries, and this wraps those functions with a cache and retries:
+The core package holds one more helper, `defineServices`, in a file of its own. It has nothing to do with paths. Steps often load the same reference data, such as a list of roles or countries, and this wraps those functions with a cache and retries:
 
 ```example services
 ```
 
 Two calls at once made one request between them, which failed and was tried again. The later call made none.
 
-```source packages/core/src/index.ts defineServices
+```source packages/core/src/services.ts defineServices
 from: async function callMethod(
 to: if (inFlight.has(key)) return inFlight.get(key);
 ```

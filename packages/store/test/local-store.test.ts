@@ -57,6 +57,23 @@ describe("LocalStorageStore — core operations", () => {
     expect(loaded).toEqual(mockState);
   });
 
+  it("save and delete reach the storage before they return", () => {
+    // Nothing waits for a save made as the page closes, so it must not be
+    // put off: the write has to have happened by the time the call is made.
+    const backend = new Map<string, string>();
+    const store = new LocalStorageStore({
+      storage: {
+        getItem: (k) => backend.get(k) ?? null,
+        setItem: (k, v) => void backend.set(k, v),
+        removeItem: (k) => void backend.delete(k),
+      },
+    });
+    void store.save("k", mockState);
+    expect(backend.size).toBe(1);
+    void store.delete("k");
+    expect(backend.size).toBe(0);
+  });
+
   it("load returns null for a key that was never saved", async () => {
     const store = new LocalStorageStore();
     const result = await store.load("nonexistent");
