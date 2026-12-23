@@ -33,7 +33,7 @@ The build fails if a name or text no longer matches, or if any listing or output
 - [x] 1. What the engine remembers
 - [x] 2. One press of Next
 - [x] 3. When it goes wrong
-- [ ] 4. Starting, and starting again
+- [x] 4. Starting, and starting again
 - [ ] 5. Back, jumps, skipped steps and choices
 - [ ] 6. Sub-paths
 - [ ] 7. Telling everyone: events, observers and the snapshot

@@ -35,5 +35,6 @@ This is the beginning of the book. These chapters cover the heart of the engine:
 1. **What the engine remembers:** its state, and the view of it that everyone else gets.
 2. **One press of Next:** a navigation from start to finish.
 3. **When it goes wrong:** failure, retry, and work that is overtaken.
+4. **Starting, and starting again:** how a path begins, and how one replaces another.
 
 Later parts will cover the rest of the engine, the store, the framework adapters and some complete demos.

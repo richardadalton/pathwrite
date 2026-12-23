@@ -338,7 +338,7 @@ proven by linting a planted `any` in each of the eight `src` folders.
 ### 10. An annotated code book (after workstream 1) — started
 
 **So far.** `book/` has the build (`npm run book`) and the opening chapters:
-the engine's state, one navigation, and failure. `book/README.md` has the
+the engine's state, one navigation, failure, and starting. `book/README.md` has the
 outline. `npm run book:check` is not in CI yet.
 
 **Why.** The reference docs explain how to use Pathwrite; nothing explains how

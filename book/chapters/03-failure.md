@@ -79,7 +79,7 @@ What this can't do is take back work already under way. If that `onLeave` had se
 
 ## What you can rely on
 
-Together, these two chapters give the engine's basic promises:
+Together, chapters 2 and 3 give the engine's basic promises:
 
 - What you see is always a state the path was really in, never one halfway between two steps.
 - A move that's refused or fails leaves the position and the data as they were.
