@@ -41,7 +41,7 @@ The build fails if a name or text no longer matches, or if any listing or output
 
 **Around the engine**
 
-- [ ] 9. The store
+- [x] 9. The store, and services
 - [ ] 10. The React adapter and its shell, in depth
 - [ ] 11. What differs in Vue, Svelte, Solid, Angular and React Native
 - [ ] 12. How it is tested: scenarios, properties and parity

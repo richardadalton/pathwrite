@@ -30,14 +30,18 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Marked } from "marked";
 import ts from "typescript";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const at = (...parts) => join(root, ...parts);
-const CORE = "packages/core/src/index.ts";
+/** The packages an example may import, and where their source is. */
+const PACKAGES = {
+  "@daltonr/pathwrite-core": "packages/core/src",
+  "@daltonr/pathwrite-store": "packages/store/src",
+};
 const LOCK = at("book/book.lock.json");
 const check = process.argv.includes("--check");
 const accept = process.argv.includes("--accept");
@@ -150,7 +154,7 @@ function sourceExcerpt(file, name, options) {
 }
 
 // ---------------------------------------------------------------------------
-// Examples: real programs, run against the engine's source
+// Examples: real programs, run against the packages' source
 // ---------------------------------------------------------------------------
 
 const exampleFiles = () => readdirSync(at("book/examples")).filter((f) => f.endsWith(".ts"));
@@ -166,7 +170,7 @@ function typeCheckExamples() {
       module: ts.ModuleKind.ES2022,
       moduleResolution: ts.ModuleResolutionKind.Bundler,
       baseUrl: root,
-      paths: { "@daltonr/pathwrite-core": [CORE] },
+      paths: Object.fromEntries(Object.entries(PACKAGES).map(([name, src]) => [name, [`${src}/index.ts`]])),
       types: ["node"],
     }
   );
@@ -179,20 +183,30 @@ function typeCheckExamples() {
 }
 
 const work = mkdtempSync(join(tmpdir(), "pathwrite-book-"));
+writeFileSync(join(work, "package.json"), '{ "type": "module" }');
+const folderOf = (name) => name.split("/")[1];
+/** Transpiles a file into the work folder, pointing its package imports at the transpiled source. */
 const compile = (from, to) => {
   const { outputText } = ts.transpileModule(readFileSync(from, "utf8"), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
   });
-  writeFileSync(join(work, to), outputText.replace(/(["'])@daltonr\/pathwrite-core\1/g, '"./core.mjs"'));
+  const linked = outputText.replace(/(["'])(@daltonr\/[\w-]+)\1/g, (whole, _, name) =>
+    PACKAGES[name] ? JSON.stringify(pathToFileURL(join(work, folderOf(name), "index.js")).href) : whole
+  );
+  mkdirSync(dirname(join(work, to)), { recursive: true });
+  writeFileSync(join(work, to), linked);
 };
+for (const [name, src] of Object.entries(PACKAGES))
+  for (const f of readdirSync(at(src)).filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts")))
+    compile(at(src, f), join(folderOf(name), f.replace(/ts$/, "js")));
 
 const used = new Set();
 function example(name) {
   const file = at("book/examples", `${name}.ts`);
   if (!existsSync(file)) throw new Error(`there is no book/examples/${name}.ts`);
   used.add(`${name}.ts`);
-  compile(file, `${name}.mjs`);
-  const run = spawnSync(process.execPath, [join(work, `${name}.mjs`)], { encoding: "utf8", timeout: 10_000 });
+  compile(file, `${name}.js`);
+  const run = spawnSync(process.execPath, [join(work, `${name}.js`)], { encoding: "utf8", timeout: 10_000 });
   if (run.status !== 0 || run.stderr) throw new Error(`example ${name} failed: ${run.stderr || run.signal}`);
   const code = readFileSync(file, "utf8").trimEnd();
   record(`example ${name}`, code);
@@ -260,7 +274,6 @@ function render(file) {
 
 const version = JSON.parse(readFileSync(at("packages/core/package.json"), "utf8")).version;
 typeCheckExamples();
-compile(at(CORE), "core.mjs");
 const chapters = readdirSync(at("book/chapters"))
   .filter((f) => f.endsWith(".md"))
   .sort()

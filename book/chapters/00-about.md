@@ -40,5 +40,6 @@ This is the beginning of the book. These chapters cover the heart of the engine:
 6. **Sub-paths, and how paths end:** finishing, cancelling, and asking first.
 7. **Telling everyone:** events, observers, and working out a snapshot.
 8. **Saving and restoring:** turning the engine's state into data, and back.
+9. **The store, and services:** when to save, and what to do when it fails.
 
 Later parts will cover the rest of the engine, the store, the framework adapters and some complete demos.
