@@ -1,3 +1,5 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { HttpStore, persistence, restoreOrStart } from "../src/index";
 import type { HttpStoreOptions } from "../src/index";
@@ -1632,4 +1634,43 @@ describe("persistence — flush() while a finished path restarts", () => {
       expect(store.records.get("k")).toMatchObject({ currentStepIndex: 0, data: { name: "" } });
     }
   );
+});
+
+// A real server, because what matters is how fetch() behaves once the headers
+// have arrived and the body has not (B-031).
+describe("HttpStore — a response that stalls part way through its body", () => {
+  let server: Server;
+  let baseUrl: string;
+  let headersSent: Promise<void>;
+
+  beforeEach(async () => {
+    let sent!: () => void;
+    headersSent = new Promise((r) => (sent = r));
+    server = createServer((_req, res) => {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.write('{"version":1,', () => sent()); // and never ends
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+
+  afterEach(async () => {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  });
+
+  it("load() gives up after timeoutMs", async () => {
+    const onError = vi.fn();
+    const store = new HttpStore({ baseUrl, timeoutMs: 100, onError });
+    await expect(store.load("k")).rejects.toThrow(/timed out after 100 ms/);
+    expect(onError).toHaveBeenCalledTimes(1);
+  }, 2000);
+
+  it("load() gives up when the caller's signal aborts", async () => {
+    const ac = new AbortController();
+    const store = new HttpStore({ baseUrl, signal: ac.signal });
+    const loading = store.load("k");
+    void headersSent.then(() => setTimeout(() => ac.abort(new Error("leaving page")), 50));
+    await expect(loading).rejects.toThrow("leaving page");
+  }, 2000);
 });

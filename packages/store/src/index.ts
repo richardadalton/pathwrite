@@ -112,8 +112,16 @@ export class HttpStore implements PathStore {
    * the `timeoutMs` budget applied. The timeout and the external signal are
    * combined into one `AbortSignal`; the timer is cleared when the request
    * settles so it never fires afterwards.
+   *
+   * `handle` deals with the response, and the request has not settled until it
+   * has. `fetch()` resolves when the headers arrive, so a body read after this
+   * returned would have no time limit, and a stalled server would hang it.
    */
-  private async request(url: string, init: RequestInit): Promise<Response> {
+  private async request<T>(
+    url: string,
+    init: RequestInit,
+    handle: (response: Response) => T | Promise<T>
+  ): Promise<T> {
     const { credentials, signal, timeoutMs } = this.options;
     let controller: AbortController | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -140,11 +148,12 @@ export class HttpStore implements PathStore {
       // rejects at once, whatever the fetch implementation does.
       if (controller?.signal.aborted)
         throw controller.signal.reason ?? new Error("HttpStore: request aborted");
-      return await this.options.fetch(url, {
+      const response = await this.options.fetch(url, {
         ...init,
         ...(credentials ? { credentials } : {}),
         ...(controller ? { signal: controller.signal } : {}),
       });
+      return await handle(response);
     } finally {
       if (timer) clearTimeout(timer);
       detach?.();
@@ -154,14 +163,12 @@ export class HttpStore implements PathStore {
   async save(key: string, state: SerializedPathState): Promise<void> {
     try {
       const url = this.options.saveUrl(key);
-      const response = await this.request(url, {
+      const init = {
         method: "PUT",
         headers: await this.buildHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(state),
-      });
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
+      };
+      await this.request(url, init, assertOk);
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
       this.options.onError?.(err, "save", key);
@@ -172,19 +179,18 @@ export class HttpStore implements PathStore {
   async load(key: string): Promise<SerializedPathState | null> {
     try {
       const url = this.options.loadUrl(key);
-      const response = await this.request(url, {
+      const init = {
         method: "GET",
         headers: await this.buildHeaders({ "Content-Type": "application/json" }),
+      };
+      const raw = await this.request(url, init, async (response) => {
+        if (response.status === 404 || response.status === 204) return "";
+        assertOk(response);
+        // Read as text so an empty body ("no record") is distinguishable from a
+        // corrupt one; `json()` would throw the same SyntaxError for both.
+        return typeof response.text === "function" ? response.text() : JSON.stringify(await response.json());
       });
-      if (response.status === 404 || response.status === 204) return null;
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-      // Read as text so an empty body ("no record") is distinguishable from a
-      // corrupt one; `json()` would throw the same SyntaxError for both.
-      const raw =
-        typeof response.text === "function" ? await response.text() : JSON.stringify(await response.json());
-      if (raw.trim() === "") return null;
+      if (raw.trim() === "") return null; // no record
       let parsed: unknown;
       try {
         parsed = JSON.parse(raw);
@@ -209,14 +215,10 @@ export class HttpStore implements PathStore {
   async delete(key: string): Promise<void> {
     try {
       const url = this.options.deleteUrl(key);
-      const response = await this.request(url, {
-        method: "DELETE",
-        headers: await this.buildHeaders({}),
+      const init = { method: "DELETE", headers: await this.buildHeaders({}) };
+      await this.request(url, init, (response) => {
+        if (response.status !== 404) assertOk(response);
       });
-      if (response.status === 404) return;
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
       this.options.onError?.(err, "delete", key);
@@ -549,6 +551,10 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
   };
 
   return observer;
+}
+
+function assertOk(response: Response): void {
+  if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
 }
 
 /**

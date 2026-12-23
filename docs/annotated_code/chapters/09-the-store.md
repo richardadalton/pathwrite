@@ -99,7 +99,7 @@ The interesting part is `request`, which joins two reasons for giving up, the ap
 
 The `finally` matters. Without it, a finished request would leave behind a timer and a listener on the app's signal, one for every save.
 
-The limit covers the wait for a reply to *begin*. Reading the body afterwards isn't covered.
+`fetch` resolves as soon as the headers arrive, before the body has. So the response is read *inside* `request`, by the `handle` function it's given. Read afterwards, it would have no time limit, and a server that stalled half-way through would leave the app waiting for ever.
 
 ## Services
 
