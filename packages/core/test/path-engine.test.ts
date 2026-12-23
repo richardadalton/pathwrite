@@ -816,6 +816,36 @@ describe("PathEngine — sub-paths", () => {
     expect(snap.rootProgress!.steps[2]).toMatchObject({ id: "c", status: "upcoming" });
   });
 
+  it("rootProgress leaves out the root's skipped steps, as the root's own progress does", async () => {
+    const engine = new PathEngine();
+    await engine.start({
+      id: "root",
+      steps: [
+        { id: "a", title: "Alpha" },
+        { id: "skipped", shouldSkip: () => true },
+        { id: "b", title: "Beta", meta: { icon: "b" } },
+        { id: "c", title: "Gamma" },
+      ],
+    });
+    await engine.next();
+    const { stepIndex, stepCount, progress, steps } = engine.snapshot()!;
+    expect({ stepIndex, stepCount, progress }).toEqual({ stepIndex: 1, stepCount: 3, progress: 0.5 });
+    expect(steps.map((s) => [s.id, s.status])).toEqual([
+      ["a", "completed"],
+      ["b", "current"],
+      ["c", "upcoming"],
+    ]);
+
+    await engine.startSubPath(twoStepPath("sub"));
+    expect(engine.snapshot()!.rootProgress).toEqual({
+      pathId: "root",
+      stepIndex,
+      stepCount,
+      progress,
+      steps,
+    });
+  });
+
   it("rootProgress always shows the root path, even when deeply nested", async () => {
     const engine = new PathEngine();
     const root: PathDefinition = {

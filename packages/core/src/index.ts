@@ -1310,46 +1310,9 @@ export class PathEngine<TData extends PathData = PathData> {
     const active = this.activePath;
     const item = this.getCurrentItem(active);
     const effectiveStep = this.getEffectiveStep(active);
-    const { steps } = active.definition;
-
-    // Filter out steps confirmed as skipped during navigation. Steps not yet
-    // evaluated (e.g. on first render) are included optimistically.
-    const visibleSteps = steps.filter((s) => !active.resolvedSkips.has(s.id));
-    const stepCount = visibleSteps.length;
-    const visibleIndex = visibleSteps.findIndex((s) => s.id === item.id);
-    // Fall back to raw index if not found (should not happen in normal use)
-    const effectiveStepIndex = visibleIndex >= 0 ? visibleIndex : active.currentStepIndex;
-
-    // Build rootProgress from the bottom of the stack (the top-level path)
-    let rootProgress: RootProgress | undefined;
-    if (this.pathStack.length > 0) {
-      const root = this.pathStack[0];
-      const rootVisibleSteps = root.definition.steps.filter((s) => !root.resolvedSkips.has(s.id));
-      const rootStepCount = rootVisibleSteps.length;
-      const rootVisibleIndex = rootVisibleSteps.findIndex(
-        (s) => s.id === root.definition.steps[root.currentStepIndex]?.id
-      );
-      const rootEffectiveIndex = rootVisibleIndex >= 0 ? rootVisibleIndex : root.currentStepIndex;
-      rootProgress = {
-        pathId: root.definition.id,
-        stepIndex: rootEffectiveIndex,
-        stepCount: rootStepCount,
-        progress: rootStepCount <= 1 ? 1 : rootEffectiveIndex / (rootStepCount - 1),
-        steps: rootVisibleSteps.map((s, i) => ({
-          id: s.id,
-          title: s.title,
-          meta: s.meta,
-          status:
-            i < rootEffectiveIndex
-              ? ("completed" as const)
-              : i === rootEffectiveIndex
-                ? ("current" as const)
-                : ("upcoming" as const),
-        })),
-      };
-    }
-
     const isCompleted = this._status === "completed";
+    const progress = PathEngine.progressOf(active, isCompleted);
+    const root = this.pathStack[0];
 
     return {
       pathId: active.definition.id,
@@ -1359,24 +1322,13 @@ export class PathEngine<TData extends PathData = PathData> {
       stepTitle: effectiveStep.title ?? item.title,
       stepMeta: effectiveStep.meta ?? item.meta,
       formId: isStepChoice(item) ? effectiveStep.id : undefined,
-      stepIndex: effectiveStepIndex,
-      stepCount,
-      progress: isCompleted ? 1 : stepCount <= 1 ? 1 : effectiveStepIndex / (stepCount - 1),
-      steps: visibleSteps.map((s, i) => ({
-        id: s.id,
-        title: s.title,
-        meta: s.meta,
-        status:
-          isCompleted || i < effectiveStepIndex
-            ? ("completed" as const)
-            : i === effectiveStepIndex
-              ? ("current" as const)
-              : ("upcoming" as const),
-      })),
-      isFirstStep: isCompleted ? false : effectiveStepIndex === 0,
-      isLastStep: isCompleted ? true : effectiveStepIndex === stepCount - 1 && this.pathStack.length === 0,
+      ...progress,
+      isFirstStep: isCompleted ? false : progress.stepIndex === 0,
+      isLastStep: isCompleted
+        ? true
+        : progress.stepIndex === progress.stepCount - 1 && this.pathStack.length === 0,
       nestingLevel: this.pathStack.length,
-      rootProgress,
+      rootProgress: root && { pathId: root.definition.id, ...PathEngine.progressOf(root) },
       status: this._status,
       pending: this._pending,
       error: this._error,
@@ -1390,6 +1342,29 @@ export class PathEngine<TData extends PathData = PathData> {
       isDirty: isCompleted ? false : this.computeIsDirty(active),
       stepEnteredAt: active.stepEnteredAt,
       data: { ...active.data } as TData,
+    };
+  }
+
+  /**
+   * A path's position as the user sees it. Steps known to be skipped are left
+   * out. Steps not yet evaluated (e.g. on first render) are counted.
+   */
+  private static progressOf(path: ActivePath, completed = false): Omit<RootProgress, "pathId"> {
+    const steps = path.definition.steps.filter((s) => !path.resolvedSkips.has(s.id));
+    const currentId = path.definition.steps[path.currentStepIndex]?.id;
+    const visibleIndex = steps.findIndex((s) => s.id === currentId);
+    // Fall back to raw index if not found (should not happen in normal use)
+    const stepIndex = visibleIndex >= 0 ? visibleIndex : path.currentStepIndex;
+    return {
+      stepIndex,
+      stepCount: steps.length,
+      progress: completed || steps.length <= 1 ? 1 : stepIndex / (steps.length - 1),
+      steps: steps.map((s, i) => ({
+        id: s.id,
+        title: s.title,
+        meta: s.meta,
+        status: completed || i < stepIndex ? "completed" : i === stepIndex ? "current" : "upcoming",
+      })),
     };
   }
 
