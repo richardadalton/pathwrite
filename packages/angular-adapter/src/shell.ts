@@ -207,11 +207,13 @@ export class PathShellCompletionDirective {
         class="pw-shell__root-progress"
         *ngIf="!effectiveHideProgress && s.rootProgress && progressLayout !== 'activeOnly'"
       >
-        <div class="pw-shell__steps">
+        <div class="pw-shell__steps" role="list">
           <div
             *ngFor="let step of s.rootProgress!.steps; let i = index; trackBy: trackByStepId"
             class="pw-shell__step"
             [ngClass]="'pw-shell__step--' + step.status"
+            role="listitem"
+            [attr.aria-current]="step.status === 'current' ? 'step' : null"
           >
             <span class="pw-shell__step-dot">{{ step.status === "completed" ? "✓" : i + 1 }}</span>
             <span class="pw-shell__step-label">{{ step.title ?? step.id }}</span>
@@ -238,11 +240,13 @@ export class PathShellCompletionDirective {
             !effectiveHideProgress && (s.stepCount > 1 || s.nestingLevel > 0) && progressLayout !== 'rootOnly'
           "
         >
-          <div class="pw-shell__steps">
+          <div class="pw-shell__steps" role="list">
             <div
               *ngFor="let step of s.steps; let i = index; trackBy: trackByStepId"
               class="pw-shell__step"
               [ngClass]="'pw-shell__step--' + step.status"
+              role="listitem"
+              [attr.aria-current]="step.status === 'current' ? 'step' : null"
             >
               <span class="pw-shell__step-dot">{{ step.status === "completed" ? "✓" : i + 1 }}</span>
               <span class="pw-shell__step-label">{{ step.title ?? step.id }}</span>
@@ -285,44 +289,59 @@ export class PathShellCompletionDirective {
         </div>
 
         <!-- Validation messages — suppressed when validationDisplay="inline" -->
-        <ul
-          class="pw-shell__validation"
+        <div
+          role="alert"
           *ngIf="validationDisplay !== 'inline' && facade.showErrors() && fieldEntries(s).length > 0"
         >
-          <li
-            *ngFor="let entry of fieldEntries(s); trackBy: trackByFieldKey"
-            class="pw-shell__validation-item"
-          >
-            <span *ngIf="entry[0] !== '_'" class="pw-shell__validation-label">{{
-              formatFieldKey(entry[0])
-            }}</span
-            >{{ entry[1] }}
-          </li>
-        </ul>
+          <ul class="pw-shell__validation">
+            <li
+              *ngFor="let entry of fieldEntries(s); trackBy: trackByFieldKey"
+              class="pw-shell__validation-item"
+            >
+              <span *ngIf="entry[0] !== '_'" class="pw-shell__validation-label">{{
+                formatFieldKey(entry[0])
+              }}</span
+              >{{ entry[1] }}
+            </li>
+          </ul>
+        </div>
 
-        <!-- Warning messages — non-blocking, shown immediately (no hasAttemptedNext gate) -->
-        <ul class="pw-shell__warnings" *ngIf="validationDisplay !== 'inline' && warningEntries(s).length > 0">
-          <li
-            *ngFor="let entry of warningEntries(s); trackBy: trackByFieldKey"
-            class="pw-shell__warnings-item"
-          >
-            <span *ngIf="entry[0] !== '_'" class="pw-shell__warnings-label">{{
-              formatFieldKey(entry[0])
-            }}</span
-            >{{ entry[1] }}
-          </li>
-        </ul>
+        <!-- Warning messages — non-blocking, shown immediately (no hasAttemptedNext gate).
+             A polite live region is only read out if it was there before its content,
+             so it is always present. Out of the flow while empty, to take no gap. -->
+        <div
+          role="status"
+          *ngIf="validationDisplay !== 'inline'"
+          [style.position]="warningEntries(s).length > 0 ? null : 'absolute'"
+        >
+          <ul class="pw-shell__warnings" *ngIf="warningEntries(s).length > 0">
+            <li
+              *ngFor="let entry of warningEntries(s); trackBy: trackByFieldKey"
+              class="pw-shell__warnings-item"
+            >
+              <span *ngIf="entry[0] !== '_'" class="pw-shell__warnings-label">{{
+                formatFieldKey(entry[0])
+              }}</span
+              >{{ entry[1] }}
+            </li>
+          </ul>
+        </div>
 
         <!-- Blocking error — guard returned { allowed: false, reason } -->
         <p
           class="pw-shell__blocking-error"
+          role="alert"
           *ngIf="validationDisplay !== 'inline' && facade.showErrors() && s.blockingError"
         >
           {{ s.blockingError }}
         </p>
 
         <!-- Error panel — replaces footer when an async operation has failed -->
-        <div class="pw-shell__error" *ngIf="s.status === 'error' && s.error; else footerOrCustom">
+        <div
+          class="pw-shell__error"
+          role="alert"
+          *ngIf="s.status === 'error' && s.error; else footerOrCustom"
+        >
           <div class="pw-shell__error-title">
             {{ s.error!.retryCount >= 2 ? "Still having trouble." : "Something went wrong." }}
           </div>

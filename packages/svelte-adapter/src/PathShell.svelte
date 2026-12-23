@@ -352,9 +352,13 @@
     <!-- Completion panel: shown after stayOnFinal completion -->
     {#if !effectiveHideProgress && snap.stepCount > 1}
       <div class="pw-shell__header">
-        <div class="pw-shell__steps">
+        <div class="pw-shell__steps" role="list">
           {#each snap.steps as step, i}
-            <div class="pw-shell__step pw-shell__step--{step.status}">
+            <div
+              class="pw-shell__step pw-shell__step--{step.status}"
+              role="listitem"
+              aria-current={step.status === "current" ? "step" : undefined}
+            >
               <span class="pw-shell__step-dot">✓</span>
               <span class="pw-shell__step-label">{step.title ?? step.id}</span>
             </div>
@@ -381,9 +385,13 @@
     <!-- Root progress: persistent top-level bar visible during sub-paths -->
     {#if !effectiveHideProgress && snap.rootProgress && progressLayout !== "activeOnly"}
       <div class="pw-shell__root-progress">
-        <div class="pw-shell__steps">
+        <div class="pw-shell__steps" role="list">
           {#each snap.rootProgress.steps as step, i}
-            <div class="pw-shell__step pw-shell__step--{step.status}">
+            <div
+              class="pw-shell__step pw-shell__step--{step.status}"
+              role="listitem"
+              aria-current={step.status === "current" ? "step" : undefined}
+            >
               <span class="pw-shell__step-dot">
                 {step.status === "completed" ? "✓" : i + 1}
               </span>
@@ -404,9 +412,13 @@
         {@render header(snap)}
       {:else if (snap.stepCount > 1 || snap.nestingLevel > 0) && progressLayout !== "rootOnly"}
         <div class="pw-shell__header">
-          <div class="pw-shell__steps">
+          <div class="pw-shell__steps" role="list">
             {#each snap.steps as step, i}
-              <div class="pw-shell__step pw-shell__step--{step.status}">
+              <div
+                class="pw-shell__step pw-shell__step--{step.status}"
+                role="listitem"
+                aria-current={step.status === "current" ? "step" : undefined}
+              >
                 <span class="pw-shell__step-dot">
                   {step.status === "completed" ? "✓" : i + 1}
                 </span>
@@ -435,36 +447,45 @@
 
     <!-- Validation messages — suppressed when validationDisplay="inline" -->
     {#if validationDisplay !== "inline" && showErrors && Object.keys(snap.fieldErrors).length > 0}
-      <ul class="pw-shell__validation">
-        {#each Object.entries(snap.fieldErrors) as [key, msg]}
-          <li class="pw-shell__validation-item">
-            {#if key !== "_"}<span class="pw-shell__validation-label">{formatFieldKey(key)}</span>{/if}{msg}
-          </li>
-        {/each}
-      </ul>
+      <div role="alert">
+        <ul class="pw-shell__validation">
+          {#each Object.entries(snap.fieldErrors) as [key, msg]}
+            <li class="pw-shell__validation-item">
+              {#if key !== "_"}<span class="pw-shell__validation-label">{formatFieldKey(key)}</span>{/if}{msg}
+            </li>
+          {/each}
+        </ul>
+      </div>
     {/if}
 
-    <!-- Warning messages — non-blocking, shown immediately (no hasAttemptedNext gate) -->
-    {#if validationDisplay !== "inline" && Object.keys(snap.fieldWarnings).length > 0}
-      <ul class="pw-shell__warnings">
-        {#each Object.entries(snap.fieldWarnings) as [key, msg]}
-          <li class="pw-shell__warnings-item">
-            {#if key !== "_"}<span class="pw-shell__warnings-label">{formatFieldKey(key)}</span>{/if}{msg}
-          </li>
-        {/each}
-      </ul>
+    <!-- Warning messages — non-blocking, shown immediately (no hasAttemptedNext gate).
+         A polite live region is only read out if it was there before its content,
+         so it is always present. Out of the flow while empty, to take no gap. -->
+    {#if validationDisplay !== "inline"}
+      {@const hasWarnings = Object.keys(snap.fieldWarnings).length > 0}
+      <div role="status" style:position={hasWarnings ? undefined : "absolute"}>
+        {#if hasWarnings}
+          <ul class="pw-shell__warnings">
+            {#each Object.entries(snap.fieldWarnings) as [key, msg]}
+              <li class="pw-shell__warnings-item">
+                {#if key !== "_"}<span class="pw-shell__warnings-label">{formatFieldKey(key)}</span>{/if}{msg}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
     {/if}
 
     <!-- Blocking error — guard returned { allowed: false, reason } -->
     {#if validationDisplay !== "inline" && showErrors && snap.blockingError}
-      <p class="pw-shell__blocking-error">{snap.blockingError}</p>
+      <p class="pw-shell__blocking-error" role="alert">{snap.blockingError}</p>
     {/if}
 
     <!-- Error panel: replaces footer when an async operation has failed -->
     {#if snap.status === "error" && snap.error}
       {@const err = snap.error}
       {@const escalated = err.retryCount >= 2}
-      <div class="pw-shell__error">
+      <div class="pw-shell__error" role="alert">
         <div class="pw-shell__error-title">
           {escalated ? "Still having trouble." : "Something went wrong."}
         </div>

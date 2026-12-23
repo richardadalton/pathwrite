@@ -11,6 +11,7 @@
       "#test-utils/scenarios": ["test-utils/scenarios.ts"],
       "#test-utils/parity": ["test-utils/parity.ts"],
       "#test-utils/shell-safety": ["test-utils/shell-safety.ts"],
+      "#test-utils/shell-accessibility": ["test-utils/shell-accessibility.ts"],
       "#test-utils/confirm-cancel-shell": ["test-utils/confirm-cancel-shell.ts"],
       "@daltonr/pathwrite-core": ["packages/core/src/index.ts"],
       "@daltonr/pathwrite-solid": ["packages/solid-adapter/src/index.tsx"]

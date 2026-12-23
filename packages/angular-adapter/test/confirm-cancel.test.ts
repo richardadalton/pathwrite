@@ -13,6 +13,7 @@ import {
 import type { PathDefinition, PathEngine } from "@daltonr/pathwrite-core";
 import { CONFIRM_STEP_KEYS, describeConfirmCancel } from "#test-utils/confirm-cancel-shell";
 import type { ConfirmShellDriver, ConfirmShellProps } from "#test-utils/confirm-cancel-shell";
+import { describeShellAccessibility } from "#test-utils/shell-accessibility";
 import { STEP_ATTR } from "#test-utils/shell-safety";
 import { usePathContext } from "../src/index";
 import { PathShellComponent, PathShellFooterDirective, PathStepDirective } from "../src/shell";
@@ -94,3 +95,4 @@ function driver(): ConfirmShellDriver {
 }
 
 describeConfirmCancel("Angular", driver);
+describeShellAccessibility("Angular", driver);

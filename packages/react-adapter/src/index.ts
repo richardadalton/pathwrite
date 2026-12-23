@@ -891,6 +891,8 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     Object.entries(snapshot.fieldWarnings).filter(([k]) => !claimedFields.has(k))
   );
 
+  const hasWarnings = Object.keys(summaryWarnings).length > 0;
+
   return createElement(
     InlineFieldsContext.Provider,
     { value: inlineFieldsCtx },
@@ -920,39 +922,53 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
           showErrors &&
           Object.keys(summaryErrors).length > 0 &&
           createElement(
-            "ul",
-            { className: "pw-shell__validation" },
-            ...Object.entries(summaryErrors).map(([key, msg]) =>
-              createElement(
-                "li",
-                { key, className: "pw-shell__validation-item" },
-                key !== "_" &&
-                  createElement("span", { className: "pw-shell__validation-label" }, formatFieldKey(key)),
-                msg
+            "div",
+            { role: "alert" },
+            createElement(
+              "ul",
+              { className: "pw-shell__validation" },
+              ...Object.entries(summaryErrors).map(([key, msg]) =>
+                createElement(
+                  "li",
+                  { key, className: "pw-shell__validation-item" },
+                  key !== "_" &&
+                    createElement("span", { className: "pw-shell__validation-label" }, formatFieldKey(key)),
+                  msg
+                )
               )
             )
           ),
-        // Warning messages — non-blocking, shown immediately (no hasAttemptedNext gate)
+        // Warning messages — non-blocking, shown immediately (no hasAttemptedNext gate).
+        // A polite live region is only read out if it was there before its content,
+        // so it is always present. Out of the flow while empty, to take no gap.
         validationDisplay !== "inline" &&
-          Object.keys(summaryWarnings).length > 0 &&
           createElement(
-            "ul",
-            { className: "pw-shell__warnings" },
-            ...Object.entries(summaryWarnings).map(([key, msg]) =>
+            "div",
+            { role: "status", style: hasWarnings ? undefined : { position: "absolute" } },
+            hasWarnings &&
               createElement(
-                "li",
-                { key, className: "pw-shell__warnings-item" },
-                key !== "_" &&
-                  createElement("span", { className: "pw-shell__warnings-label" }, formatFieldKey(key)),
-                msg
+                "ul",
+                { className: "pw-shell__warnings" },
+                ...Object.entries(summaryWarnings).map(([key, msg]) =>
+                  createElement(
+                    "li",
+                    { key, className: "pw-shell__warnings-item" },
+                    key !== "_" &&
+                      createElement("span", { className: "pw-shell__warnings-label" }, formatFieldKey(key)),
+                    msg
+                  )
+                )
               )
-            )
           ),
         // Blocking error — guard returned { allowed: false, reason }
         validationDisplay !== "inline" &&
           showErrors &&
           snapshot.blockingError &&
-          createElement("p", { className: "pw-shell__blocking-error" }, snapshot.blockingError),
+          createElement(
+            "p",
+            { className: "pw-shell__blocking-error", role: "alert" },
+            snapshot.blockingError
+          ),
         // Error panel — replaces footer when an async operation has failed
         snapshot.status === "error" && snapshot.error
           ? defaultErrorPanel(snapshot, actions)
@@ -995,13 +1011,15 @@ function defaultRootProgress(root: RootProgress): ReactElement {
     { className: "pw-shell__root-progress" },
     createElement(
       "div",
-      { className: "pw-shell__steps" },
+      { className: "pw-shell__steps", role: "list" },
       ...root.steps.map((step, i) =>
         createElement(
           "div",
           {
             key: step.id,
             className: cls("pw-shell__step", `pw-shell__step--${step.status}`),
+            role: "listitem",
+            "aria-current": step.status === "current" ? "step" : undefined,
           },
           createElement(
             "span",
@@ -1033,13 +1051,15 @@ function defaultHeader(snapshot: PathSnapshot): ReactElement {
     { className: "pw-shell__header" },
     createElement(
       "div",
-      { className: "pw-shell__steps" },
+      { className: "pw-shell__steps", role: "list" },
       ...snapshot.steps.map((step, i) =>
         createElement(
           "div",
           {
             key: step.id,
             className: cls("pw-shell__step", `pw-shell__step--${step.status}`),
+            role: "listitem",
+            "aria-current": step.status === "current" ? "step" : undefined,
           },
           createElement(
             "span",
@@ -1074,7 +1094,7 @@ function defaultErrorPanel(snapshot: PathSnapshot, actions: PathShellActions): R
 
   return createElement(
     "div",
-    { className: "pw-shell__error" },
+    { className: "pw-shell__error", role: "alert" },
     createElement("div", { className: "pw-shell__error-title" }, title),
     createElement(
       "div",
