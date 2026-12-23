@@ -134,7 +134,7 @@ It also returns `showErrors`, a computed ref: whether to show field errors now. 
 | `layout` | `"wizard" \| "form" \| "auto" \| "tabs"` | `"auto"` | `"wizard"`: Back on left, Cancel+Submit on right. `"form"`: Cancel on left, Submit on right, no Back. `"tabs"`: No progress header or footer — for tabbed interfaces. `"auto"` picks `"form"` for single-step paths. |
 | `validationDisplay` | `"summary" \| "inline" \| "both"` | `"summary"` | Where `fieldErrors` are rendered. `"inline"` suppresses the shell's list so step components can render errors themselves. |
 | `progressLayout` | `"merged" \| "split" \| "rootOnly" \| "activeOnly"` | `"merged"` | How the root and sub-path progress bars are arranged while a sub-path is active. |
-| `services` | `object \| null` | `null` | Services object made available to slot components via `usePathContext<TData, TServices>().services`. |
+| `services` | `object \| null` | `null` | Services object made available to slot components via `usePathContext<TData, TServices>().services`. It follows the prop, so if the prop can change, read `path.services` where you use it: destructuring takes the value it has at that moment. |
 
 The package README ([packages/vue-adapter/README.md](../../../packages/vue-adapter/README.md)) is the canonical reference for these props. The component also exposes `restart()` on its instance for template refs (see [Resetting the path](#resetting-the-path)).
 

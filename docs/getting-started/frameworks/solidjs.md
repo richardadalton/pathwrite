@@ -130,7 +130,7 @@ It also returns `showErrors`, an accessor: whether to show field errors now. It 
 | `validationDisplay` | `"summary" \| "inline" \| "both"` | `"summary"` | Where `fieldErrors` are rendered. `"inline"` suppresses the shell's list so step components can render errors themselves. |
 | `progressLayout` | `"merged" \| "split" \| "rootOnly" \| "activeOnly"` | `"merged"` | How the root and sub-path progress bars are arranged while a sub-path is active. |
 | `validateWhen` | `boolean` | `false` | While `true` (including already at mount), the shell's summary and its steps show errors before the user attempts Next; step components read `usePathContext().showErrors()`. Bind to the outer snapshot's `hasAttemptedNext` when this shell is nested inside a step of an outer shell. It does not change the engine. |
-| `services` | `object \| null` | `null` | Services object made available to step components via `usePathContext<TData, TServices>().services`. |
+| `services` | `object \| null` | `null` | Services object made available to step components via `usePathContext<TData, TServices>().services`. It follows the prop, so if the prop can change, read `path.services` where you use it: destructuring takes the value it has at that moment. |
 | `class` | `string` | — | Extra CSS class on the root element. |
 | `renderHeader` | `(snapshot: PathSnapshot) => JSX.Element` | — | Replace the default progress header. A custom header is shown even for single-step paths, and hidden under `hideProgress` or `layout="tabs"`. |
 | `renderFooter` | `(snapshot: PathSnapshot, actions: PathShellActions) => JSX.Element` | — | Replace the default navigation footer. See below for `actions`. |

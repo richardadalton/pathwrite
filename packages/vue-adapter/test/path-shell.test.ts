@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick, shallowRef } from "vue";
 import { mount, flushPromises, VueWrapper } from "@vue/test-utils";
-import { PathDefinition, PathEngine, PathSnapshot, RestoreKeyValue } from "@daltonr/pathwrite-core";
+import { PathData, PathDefinition, PathEngine, PathSnapshot, RestoreKeyValue } from "@daltonr/pathwrite-core";
 import { PathShell, PathShellActions, usePathContext } from "../src/index";
 
 // ---------------------------------------------------------------------------
@@ -1094,5 +1094,39 @@ describe("PathShell — busy while a navigation is in flight", () => {
     expect(wrapper.text()).toContain("Content b");
     expect(next().attributes("disabled")).toBeUndefined();
     expect(next().classes()).not.toContain("pw-shell__btn--loading");
+  });
+});
+
+describe("PathShell (Vue) — a changed services prop", () => {
+  it("reaches steps already on screen, and steps shown later", async () => {
+    const services = shallowRef({ name: "first" });
+    const Step = defineComponent({
+      setup() {
+        const path = usePathContext<PathData, { name: string }>();
+        return () => h("p", { class: "svc" }, path.services.name);
+      },
+    });
+    const engine = new PathEngine();
+    await engine.start(threeStepPath());
+    const wrapper = mount(
+      defineComponent({
+        setup: () => () =>
+          h(
+            PathShell,
+            { path: threeStepPath(), engine, services: services.value },
+            { "test:step-a": () => h(Step), "test:step-b": () => h("div", [h(Step)]) }
+          ),
+      })
+    );
+    await settled();
+    expect(wrapper.find(".svc").text()).toBe("first");
+
+    services.value = { name: "second" };
+    await settled();
+    expect(wrapper.find(".svc").text()).toBe("second");
+
+    await engine.next();
+    await settled();
+    expect(wrapper.find(".svc").text()).toBe("second");
   });
 });
