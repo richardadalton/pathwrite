@@ -1,0 +1,39 @@
+# About this book
+
+Pathwrite runs multi-step flows: wizards, checkouts, approvals, claims. The documentation explains how to use it. This book explains **how it works**, by walking through the code that does it.
+
+It is for two kinds of reader: someone about to change Pathwrite, and someone deciding whether to depend on it. You need to be comfortable with TypeScript and promises. You don't need to have used Pathwrite, but it helps to have read the [core concepts](https://github.com/richardadalton/pathwrite/blob/main/docs/getting-started/core-concepts.md).
+
+## Just enough Pathwrite
+
+You describe a flow as a `PathDefinition`: an object with an id and a list of steps. A `PathEngine` runs it. You call `next()`, `previous()` and `setData()`, and read where you are from `snapshot()`.
+
+A step can carry functions, and the engine calls them at set moments:
+
+| Function | When it runs | What it's for |
+|---|---|---|
+| `shouldSkip` | Before a step is entered | Leave the step out |
+| `onEnter` | As the step is entered | Load or prepare data |
+| `fieldErrors` | On every snapshot, and on Next if there is no `canMoveNext` | Say what's wrong with each field |
+| `canMoveNext` | When the user presses Next | Allow or refuse the move |
+| `onLeave` | After the move is allowed | Save, or tidy up |
+
+In this book, `canMoveNext` and `canMovePrevious` are called **guards**, and `onEnter` and `onLeave` are called **hooks**. Most of them can be asynchronous, and that one fact causes most of the engine's difficulty. A guard may be waiting for a server when the user types, presses Back, or closes the page.
+
+## The code is real
+
+Nothing here is a copy. Each listing is read from the source when the book is built, and shows its file and line numbers. The longer comments above each function are left out, because the text around the listing does their job.
+
+The examples are complete programs. They run against the same source each time the book is built, and what you see under "It prints" is what they printed.
+
+If the code behind a passage changes, the build stops until somebody has read that passage again.
+
+## What's here so far
+
+This is the beginning of the book. These chapters cover the heart of the engine:
+
+1. **What the engine remembers:** its state, and the view of it that everyone else gets.
+2. **One press of Next:** a navigation from start to finish.
+3. **When it goes wrong:** failure, retry, and work that is overtaken.
+
+Later parts will cover the rest of the engine, the store, the framework adapters and some complete demos.

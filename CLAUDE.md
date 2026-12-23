@@ -32,6 +32,7 @@ Eight published packages in total. Demo apps and `apps/shared-workflows/*` are w
 - `npm run clean` - Remove dist/ and .tsbuildinfo artifacts
 - `npm run prepublish:check` - Clean, build, test (pre-release gate)
 - `npm run publish:all` - Publish all 8 packages to npm
+- `npm run book` - Build the annotated code book (`book/dist/`, HTML and PDF). Its code is read from the source, so it fails when a listing's code has changed: re-read that passage in `book/chapters/`, then run `npm run book:accept`. `npm run book:check` checks without writing
 - `npm run smoke:demos` - Smoke test all demo app startup scripts (the React Native demo is bundled for iOS, Android and web instead, because Metro reports ready before it builds anything)
 
 Run a single test file: `npx vitest run packages/core/test/path-engine.test.ts`
