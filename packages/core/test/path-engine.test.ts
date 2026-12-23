@@ -4329,6 +4329,21 @@ describe("PathEngine — async guards are not re-invoked on every snapshot", () 
     warnSpy.mockRestore();
   });
 
+  it.each(["fieldErrors", "fieldWarnings"] as const)("names %s when it throws or is async", async (hook) => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const crash = () => {
+      throw new Error("crash");
+    };
+    // The rejection must not escape: vitest fails the run on an unhandled one.
+    for (const fn of [crash, async () => ({}), () => Promise.reject(new Error("offline"))]) {
+      warnSpy.mockClear();
+      await new PathEngine().start({ id: "p", steps: [{ id: "s1", [hook]: fn }] });
+      expect(warnSpy.mock.calls[0][0]).toContain(hook);
+      expect(warnSpy.mock.calls[0][0]).toContain('"s1"');
+    }
+    warnSpy.mockRestore();
+  });
+
   it("detects each async canMovePrevious separately — one detection call per guard", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const guard1 = vi.fn(async () => true as const);

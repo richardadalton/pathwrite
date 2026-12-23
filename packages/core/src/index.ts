@@ -740,6 +740,10 @@ type Outcome =
     }
   | { kind: "cancelled" };
 
+function isPromise<T>(value: T | Promise<unknown>): value is Promise<unknown> {
+  return typeof (value as Promise<unknown> | null | undefined)?.then === "function";
+}
+
 /** Thrown to unwind a navigation that outlived a start() / restart(). Never escapes the engine. */
 const STALE = Symbol("stale navigation");
 
@@ -1324,8 +1328,10 @@ export class PathEngine<TData extends PathData = PathData> {
       hasAttemptedNext: active.attemptedNextSteps.has(item.id),
       blockingError: this._blockingError,
       canMovePrevious: isCompleted ? false : this.evaluateGuardSync(effectiveStep.canMovePrevious, active),
-      fieldErrors: isCompleted ? {} : this.evaluateFieldMessagesSync(effectiveStep.fieldErrors, active),
-      fieldWarnings: isCompleted ? {} : this.evaluateFieldMessagesSync(effectiveStep.fieldWarnings, active),
+      fieldErrors: isCompleted ? {} : this.evaluateFieldMessagesSync("fieldErrors", effectiveStep, active),
+      fieldWarnings: isCompleted
+        ? {}
+        : this.evaluateFieldMessagesSync("fieldWarnings", effectiveStep, active),
       isDirty: isCompleted ? false : this.computeIsDirty(active),
       stepEnteredAt: active.stepEnteredAt,
       data: { ...active.data } as TData,
@@ -2072,15 +2078,15 @@ export class PathEngine<TData extends PathData = PathData> {
       // A snapshot reports no errors when this throws or is async. Here that
       // would let the user past a step nobody has checked, so both fail.
       const stepId = this.getCurrentItem(active).id;
-      const errors: unknown = step.fieldErrors(PathEngine.makeCtx(active, stepId));
-      if (typeof (errors as PromiseLike<unknown> | undefined)?.then === "function") {
-        Promise.resolve(errors).catch(() => {});
+      const errors: FieldErrors | Promise<unknown> = step.fieldErrors(PathEngine.makeCtx(active, stepId));
+      if (isPromise(errors)) {
+        errors.catch(() => {});
         throw new Error(
           `fieldErrors must be synchronous, but on step "${stepId}" it returned a promise. ` +
             `Move async checks to canMoveNext.`
         );
       }
-      const allowed = Object.keys(PathEngine.messagesIn(errors as FieldErrors)).length === 0;
+      const allowed = Object.keys(PathEngine.messagesIn(errors)).length === 0;
       return { allowed, reason: null };
     }
     return { allowed: true, reason: null };
@@ -2130,103 +2136,75 @@ export class PathEngine<TData extends PathData = PathData> {
     return { pathId: active.definition.id, stepId, data: { ...active.data }, isFirstEntry };
   }
 
-  /**
-   * Evaluates `canMovePrevious` synchronously for `snapshot.canMovePrevious`,
-   * which the shells disable Back on. An async one cannot be awaited here, so
-   * it reports `true` and warns once.
-   */
-  private evaluateGuardSync(
-    guard: ((ctx: PathStepContext) => GuardResult | Promise<GuardResult>) | undefined,
+  /** For `snapshot.canMovePrevious`, which the shells disable Back on. */
+  private evaluateGuardSync(guard: PathStep["canMovePrevious"], active: ActivePath): boolean {
+    return this.evaluateSync(
+      "guard",
+      guard,
+      active,
+      true,
+      (result) => PathEngine.normaliseGuardResult(result).allowed,
+      `snapshot.canMovePrevious reports true and the shell's Back button stays enabled. ` +
+        `The guard is still enforced when the user navigates.`
+    );
+  }
+
+  /** For `snapshot.fieldErrors` and `snapshot.fieldWarnings`. */
+  private evaluateFieldMessagesSync(
+    name: "fieldErrors" | "fieldWarnings",
+    step: PathStep,
     active: ActivePath
-  ): boolean {
-    if (!guard) return true;
-    // Already known to be async: don't call it again, return the optimistic default.
-    if (this._knownAsyncFns.has(guard)) return true;
-    // Called from inside this very guard: its answer is not known yet.
-    if (this._evaluating.has(guard)) return true;
-    const item = this.getCurrentItem(active);
-    const ctx = PathEngine.makeCtx(active, item.id);
-    this._evaluating.add(guard);
-    try {
-      const result = guard(ctx);
-      if (result === true) return true;
-      if (result && typeof (result as Promise<unknown>).then === "function") {
-        // Async guard detected - remember it so snapshots stop calling it,
-        // suppress the unhandled rejection, return the optimistic default
-        this._knownAsyncFns.add(guard);
-        (result as Promise<unknown>).catch(() => {});
-        console.warn(
-          `[pathwrite] Async guard detected on step "${item.id}" (canMovePrevious). ` +
-            `A snapshot cannot await it, so snapshot.canMovePrevious reports true and the shell's ` +
-            `Back button stays enabled. The guard is still enforced when the user navigates.`
-        );
-        return true;
-      }
-      // `false` or an { allowed, reason? } object returned synchronously
-      return PathEngine.normaliseGuardResult(result as GuardResult).allowed;
-    } catch (err) {
-      console.warn(
-        `[pathwrite] Guard on step "${item.id}" threw an error during snapshot evaluation. ` +
-          `Returning true (allow navigation) as a safe default. ` +
-          `Note: guards are evaluated before onEnter runs on first entry — ` +
-          `ensure guards handle missing/undefined data gracefully.`,
-        err
-      );
-      return true;
-    } finally {
-      this._evaluating.delete(guard);
-    }
+  ): Record<string, string> {
+    return this.evaluateSync(
+      name,
+      step[name],
+      active,
+      {},
+      PathEngine.messagesIn,
+      `It must be synchronous, so snapshot.${name} reports {}.`
+    );
   }
 
   /**
-   * Evaluates a fieldErrors function synchronously for inclusion in the snapshot.
-   * If the hook is absent, returns `{}`.
-   * If the hook returns a `Promise`, returns `{}` (async hooks are not supported in snapshots).
-   * `undefined` values are stripped from the result — only fields with a defined message are included.
+   * Calls one of a step's functions for a snapshot, which cannot wait and must
+   * not fail. If there is no answer to be had, it reports `fallback`.
    *
-   * **Note:** Like guards, `fieldErrors` is evaluated before `onEnter` runs on first
-   * entry. Write it defensively so it does not throw when fields are absent.
+   * Every snapshot does this, including the first, taken before `onEnter` has
+   * run, so the function must cope with data that is not there yet.
    */
-  private evaluateFieldMessagesSync(
-    fn: ((ctx: PathStepContext) => FieldErrors) | undefined,
-    active: ActivePath
-  ): Record<string, string> {
-    if (!fn) return {};
-    // Already known to be async: don't call it again, return the safe default.
-    if (this._knownAsyncFns.has(fn)) return {};
+  private evaluateSync<R, T>(
+    name: string,
+    fn: ((ctx: PathStepContext) => R | Promise<R>) | undefined,
+    active: ActivePath,
+    fallback: T,
+    read: (result: R) => T,
+    ifAsync: string
+  ): T {
+    if (!fn) return fallback;
+    // Already known to be async: don't call it again.
+    if (this._knownAsyncFns.has(fn)) return fallback;
     // Called from inside this very function: its answer is not known yet.
-    if (this._evaluating.has(fn)) return {};
-    const item = this.getCurrentItem(active);
-    const ctx = PathEngine.makeCtx(active, item.id);
+    if (this._evaluating.has(fn)) return fallback;
+    const stepId = this.getCurrentItem(active).id;
     this._evaluating.add(fn);
     try {
-      const result = fn(ctx);
-      if (
-        result &&
-        typeof result === "object" &&
-        typeof (result as unknown as { then?: unknown }).then !== "function"
-      ) {
-        return PathEngine.messagesIn(result);
-      }
-      if (result && typeof (result as unknown as { then?: unknown }).then === "function") {
-        this._knownAsyncFns.add(fn);
-        (result as unknown as Promise<unknown>).catch(() => {});
-        console.warn(
-          `[pathwrite] Async fieldErrors detected on step "${item.id}". ` +
-            `fieldErrors must be synchronous. Returning {} as default. ` +
-            `Use synchronous validation or move async checks to canMoveNext.`
-        );
-      }
-      return {};
+      const result = fn(PathEngine.makeCtx(active, stepId));
+      if (!isPromise(result)) return read(result);
+      // Remember it so snapshots stop calling it, and suppress the unhandled rejection.
+      this._knownAsyncFns.add(fn);
+      result.catch(() => {});
+      console.warn(
+        `[pathwrite] Async ${name} detected on step "${stepId}". A snapshot cannot await it. ${ifAsync}`
+      );
+      return fallback;
     } catch (err) {
       console.warn(
-        `[pathwrite] fieldErrors on step "${item.id}" threw an error during snapshot evaluation. ` +
-          `Returning {} as a safe default. ` +
-          `Note: fieldErrors is evaluated before onEnter runs on first entry — ` +
-          `ensure it handles missing/undefined data gracefully.`,
+        `[pathwrite] The ${name} on step "${stepId}" threw an error during snapshot evaluation. ` +
+          `The snapshot reports ${JSON.stringify(fallback)} instead. ` +
+          `Note: it is called before onEnter runs on first entry, so it must handle missing data.`,
         err
       );
-      return {};
+      return fallback;
     } finally {
       this._evaluating.delete(fn);
     }
