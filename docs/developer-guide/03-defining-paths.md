@@ -112,7 +112,7 @@ The default shell renders `"_"` errors without a field label, in the same positi
 
 #### `fieldErrors` must be synchronous
 
-`fieldErrors` is called during snapshot construction, which is synchronous. If you provide an async function, it will be called but its result will be discarded — the snapshot will show `{}`. If validation depends on asynchronous state (for example, checking email availability), resolve that state separately, store the result in `data` with `setData`, and reference it from a synchronous `fieldErrors`. Async guards are covered in Chapter 5.
+`fieldErrors` is called during snapshot construction, which is synchronous. If you provide an async function, it will be called but its result will be discarded — the snapshot will show `{}`, and Next will fail with an error, because the step was never checked. The same happens if `fieldErrors` throws, for example because it reads data that has not loaded. If validation depends on asynchronous state (for example, checking email availability), resolve that state separately, store the result in `data` with `setData`, and reference it from a synchronous `fieldErrors`. Async guards are covered in Chapter 5.
 
 ### `fieldWarnings` — non-blocking hints
 

@@ -816,6 +816,36 @@ describe("PathEngine — sub-paths", () => {
     expect(snap.rootProgress!.steps[2]).toMatchObject({ id: "c", status: "upcoming" });
   });
 
+  it("rootProgress leaves out the root's skipped steps, as the root's own progress does", async () => {
+    const engine = new PathEngine();
+    await engine.start({
+      id: "root",
+      steps: [
+        { id: "a", title: "Alpha" },
+        { id: "skipped", shouldSkip: () => true },
+        { id: "b", title: "Beta", meta: { icon: "b" } },
+        { id: "c", title: "Gamma" },
+      ],
+    });
+    await engine.next();
+    const { stepIndex, stepCount, progress, steps } = engine.snapshot()!;
+    expect({ stepIndex, stepCount, progress }).toEqual({ stepIndex: 1, stepCount: 3, progress: 0.5 });
+    expect(steps.map((s) => [s.id, s.status])).toEqual([
+      ["a", "completed"],
+      ["b", "current"],
+      ["c", "upcoming"],
+    ]);
+
+    await engine.startSubPath(twoStepPath("sub"));
+    expect(engine.snapshot()!.rootProgress).toEqual({
+      pathId: "root",
+      stepIndex,
+      stepCount,
+      progress,
+      steps,
+    });
+  });
+
   it("rootProgress always shows the root path, even when deeply nested", async () => {
     const engine = new PathEngine();
     const root: PathDefinition = {
@@ -1173,6 +1203,82 @@ describe("PathEngine — fieldErrors", () => {
       steps: [{ id: "step1", fieldErrors: () => Promise.resolve({ name: "Required" }) as any }],
     });
     expect(engine.snapshot()?.fieldErrors).toEqual({});
+  });
+
+  // B-024. A snapshot must survive a fieldErrors it cannot use, so it reports
+  // no errors. Next must not read that as "the step is valid".
+  it.each(["next", "goToStepChecked"] as const)("%s() fails when fieldErrors throws", async (move) => {
+    const engine = new PathEngine();
+    const onLeave = vi.fn();
+    await engine.start(
+      {
+        id: "w",
+        steps: [
+          {
+            id: "step1",
+            fieldErrors: ({ data }) => ({
+              name: (data.user as { name: string }).name ? undefined : "Required",
+            }),
+            onLeave,
+          },
+          { id: "step2" },
+        ],
+      },
+      {}
+    );
+    expect(engine.snapshot()).toMatchObject({ status: "idle", fieldErrors: {} });
+
+    await (move === "next" ? engine.next() : engine.goToStepChecked("step2"));
+    expect(engine.snapshot()).toMatchObject({
+      stepId: "step1",
+      status: "error",
+      error: { action: move, phase: "validating" },
+    });
+    expect(onLeave).not.toHaveBeenCalled();
+
+    await engine.setData("user", { name: "" });
+    await engine.retry();
+    expect(engine.snapshot()).toMatchObject({
+      stepId: "step1",
+      status: "idle",
+      fieldErrors: { name: "Required" },
+    });
+
+    await engine.setData("user", { name: "Ann" });
+    await engine.next();
+    expect(engine.snapshot()?.stepId).toBe("step2");
+  });
+
+  it.each([
+    ["resolves", () => Promise.resolve({})],
+    ["rejects", () => Promise.reject(new Error("offline"))],
+  ])("next() fails when fieldErrors is async and %s", async (_how, fieldErrors) => {
+    const engine = new PathEngine();
+    await engine.start({
+      id: "w",
+      steps: [{ id: "step1", fieldErrors: fieldErrors as any }, { id: "step2" }],
+    });
+    await engine.next();
+    expect(engine.snapshot()).toMatchObject({
+      stepId: "step1",
+      status: "error",
+      error: { phase: "validating" },
+    });
+    expect(engine.snapshot()?.error?.message).toContain("fieldErrors must be synchronous");
+  });
+
+  it("previous() and goToStep() do not run a fieldErrors that throws", async () => {
+    const engine = new PathEngine();
+    const crash = () => {
+      throw new Error("crash");
+    };
+    await engine.start({ id: "w", steps: [{ id: "a" }, { id: "b", fieldErrors: crash }, { id: "c" }] });
+    await engine.next();
+    await engine.goToStep("c");
+    expect(engine.snapshot()).toMatchObject({ stepId: "c", status: "idle" });
+    await engine.goToStep("b");
+    await engine.previous();
+    expect(engine.snapshot()).toMatchObject({ stepId: "a", status: "idle" });
   });
 
   it("updates as navigation moves to a different step", async () => {
@@ -4223,6 +4329,21 @@ describe("PathEngine — async guards are not re-invoked on every snapshot", () 
     warnSpy.mockRestore();
   });
 
+  it.each(["fieldErrors", "fieldWarnings"] as const)("names %s when it throws or is async", async (hook) => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const crash = () => {
+      throw new Error("crash");
+    };
+    // The rejection must not escape: vitest fails the run on an unhandled one.
+    for (const fn of [crash, async () => ({}), () => Promise.reject(new Error("offline"))]) {
+      warnSpy.mockClear();
+      await new PathEngine().start({ id: "p", steps: [{ id: "s1", [hook]: fn }] });
+      expect(warnSpy.mock.calls[0][0]).toContain(hook);
+      expect(warnSpy.mock.calls[0][0]).toContain('"s1"');
+    }
+    warnSpy.mockRestore();
+  });
+
   it("detects each async canMovePrevious separately — one detection call per guard", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const guard1 = vi.fn(async () => true as const);
@@ -5768,7 +5889,7 @@ describe("matchesStrategy — onNext covers the return from a sub-path", () => {
   });
 
   it("still ignores setData, previous and goToStep", () => {
-    for (const cause of ["setData", "previous", "goToStep", "goToStepChecked", "start", "restart"] as const) {
+    for (const cause of ["setData", "previous", "goToStep", "goToStepChecked", "start"] as const) {
       expect(matchesStrategy("onNext", { type: "stateChanged", cause, snapshot: settled })).toBe(false);
     }
   });
@@ -5892,5 +6013,21 @@ describe("PathEngine — every GuardResult form", () => {
     await engine.next();
     expect(engine.snapshot()!.stepId).toBe("a");
     warn.mockRestore();
+  });
+});
+
+describe("PathEngine — jumping to a step that does not exist", () => {
+  it.each(["goToStep", "goToStepChecked"] as const)("%s() throws, and changes nothing", async (jump) => {
+    const engine = new PathEngine();
+    await engine.start(twoStepPath("p"));
+    const before = engine.snapshot();
+    const events: PathEvent[] = [];
+    engine.subscribe((e) => events.push(e));
+
+    expect(() => engine[jump]("nope", { validateOnLeave: true })).toThrow(
+      'Step "nope" not found in path "p".'
+    );
+    expect(events).toEqual([]);
+    expect(engine.snapshot()).toEqual(before);
   });
 });

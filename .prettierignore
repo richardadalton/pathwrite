@@ -8,5 +8,6 @@ coverage/
 package-lock.json
 CHANGELOG.md
 .changeset/
-docs/
+docs/*
+!docs/annotated_code/
 *.md

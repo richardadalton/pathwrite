@@ -53,6 +53,7 @@ Narrative chapters covering everything from the engine's core mental model throu
 | [Development setup](contributing/development-setup.md) | Build, test, run demos |
 | [Publishing](contributing/publishing.md) | Changesets, versioning, npm release |
 | [Architecture](contributing/architecture.md) | Design decisions, why headless, adapter model |
+| [The annotated code](annotated_code/README.md) | A book that explains how Pathwrite works, through its own source |
 
 ## Proposals (not implemented)
 

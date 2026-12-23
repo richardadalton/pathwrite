@@ -151,7 +151,7 @@ Available as `snapshot.rootProgress` when `nestingLevel > 0`. Always reflects th
 | `shouldSkip` | `(ctx) => boolean \| Promise<boolean>` | Evaluated as the engine passes over the step during `start()`, `next()`, and `previous()`. Return `true` to skip it. Confirmed skips are removed from `snapshot.steps` / `stepCount`. Not evaluated by `goToStep()` / `goToStepChecked()`. An async `shouldSkip` works but logs a one-time warning: `stepCount` and `progress` are approximate until the first navigation. |
 | `canMoveNext` | `(ctx) => GuardResult \| Promise<GuardResult>` | Guard run by `next()` (and by `goToStepChecked()` when moving forward). If omitted and `fieldErrors` is defined, the engine derives `canMoveNext` as "no error messages". |
 | `canMovePrevious` | `(ctx) => GuardResult \| Promise<GuardResult>` | Guard run by `previous()` (and by `goToStepChecked()` when moving backward). Defaults to allowed. |
-| `fieldErrors` | `(ctx) => FieldErrors` | Returns field ID → error message for the step. Evaluated synchronously on every snapshot (an async function is treated as `{}`). Surfaces as `snapshot.fieldErrors` with `undefined` values dropped. Use the key `"_"` for form-level messages. |
+| `fieldErrors` | `(ctx) => FieldErrors` | Returns field ID → error message for the step. Evaluated synchronously on every snapshot, where one that throws or is async is reported as `{}`. If the step has no `canMoveNext`, `next()` runs it too, and there one that throws or is async fails the navigation (`status: "error"`). Surfaces as `snapshot.fieldErrors` with `undefined` values dropped. Use the key `"_"` for form-level messages. |
 | `fieldWarnings` | `(ctx) => FieldErrors` | Same shape as `fieldErrors`, but purely advisory — never affects `canMoveNext`. Surfaces as `snapshot.fieldWarnings`. |
 | `onEnter` | `(ctx) => Partial<TData> \| void \| Promise<…>` | Runs when the step is entered (`pending.phase === "entering"`). Return a patch to merge into the data. Use `ctx.isFirstEntry` to avoid overwriting data on re-entry. |
 | `onLeave` | `(ctx) => Partial<TData> \| void \| Promise<…>` | Runs after the guard passes and before the next step is entered (`pending.phase === "leaving"`). Return a patch to merge into the data. |
@@ -240,12 +240,11 @@ type StateChangeCause =
   | "setData"
   | "resetStep"
   | "cancel"
-  | "restart"
   | "suspend"
   | "validate";
 ```
 
-Each value names the public method that triggered the `stateChanged` event. `"complete"` is emitted when the path transitions to `status === "completed"` (i.e. `completionBehaviour: "stayOnFinal"`). It fires before the `completed` event so observers can distinguish the "engine is now in completed state" snapshot from subsequent navigation. `"cancel"` is the cause when a sub-path is cancelled and the parent becomes active again. A navigation re-run via `retry()` carries the cause of the action that was originally issued (`"next"`, `"cancel"`, …) on every event it emits, because it is that action again: observers such as `matchesStrategy("onNext")` pick moves by that cause. `snapshot.error.retryCount` says how many times it has been retried.
+Each value names the public method that triggered the `stateChanged` event, except that `restart()` reports `"start"`. A restart gives the path a new `snapshot.runId`. `"complete"` is emitted when the path transitions to `status === "completed"` (i.e. `completionBehaviour: "stayOnFinal"`). It fires before the `completed` event so observers can distinguish the "engine is now in completed state" snapshot from subsequent navigation. `"cancel"` is the cause when a sub-path is cancelled and the parent becomes active again. A navigation re-run via `retry()` carries the cause of the action that was originally issued (`"next"`, `"cancel"`, …) on every event it emits, because it is that action again: observers such as `matchesStrategy("onNext")` pick moves by that cause. `snapshot.error.retryCount` says how many times it has been retried.
 
 ### Event reference
 
@@ -394,7 +393,7 @@ Use for non-linear transitions such as rejection flows or editorial navigation.
 engine.goToStepChecked(stepId: string, options?: { validateOnLeave?: boolean }): Promise<void>
 ```
 
-Jump to a step by ID while still enforcing the guard. Checks `canMoveNext` when the target step is ahead of the current step, or `canMovePrevious` when it is behind. If the guard blocks, navigation does not occur, `blockingError` is set from the guard's `reason`, and `stateChanged` is still emitted so the UI can react. `shouldSkip` is not evaluated. Returns a rejected promise if the step ID is not found. Emits `stateChanged` with cause `"goToStepChecked"`.
+Jump to a step by ID while still enforcing the guard. Checks `canMoveNext` when the target step is ahead of the current step, or `canMovePrevious` when it is behind. If the guard blocks, navigation does not occur, `blockingError` is set from the guard's `reason`, and `stateChanged` is still emitted so the UI can react. `shouldSkip` is not evaluated. Throws synchronously if the step ID is not found. Emits `stateChanged` with cause `"goToStepChecked"`.
 
 Accepts the same `{ validateOnLeave }` option as `goToStep()`, and targeting the current step behaves the same way (no guard, no hooks, `validateOnLeave` still marks the step attempted).
 
@@ -565,7 +564,6 @@ interface SerializedPathState {
   visitedStepIds: string[];
   attemptedStepIds?: string[];       // drives hasAttemptedNext
   skippedStepIds?: string[];         // drives stepCount / progress until the next navigation
-  subPathMeta?: Record<string, unknown>;
   stepEntryData?: PathData;          // drives resetStep() and isDirty
   stepEnteredAt?: number;
   pathStack: Array<{

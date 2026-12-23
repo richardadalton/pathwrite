@@ -53,7 +53,6 @@ export interface SerializedPathState {
    * counted until the next navigation re-evaluates `shouldSkip`).
    */
   skippedStepIds?: string[];
-  subPathMeta?: Record<string, unknown>;
   stepEntryData?: PathData;
   stepEnteredAt?: number;
   pathStack: Array<{
@@ -532,7 +531,6 @@ export type StateChangeCause =
   | "setData"
   | "resetStep"
   | "cancel"
-  | "restart"
   | "suspend"
   | "validate";
 
@@ -716,12 +714,17 @@ interface Draft {
   gen: number;
   active: ActivePath;
   stack: ActivePath[];
-  /** Draft path → the committed path it was cloned from. */
-  origin: Map<ActivePath, ActivePath>;
-  /** Draft path → its committed data when the draft was opened, to tell what was edited since. */
-  opened: Map<ActivePath, PathData>;
-  /** Draft path → the data keys a hook patched, merged over committed data at commit. */
-  patched: Map<ActivePath, Set<string>>;
+  /** Draft path → what the commit needs to merge it. A path the navigation created has no record. */
+  clones: Map<ActivePath, CloneRecord>;
+}
+
+interface CloneRecord {
+  /** The committed path it was cloned from. */
+  from: ActivePath;
+  /** The committed data at that moment, to tell what was edited since. */
+  dataAtOpen: PathData;
+  /** The data keys a hook patched, merged over committed data at commit. */
+  patched: Set<string>;
 }
 
 /** How a navigation's draft ended, and so what its commit announces. */
@@ -736,6 +739,10 @@ type Outcome =
       behaviour: NonNullable<PathDefinition["completionBehaviour"]>;
     }
   | { kind: "cancelled" };
+
+function isPromise<T>(value: T | Promise<unknown>): value is Promise<unknown> {
+  return typeof (value as Promise<unknown> | null | undefined)?.then === "function";
+}
 
 /** Thrown to unwind a navigation that outlived a start() / restart(). Never escapes the engine. */
 const STALE = Symbol("stale navigation");
@@ -890,9 +897,6 @@ export class PathEngine<TData extends PathData = PathData> {
       visitedStepIds: new Set(state.visitedStepIds),
       attemptedNextSteps: new Set(state.attemptedStepIds ?? []),
       resolvedSkips: new Set(state.skippedStepIds ?? []),
-      // Active path's subPathMeta is not serialized (it's transient metadata
-      // from the parent when this path was started). On restore, it's undefined.
-      subPathMeta: undefined,
       stepEntryData: state.stepEntryData ? { ...state.stepEntryData } : { ...state.data },
       stepEnteredAt: state.stepEnteredAt ?? Date.now(),
     };
@@ -1229,36 +1233,7 @@ export class PathEngine<TData extends PathData = PathData> {
    * surface its errors when the user re-selects the active tab.
    */
   public goToStep(stepId: string, options?: { validateOnLeave?: boolean }): Promise<void> {
-    const active = this.requireActivePath();
-    const targetIndex = active.definition.steps.findIndex((s) => s.id === stepId);
-    if (targetIndex === -1) {
-      throw new Error(`Step "${stepId}" not found in path "${active.definition.id}".`);
-    }
-    if (targetIndex === active.currentStepIndex) {
-      return this._stayOnCurrentStep(active, options, "goToStep");
-    }
-    if (this._busy || this._status === "completed") return Promise.resolve();
-    if (options?.validateOnLeave) active.attemptedNextSteps.add(this.getCurrentItem(active).id);
-    return this._navigate("goToStep", "leaving", "goToStep", (d, phase) =>
-      this.goToOp(d, phase, targetIndex, false)
-    );
-  }
-
-  /**
-   * `goToStep` / `goToStepChecked` targeting the current step. Nothing moves,
-   * but `validateOnLeave` still marks the step attempted (and emits so shells
-   * re-render). Only acts on a settled engine, like every other navigation.
-   */
-  private _stayOnCurrentStep(
-    active: ActivePath,
-    options: { validateOnLeave?: boolean } | undefined,
-    cause: StateChangeCause
-  ): Promise<void> {
-    if (options?.validateOnLeave && !this._busy && this._status !== "completed") {
-      active.attemptedNextSteps.add(this.getCurrentItem(active).id);
-      this.emitStateChanged(cause);
-    }
-    return Promise.resolve();
+    return this.jump("goToStep", stepId, options);
   }
 
   /**
@@ -1274,18 +1249,29 @@ export class PathEngine<TData extends PathData = PathData> {
    * still marks the step attempted.
    */
   public goToStepChecked(stepId: string, options?: { validateOnLeave?: boolean }): Promise<void> {
+    return this.jump("goToStepChecked", stepId, options);
+  }
+
+  private jump(
+    method: "goToStep" | "goToStepChecked",
+    stepId: string,
+    options?: { validateOnLeave?: boolean }
+  ): Promise<void> {
     const active = this.requireActivePath();
     const targetIndex = active.definition.steps.findIndex((s) => s.id === stepId);
     if (targetIndex === -1) {
-      return Promise.reject(new Error(`Step "${stepId}" not found in path "${active.definition.id}".`));
-    }
-    if (targetIndex === active.currentStepIndex) {
-      return this._stayOnCurrentStep(active, options, "goToStepChecked");
+      throw new Error(`Step "${stepId}" not found in path "${active.definition.id}".`);
     }
     if (this._busy || this._status === "completed") return Promise.resolve();
     if (options?.validateOnLeave) active.attemptedNextSteps.add(this.getCurrentItem(active).id);
-    return this._navigate("goToStepChecked", "validating", "goToStepChecked", (d, phase) =>
-      this.goToOp(d, phase, targetIndex, true)
+    if (targetIndex === active.currentStepIndex) {
+      // Nothing moves, but shells need to show the step's errors.
+      if (options?.validateOnLeave) this.emitStateChanged(method);
+      return Promise.resolve();
+    }
+    const checked = method === "goToStepChecked";
+    return this._navigate(method, checked ? "validating" : "leaving", method, (d, phase) =>
+      this.goToOp(d, phase, targetIndex, checked)
     );
   }
 
@@ -1315,46 +1301,9 @@ export class PathEngine<TData extends PathData = PathData> {
     const active = this.activePath;
     const item = this.getCurrentItem(active);
     const effectiveStep = this.getEffectiveStep(active);
-    const { steps } = active.definition;
-
-    // Filter out steps confirmed as skipped during navigation. Steps not yet
-    // evaluated (e.g. on first render) are included optimistically.
-    const visibleSteps = steps.filter((s) => !active.resolvedSkips.has(s.id));
-    const stepCount = visibleSteps.length;
-    const visibleIndex = visibleSteps.findIndex((s) => s.id === item.id);
-    // Fall back to raw index if not found (should not happen in normal use)
-    const effectiveStepIndex = visibleIndex >= 0 ? visibleIndex : active.currentStepIndex;
-
-    // Build rootProgress from the bottom of the stack (the top-level path)
-    let rootProgress: RootProgress | undefined;
-    if (this.pathStack.length > 0) {
-      const root = this.pathStack[0];
-      const rootVisibleSteps = root.definition.steps.filter((s) => !root.resolvedSkips.has(s.id));
-      const rootStepCount = rootVisibleSteps.length;
-      const rootVisibleIndex = rootVisibleSteps.findIndex(
-        (s) => s.id === root.definition.steps[root.currentStepIndex]?.id
-      );
-      const rootEffectiveIndex = rootVisibleIndex >= 0 ? rootVisibleIndex : root.currentStepIndex;
-      rootProgress = {
-        pathId: root.definition.id,
-        stepIndex: rootEffectiveIndex,
-        stepCount: rootStepCount,
-        progress: rootStepCount <= 1 ? 1 : rootEffectiveIndex / (rootStepCount - 1),
-        steps: rootVisibleSteps.map((s, i) => ({
-          id: s.id,
-          title: s.title,
-          meta: s.meta,
-          status:
-            i < rootEffectiveIndex
-              ? ("completed" as const)
-              : i === rootEffectiveIndex
-                ? ("current" as const)
-                : ("upcoming" as const),
-        })),
-      };
-    }
-
     const isCompleted = this._status === "completed";
+    const progress = PathEngine.progressOf(active, isCompleted);
+    const root = this.pathStack[0];
 
     return {
       pathId: active.definition.id,
@@ -1364,24 +1313,13 @@ export class PathEngine<TData extends PathData = PathData> {
       stepTitle: effectiveStep.title ?? item.title,
       stepMeta: effectiveStep.meta ?? item.meta,
       formId: isStepChoice(item) ? effectiveStep.id : undefined,
-      stepIndex: effectiveStepIndex,
-      stepCount,
-      progress: isCompleted ? 1 : stepCount <= 1 ? 1 : effectiveStepIndex / (stepCount - 1),
-      steps: visibleSteps.map((s, i) => ({
-        id: s.id,
-        title: s.title,
-        meta: s.meta,
-        status:
-          isCompleted || i < effectiveStepIndex
-            ? ("completed" as const)
-            : i === effectiveStepIndex
-              ? ("current" as const)
-              : ("upcoming" as const),
-      })),
-      isFirstStep: isCompleted ? false : effectiveStepIndex === 0,
-      isLastStep: isCompleted ? true : effectiveStepIndex === stepCount - 1 && this.pathStack.length === 0,
+      ...progress,
+      isFirstStep: isCompleted ? false : progress.stepIndex === 0,
+      isLastStep: isCompleted
+        ? true
+        : progress.stepIndex === progress.stepCount - 1 && this.pathStack.length === 0,
       nestingLevel: this.pathStack.length,
-      rootProgress,
+      rootProgress: root && { pathId: root.definition.id, ...PathEngine.progressOf(root) },
       status: this._status,
       pending: this._pending,
       error: this._error,
@@ -1390,11 +1328,36 @@ export class PathEngine<TData extends PathData = PathData> {
       hasAttemptedNext: active.attemptedNextSteps.has(item.id),
       blockingError: this._blockingError,
       canMovePrevious: isCompleted ? false : this.evaluateGuardSync(effectiveStep.canMovePrevious, active),
-      fieldErrors: isCompleted ? {} : this.evaluateFieldMessagesSync(effectiveStep.fieldErrors, active),
-      fieldWarnings: isCompleted ? {} : this.evaluateFieldMessagesSync(effectiveStep.fieldWarnings, active),
+      fieldErrors: isCompleted ? {} : this.evaluateFieldMessagesSync("fieldErrors", effectiveStep, active),
+      fieldWarnings: isCompleted
+        ? {}
+        : this.evaluateFieldMessagesSync("fieldWarnings", effectiveStep, active),
       isDirty: isCompleted ? false : this.computeIsDirty(active),
       stepEnteredAt: active.stepEnteredAt,
       data: { ...active.data } as TData,
+    };
+  }
+
+  /**
+   * A path's position as the user sees it. Steps known to be skipped are left
+   * out. Steps not yet evaluated (e.g. on first render) are counted.
+   */
+  private static progressOf(path: ActivePath, completed = false): Omit<RootProgress, "pathId"> {
+    const steps = path.definition.steps.filter((s) => !path.resolvedSkips.has(s.id));
+    const currentId = path.definition.steps[path.currentStepIndex]?.id;
+    const visibleIndex = steps.findIndex((s) => s.id === currentId);
+    // Fall back to raw index if not found (should not happen in normal use)
+    const stepIndex = visibleIndex >= 0 ? visibleIndex : path.currentStepIndex;
+    return {
+      stepIndex,
+      stepCount: steps.length,
+      progress: completed || steps.length <= 1 ? 1 : stepIndex / (steps.length - 1),
+      steps: steps.map((s, i) => ({
+        id: s.id,
+        title: s.title,
+        meta: s.meta,
+        status: completed || i < stepIndex ? "completed" : i === stepIndex ? "current" : "upcoming",
+      })),
     };
   }
 
@@ -1568,8 +1531,7 @@ export class PathEngine<TData extends PathData = PathData> {
 
   /** Clones the committed path and the stack under it. Hooks run against the clone. */
   private openDraft(): Draft {
-    const origin = new Map<ActivePath, ActivePath>();
-    const opened = new Map<ActivePath, PathData>();
+    const clones: Draft["clones"] = new Map();
     const clone = (p: ActivePath): ActivePath => {
       const c: ActivePath = {
         ...p,
@@ -1580,17 +1542,14 @@ export class PathEngine<TData extends PathData = PathData> {
         stepEntryData: { ...p.stepEntryData },
         subPathMeta: p.subPathMeta ? { ...p.subPathMeta } : undefined,
       };
-      origin.set(c, p);
-      opened.set(c, { ...p.data });
+      clones.set(c, { from: p, dataAtOpen: { ...p.data }, patched: new Set() });
       return c;
     };
     return {
       gen: this._generation,
       active: clone(this.requireActivePath()),
       stack: this.pathStack.map(clone),
-      origin,
-      opened,
-      patched: new Map(),
+      clones,
     };
   }
 
@@ -1625,15 +1584,15 @@ export class PathEngine<TData extends PathData = PathData> {
     }
 
     for (const p of [draft.active, ...draft.stack]) {
-      const from = draft.origin.get(p);
-      if (!from) continue; // a path this navigation created keeps its own data
+      const clone = draft.clones.get(p);
+      if (!clone) continue; // a path this navigation created keeps its own data
       if (outcome.kind === "completed") continue; // keeps what onComplete was given
-      const patched = draft.patched.get(p) ?? new Set<string>();
+      const { from, dataAtOpen, patched } = clone;
       // A new step's entry data was copied from the draft. Bring in what was
       // edited since, so resetStep() on it does not undo what the user typed
       // while it was loading.
       if (p.currentStepIndex !== from.currentStepIndex) {
-        PathEngine.carryEdits(draft.opened.get(p)!, from.data, p.stepEntryData, patched);
+        PathEngine.carryEdits(dataAtOpen, from.data, p.stepEntryData, patched);
       }
       const data = { ...from.data };
       for (const key of patched) PathEngine.setOwn(data, key, p.data[key]);
@@ -2009,11 +1968,10 @@ export class PathEngine<TData extends PathData = PathData> {
   /** Applies a hook's patch to a draft path and records the keys it set, for the commit's merge. */
   private applyPatch(d: Draft, target: ActivePath, patch: Partial<PathData> | void | null | undefined): void {
     if (!patch || typeof patch !== "object") return;
-    let keys = d.patched.get(target);
-    if (!keys) d.patched.set(target, (keys = new Set()));
+    const patched = d.clones.get(target)?.patched;
     for (const key of Object.keys(patch)) {
       PathEngine.setOwn(target.data, key, (patch as Record<string, unknown>)[key]);
-      keys.add(key);
+      patched?.add(key);
     }
   }
 
@@ -2117,7 +2075,18 @@ export class PathEngine<TData extends PathData = PathData> {
       return PathEngine.normaliseGuardResult(result);
     }
     if (step.fieldErrors) {
-      const allowed = Object.keys(this.evaluateFieldMessagesSync(step.fieldErrors, active)).length === 0;
+      // A snapshot reports no errors when this throws or is async. Here that
+      // would let the user past a step nobody has checked, so both fail.
+      const stepId = this.getCurrentItem(active).id;
+      const errors: FieldErrors | Promise<unknown> = step.fieldErrors(PathEngine.makeCtx(active, stepId));
+      if (isPromise(errors)) {
+        errors.catch(() => {});
+        throw new Error(
+          `fieldErrors must be synchronous, but on step "${stepId}" it returned a promise. ` +
+            `Move async checks to canMoveNext.`
+        );
+      }
+      const allowed = Object.keys(PathEngine.messagesIn(errors)).length === 0;
       return { allowed, reason: null };
     }
     return { allowed: true, reason: null };
@@ -2167,112 +2136,87 @@ export class PathEngine<TData extends PathData = PathData> {
     return { pathId: active.definition.id, stepId, data: { ...active.data }, isFirstEntry };
   }
 
-  /**
-   * Evaluates `canMovePrevious` synchronously for `snapshot.canMovePrevious`,
-   * which the shells disable Back on. An async one cannot be awaited here, so
-   * it reports `true` and warns once.
-   */
-  private evaluateGuardSync(
-    guard: ((ctx: PathStepContext) => GuardResult | Promise<GuardResult>) | undefined,
+  /** For `snapshot.canMovePrevious`, which the shells disable Back on. */
+  private evaluateGuardSync(guard: PathStep["canMovePrevious"], active: ActivePath): boolean {
+    return this.evaluateSync(
+      "guard",
+      guard,
+      active,
+      true,
+      (result) => PathEngine.normaliseGuardResult(result).allowed,
+      `snapshot.canMovePrevious reports true and the shell's Back button stays enabled. ` +
+        `The guard is still enforced when the user navigates.`
+    );
+  }
+
+  /** For `snapshot.fieldErrors` and `snapshot.fieldWarnings`. */
+  private evaluateFieldMessagesSync(
+    name: "fieldErrors" | "fieldWarnings",
+    step: PathStep,
     active: ActivePath
-  ): boolean {
-    if (!guard) return true;
-    // Already known to be async: don't call it again, return the optimistic default.
-    if (this._knownAsyncFns.has(guard)) return true;
-    // Called from inside this very guard: its answer is not known yet.
-    if (this._evaluating.has(guard)) return true;
-    const item = this.getCurrentItem(active);
-    const ctx = PathEngine.makeCtx(active, item.id);
-    this._evaluating.add(guard);
-    try {
-      const result = guard(ctx);
-      if (result === true) return true;
-      if (result && typeof (result as Promise<unknown>).then === "function") {
-        // Async guard detected - remember it so snapshots stop calling it,
-        // suppress the unhandled rejection, return the optimistic default
-        this._knownAsyncFns.add(guard);
-        (result as Promise<unknown>).catch(() => {});
-        console.warn(
-          `[pathwrite] Async guard detected on step "${item.id}" (canMovePrevious). ` +
-            `A snapshot cannot await it, so snapshot.canMovePrevious reports true and the shell's ` +
-            `Back button stays enabled. The guard is still enforced when the user navigates.`
-        );
-        return true;
-      }
-      // `false` or an { allowed, reason? } object returned synchronously
-      return PathEngine.normaliseGuardResult(result as GuardResult).allowed;
-    } catch (err) {
-      console.warn(
-        `[pathwrite] Guard on step "${item.id}" threw an error during snapshot evaluation. ` +
-          `Returning true (allow navigation) as a safe default. ` +
-          `Note: guards are evaluated before onEnter runs on first entry — ` +
-          `ensure guards handle missing/undefined data gracefully.`,
-        err
-      );
-      return true;
-    } finally {
-      this._evaluating.delete(guard);
-    }
+  ): Record<string, string> {
+    return this.evaluateSync(
+      name,
+      step[name],
+      active,
+      {},
+      PathEngine.messagesIn,
+      `It must be synchronous, so snapshot.${name} reports {}.`
+    );
   }
 
   /**
-   * Evaluates a fieldErrors function synchronously for inclusion in the snapshot.
-   * If the hook is absent, returns `{}`.
-   * If the hook returns a `Promise`, returns `{}` (async hooks are not supported in snapshots).
-   * `undefined` values are stripped from the result — only fields with a defined message are included.
+   * Calls one of a step's functions for a snapshot, which cannot wait and must
+   * not fail. If there is no answer to be had, it reports `fallback`.
    *
-   * **Note:** Like guards, `fieldErrors` is evaluated before `onEnter` runs on first
-   * entry. Write it defensively so it does not throw when fields are absent.
+   * Every snapshot does this, including the first, taken before `onEnter` has
+   * run, so the function must cope with data that is not there yet.
    */
-  private evaluateFieldMessagesSync(
-    fn: ((ctx: PathStepContext) => FieldErrors) | undefined,
-    active: ActivePath
-  ): Record<string, string> {
-    if (!fn) return {};
-    // Already known to be async: don't call it again, return the safe default.
-    if (this._knownAsyncFns.has(fn)) return {};
+  private evaluateSync<R, T>(
+    name: string,
+    fn: ((ctx: PathStepContext) => R | Promise<R>) | undefined,
+    active: ActivePath,
+    fallback: T,
+    read: (result: R) => T,
+    ifAsync: string
+  ): T {
+    if (!fn) return fallback;
+    // Already known to be async: don't call it again.
+    if (this._knownAsyncFns.has(fn)) return fallback;
     // Called from inside this very function: its answer is not known yet.
-    if (this._evaluating.has(fn)) return {};
-    const item = this.getCurrentItem(active);
-    const ctx = PathEngine.makeCtx(active, item.id);
+    if (this._evaluating.has(fn)) return fallback;
+    const stepId = this.getCurrentItem(active).id;
     this._evaluating.add(fn);
     try {
-      const result = fn(ctx);
-      if (
-        result &&
-        typeof result === "object" &&
-        typeof (result as unknown as { then?: unknown }).then !== "function"
-      ) {
-        const filtered: Record<string, string> = {};
-        for (const [key, val] of Object.entries(result)) {
-          if (val !== undefined && val !== null && val !== "") {
-            filtered[key] = val;
-          }
-        }
-        return filtered;
-      }
-      if (result && typeof (result as unknown as { then?: unknown }).then === "function") {
-        this._knownAsyncFns.add(fn);
-        (result as unknown as Promise<unknown>).catch(() => {});
-        console.warn(
-          `[pathwrite] Async fieldErrors detected on step "${item.id}". ` +
-            `fieldErrors must be synchronous. Returning {} as default. ` +
-            `Use synchronous validation or move async checks to canMoveNext.`
-        );
-      }
-      return {};
+      const result = fn(PathEngine.makeCtx(active, stepId));
+      if (!isPromise(result)) return read(result);
+      // Remember it so snapshots stop calling it, and suppress the unhandled rejection.
+      this._knownAsyncFns.add(fn);
+      result.catch(() => {});
+      console.warn(
+        `[pathwrite] Async ${name} detected on step "${stepId}". A snapshot cannot await it. ${ifAsync}`
+      );
+      return fallback;
     } catch (err) {
       console.warn(
-        `[pathwrite] fieldErrors on step "${item.id}" threw an error during snapshot evaluation. ` +
-          `Returning {} as a safe default. ` +
-          `Note: fieldErrors is evaluated before onEnter runs on first entry — ` +
-          `ensure it handles missing/undefined data gracefully.`,
+        `[pathwrite] The ${name} on step "${stepId}" threw an error during snapshot evaluation. ` +
+          `The snapshot reports ${JSON.stringify(fallback)} instead. ` +
+          `Note: it is called before onEnter runs on first entry, so it must handle missing data.`,
         err
       );
-      return {};
+      return fallback;
     } finally {
       this._evaluating.delete(fn);
     }
+  }
+
+  /** The fields that have a message. A field that is `undefined`, `null` or `""` has none. */
+  private static messagesIn(result: FieldErrors | null | undefined): Record<string, string> {
+    const messages: Record<string, string> = {};
+    for (const [key, val] of Object.entries(result ?? {})) {
+      if (val !== undefined && val !== null && val !== "") messages[key] = val;
+    }
+    return messages;
   }
 
   /**

@@ -53,7 +53,12 @@ The `phase` function is how the operation reports progress. Each call updates `_
 
 This copies the active path and every path on the stack. A sub-path that finishes changes its parent too, so the parent has to be part of the transaction.
 
-It also keeps some records for later: `origin` links each copy to the path it came from, `opened` holds the data as it was at this moment, and `patched` will collect the names of the fields that hooks set. They're needed because the user can carry on typing while all this is running.
+It also keeps a record about each copy, for the commit to use later:
+
+```source packages/core/src/index.ts CloneRecord
+```
+
+These are needed because the user can carry on typing while all this is running. By the end, the original may hold newer keystrokes, and the copy may hold fields that hooks set. "Making it real", below, shows how the two are combined.
 
 ## What Next does
 
@@ -73,6 +78,8 @@ The guard comes first for a reason. A refused move must have no side effects, so
 ```
 
 If a step has a `canMoveNext`, that decides, **and `fieldErrors` isn't consulted**. If it has only `fieldErrors`, the step can be left when there are none. If it has neither, it can always be left. This surprises people: adding a `canMoveNext` to a step that relied on its `fieldErrors` stops those errors from blocking Next, unless the new guard checks them too.
+
+Most of the `fieldErrors` branch is about functions that don't do their job. One that throws fails the navigation, as a guard that throws does, and so does one that returns a promise. Otherwise the user could leave a step that was never checked.
 
 ## Entering a step
 

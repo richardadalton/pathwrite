@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { HttpStore, persistence, restoreOrStart } from "../src/index";
 import type { HttpStoreOptions } from "../src/index";
-import type { SerializedPathState, PathDefinition } from "@daltonr/pathwrite-core";
+import type { SerializedPathState, PathDefinition, StateChangeCause } from "@daltonr/pathwrite-core";
 import { PathEngine } from "@daltonr/pathwrite-core";
 
 // ---------------------------------------------------------------------------
@@ -175,10 +175,7 @@ describe("persistence", () => {
     return { exportState: () => state } as unknown as PathEngine;
   }
 
-  type Cause =
-    "start" | "next" | "previous" | "goToStep" | "goToStepChecked" | "setData" | "cancel" | "restart";
-
-  function stateChanged(cause: Cause, busy = false) {
+  function stateChanged(cause: StateChangeCause, busy = false) {
     return {
       type: "stateChanged" as const,
       cause,

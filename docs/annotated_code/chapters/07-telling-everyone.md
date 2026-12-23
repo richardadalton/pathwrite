@@ -36,18 +36,20 @@ When two events belong together, such as the final `stateChanged` and `completed
 
 Chapter 1 showed that a snapshot calls some of the app's functions: `fieldErrors`, `fieldWarnings` and `canMovePrevious`. That needs care. A snapshot is taken on every keystroke and can't wait for a promise, and it must never fail.
 
-```source packages/core/src/index.ts PathEngine.evaluateGuardSync
+All three go through one method. `fallback` is what the snapshot says when there's no answer: `true` for `canMovePrevious`, and no messages for the other two.
+
+```source packages/core/src/index.ts PathEngine.evaluateSync
 ```
 
 Read it as a list of things that can go wrong:
 
-- **The guard is asynchronous.** The only way to find out is to call it once. After that it's remembered in `_knownAsyncFns` and not called again, because a guard that asks a server mustn't do so on every keystroke. The snapshot says "yes, you can go back", and the real answer comes when the user tries.
-- **The guard reads the snapshot itself.** That would call the guard again, and so on for ever. `_evaluating` notices and breaks the circle.
-- **The guard throws.** Often it's because some data hasn't loaded yet. The snapshot reports a warning and carries on.
+- **The function is asynchronous.** The only way to find out is to call it once. After that it's remembered in `_knownAsyncFns` and not called again, because a function that asks a server mustn't do so on every keystroke. For `canMovePrevious`, the snapshot says "yes, you can go back", and the real answer comes when the user tries.
+- **The function reads the snapshot itself.** That would call the function again, and so on for ever. `_evaluating` notices and breaks the circle.
+- **The function throws.** Often it's because some data hasn't loaded yet. The snapshot reports a warning and carries on.
 
-In each case the snapshot is optimistic. That's right for drawing a screen, since a Back button that's wrongly enabled is still checked when it's pressed. `evaluateFieldMessagesSync` follows the same rules for `fieldErrors`, and answers "no errors" when it can't tell.
+In each case the snapshot is optimistic. That's right for drawing a screen, since a Back button that's wrongly enabled is still checked when it's pressed.
 
-There's a catch. When a step has no `canMoveNext`, pressing Next uses that same tolerant function to decide. So today, **a `fieldErrors` function that throws doesn't block the step.** Write it so that it can cope with missing data.
+**Next isn't so forgiving.** When a step has no `canMoveNext`, pressing Next calls `fieldErrors` to decide (chapter 2 has the code). There, "no errors" would let the user past a step that nobody has checked. So a `fieldErrors` that throws, or returns a promise, makes Next fail, and the user stays where they are.
 
 ## Two ways to listen
 

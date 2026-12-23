@@ -41,13 +41,17 @@ Between those two moves, the snapshot still said "2 of 2", although the data alr
 
 Tabs, "Edit" links on a review page and clickable progress bars all need to go straight to a step.
 
-```source packages/core/src/index.ts PathEngine.goToStep
+There are two methods for it, `goToStep()` and `goToStepChecked()`. Both are one line that calls `jump`:
+
+```source packages/core/src/index.ts PathEngine.jump
 ```
+
+A step id that doesn't exist is a mistake in the app's code, so it throws there and then instead of becoming an error for the user to retry. Jumping to the step you're already on moves nothing and runs no hooks.
 
 ```source packages/core/src/index.ts PathEngine.goToOp
 ```
 
-There are two versions, and the difference is the `checked` flag:
+The difference between the two is the `checked` flag:
 
 - **`goToStep()`** asks nothing. It runs `onLeave` and `onEnter`, but no guard.
 - **`goToStepChecked()`** asks the guard of the step being *left*: `canMoveNext` when going forward, `canMovePrevious` when going back.
