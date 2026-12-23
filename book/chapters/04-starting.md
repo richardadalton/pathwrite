@@ -59,7 +59,19 @@ The cost is that a first step can be on screen before its data has arrived. If y
 
 **Every step is skipped.** There's nothing to show, but the path isn't broken. The engine points at the last step, so that a snapshot has something to describe, and completes the path. `onComplete` runs as usual.
 
-**`shouldSkip` throws.** This is the `catch` block above, and it doesn't behave like other failures. The path is installed at the step it had reached, and the promise from `start()` is rejected with the error. But `snapshot.error` stays empty, and there's nothing for `retry()` to run. The same mistake during a press of Next gives an ordinary error with a retry. So if a `shouldSkip` near the start of your path can fail, handle the rejection from `start()` yourself.
+**`shouldSkip` throws.** This is the `catch` block above. The engine can't tell whether the step applies, but it has to show something, so it installs the path at that step and hands the error to `_fail`, from chapter 3. The user sees the step with an error, and its `onEnter` hasn't run.
+
+Retrying needs a little code of its own, because the entry navigation above assumes the first step has been found:
+
+```source packages/core/src/index.ts PathEngine.findFirstStepOp
+```
+
+It goes back to the beginning and asks every step again. The user may have changed some data since the failure, so an earlier answer might no longer hold.
+
+```example skip-fails
+```
+
+The promise from `start()` resolves, even though the start failed. As with `next()`, the failure is in the snapshot, not in a rejection.
 
 ## Starting twice
 
