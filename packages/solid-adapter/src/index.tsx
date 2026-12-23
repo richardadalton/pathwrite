@@ -89,7 +89,7 @@ export interface UsePathReturn<TData extends PathData = PathData> {
   /**
    * Tear down any active path (without firing hooks) and immediately restart
    * the root path with the `initialData` from the original `start()` call.
-   * Takes no arguments; rejects if the engine has never been started.
+   * Takes no arguments; throws if the engine has never been started.
    * Use for "Start over" / retry flows without remounting the component.
    */
   restart: () => Promise<void>;

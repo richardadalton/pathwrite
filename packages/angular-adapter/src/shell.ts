@@ -57,7 +57,7 @@ export interface PathShellActions {
   goToStep: (stepId: string, options?: { validateOnLeave?: boolean }) => Promise<void>;
   goToStepChecked: (stepId: string, options?: { validateOnLeave?: boolean }) => Promise<void>;
   setData: (key: string, value: unknown) => Promise<void>;
-  /** Restart the shell's current path with its current `initialData`. */
+  /** Restart the root path with the `initialData` it was started with. */
   restart: () => Promise<void>;
   /** Re-issue the navigation that set `snapshot.error`, from the start (guards and hooks run again). */
   retry: () => Promise<void>;

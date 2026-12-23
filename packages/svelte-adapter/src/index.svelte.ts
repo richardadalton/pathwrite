@@ -79,7 +79,7 @@ export interface UsePathReturn<TData extends PathData = PathData> {
   /**
    * Tear down any active path (without firing hooks) and immediately restart
    * the root path with the `initialData` from the original `start()` call.
-   * Takes no arguments; rejects if the engine has never been started.
+   * Takes no arguments; throws if the engine has never been started.
    * Use for "Start over" / retry flows without remounting the component.
    */
   restart: () => Promise<void>;
@@ -282,7 +282,7 @@ export interface PathShellActions {
   goToStep: (stepId: string, options?: { validateOnLeave?: boolean }) => Promise<void>;
   goToStepChecked: (stepId: string, options?: { validateOnLeave?: boolean }) => Promise<void>;
   setData: (key: string, value: unknown) => Promise<void>;
-  /** Restart the shell's current path with its current `initialData`. */
+  /** Restart the root path with the `initialData` it was started with. */
   restart: () => Promise<void>;
   /** Re-issue the navigation that set `snapshot.error`, from the start (guards and hooks run again). */
   retry: () => Promise<void>;
@@ -381,7 +381,7 @@ export function getPathContextOrNull<TData extends PathData = PathData, TService
 
 /**
  * Create a two-way binding helper for form inputs.
- * Returns an object with a reactive `value` property.
+ * Returns an object with a read-only reactive `value` and a `set(value)` method.
  *
  * @param getSnapshot - A getter function returning the current snapshot (e.g. `() => path.snapshot`)
  * @param setData - The `setData` function from `usePath()`
@@ -396,7 +396,7 @@ export function getPathContextOrNull<TData extends PathData = PathData, TService
  *   const name = bindData(() => path.snapshot, path.setData, 'name');
  * </script>
  *
- * <input value={name.value} oninput={(e) => name.value = e.target.value} />
+ * <input value={name.value} oninput={(e) => name.set(e.currentTarget.value)} />
  * ```
  */
 export function bindData<TData extends PathData, K extends string & keyof TData>(

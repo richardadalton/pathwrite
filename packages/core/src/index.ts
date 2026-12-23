@@ -755,7 +755,6 @@ export class PathEngine<TData extends PathData = PathData> {
   // TData). Listeners only ever receive this engine's own events.
   private readonly listeners = new Set<(event: PathEvent) => void>();
   private _status: PathStatus = "idle";
-  /** Step IDs on which next() or goToStep({ validateOnLeave }) has been called. Per-step and persistent — does not reset on navigation, only on start()/restart(). */
   /** True after validate() has been called. Global — does not reset on step navigation. Resets on start/restart. */
   private _hasValidated = false;
   /** Blocking message from canMoveNext returning { allowed: false, reason }. Cleared on step entry. */
@@ -966,9 +965,9 @@ export class PathEngine<TData extends PathData = PathData> {
    * lifecycle hooks or emitting `cancelled`, then immediately restarts the same
    * path with the same initial data that was passed to the original `start()` call.
    *
-   * Safe to call at any time — whether a path is running, already completed,
-   * or has never been started. Use this to implement a "Start over" button or
-   * to retry a path after completion without remounting the host component.
+   * Safe to call while a path is running or once it has completed. Use this to
+   * implement a "Start over" button or to retry a path after completion without
+   * remounting the host component.
    *
    * @throws If `restart()` is called before `start()` has ever been called.
    */
@@ -2114,20 +2113,6 @@ export class PathEngine<TData extends PathData = PathData> {
     return { allowed: result.allowed, reason: result.allowed ? null : (result.reason ?? null) };
   }
 
-  /**
-   * Evaluates a guard function synchronously for inclusion in the snapshot.
-   * If the guard is absent, returns `true`.
-   * If the guard returns a `Promise`, returns `true` (optimistic default).
-   *
-   * **Note:** Guards are evaluated on every snapshot, including the very first one
-   * emitted at the start of a path — _before_ `onEnter` has run on that step.
-   * This means `data` will still reflect the `initialData` passed to `start()`.
-   * Write guards defensively (e.g. `(data.name ?? "").trim().length > 0`) so they
-   * do not throw when optional fields are absent on first entry.
-   *
-   * If a guard throws, the error is caught, a `console.warn` is emitted, and the
-   * safe default (`true`) is returned so the UI remains operable.
-   */
   /**
    * Builds the context handed to every step hook, guard, selector and
    * validator: a shallow copy of the path data (so a hook cannot replace a

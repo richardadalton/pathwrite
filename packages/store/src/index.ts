@@ -266,22 +266,6 @@ export interface PersistenceOptions {
 }
 
 /**
- * Returns a `PathObserver` that automatically persists engine state to the
- * provided store based on the chosen strategy.
- *
- * Works with any PathStore — HttpStore, LocalStorageStore, AsyncStorageStore,
- * or a custom implementation.
- *
- * ```typescript
- * const store = new LocalStorageStore();
- * const engine = new PathEngine({
- *   observers: [
- *     persistence({ store, key: "user:123:onboarding", strategy: "onNext" }),
- *   ],
- * });
- * ```
- */
-/**
  * The observer returned by `persistence()`: a `PathObserver` with two extra
  * methods for host components and page-unload handlers.
  */
@@ -305,6 +289,22 @@ export interface PersistenceObserver extends PathObserver {
   dispose(): void;
 }
 
+/**
+ * Returns a `PathObserver` that automatically persists engine state to the
+ * provided store based on the chosen strategy.
+ *
+ * Works with any PathStore — HttpStore, LocalStorageStore, AsyncStorageStore,
+ * or a custom implementation.
+ *
+ * ```typescript
+ * const store = new LocalStorageStore();
+ * const engine = new PathEngine({
+ *   observers: [
+ *     persistence({ store, key: "user:123:onboarding", strategy: "onNext" }),
+ *   ],
+ * });
+ * ```
+ */
 export function persistence(options: PersistenceOptions): PersistenceObserver {
   const strategy = options.strategy ?? "onNext";
   const debounceMs = options.debounceMs ?? 0;

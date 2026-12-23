@@ -94,7 +94,8 @@ export interface UsePathReturn<TData extends PathData = PathData> {
   resetStep: () => Promise<void>;
   /**
    * Tear down any active path (without firing hooks) and immediately restart
-   * the same path with the same initial data. Safe to call at any time.
+   * the root path with the `initialData` from the original `start()` call.
+   * Takes no arguments; throws if the engine has never been started.
    * Use for "Start over" / retry flows without remounting the component.
    */
   restart: () => Promise<void>;
@@ -479,10 +480,6 @@ interface InlineFieldsContextValue {
 const InlineFieldsContext = createContext<InlineFieldsContextValue | null>(null);
 
 // ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
 // Default UI — PathShell
 // ---------------------------------------------------------------------------
 
@@ -629,7 +626,7 @@ export interface PathShellActions {
   goToStep: (stepId: string, options?: { validateOnLeave?: boolean }) => Promise<void>;
   goToStepChecked: (stepId: string, options?: { validateOnLeave?: boolean }) => Promise<void>;
   setData: (key: string, value: unknown) => Promise<void>;
-  /** Restart the shell's current path with its current `initialData`. */
+  /** Restart the root path with the `initialData` it was started with. */
   restart: () => Promise<void>;
   /** Re-issue the navigation that set `snapshot.error`, from the start (guards and hooks run again). See `PathEngine.retry()`. */
   retry: () => Promise<void>;

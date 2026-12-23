@@ -132,7 +132,7 @@ export class PathFacade<TData extends PathData = PathData> implements OnDestroy 
   /**
    * Tears down any active path (without firing lifecycle hooks) and immediately
    * restarts the root path with the `initialData` from the original `start()`
-   * call. Takes no arguments; rejects if the engine has never been started.
+   * call. Takes no arguments; throws if the engine has never been started.
    * Use for "Start over" / retry flows without destroying and re-creating the
    * component that provides this facade.
    */

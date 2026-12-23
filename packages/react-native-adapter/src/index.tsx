@@ -460,6 +460,14 @@ export interface PathShellProps {
 }
 
 /**
+ * A screen-reader label for one progress dot. Rendered, these are just circled
+ * numbers and a tick; announced without a label they are a row of loose digits
+ * with no indication of where the user is.
+ */
+const stepDotLabel = (index: number, total: number, status: string): string =>
+  `Step ${index + 1} of ${total}, ${status}`;
+
+/**
  * Default UI shell for React Native. Renders a progress dot indicator,
  * step content, and navigation buttons.
  *
@@ -475,14 +483,6 @@ export interface PathShellProps {
  * />
  * ```
  */
-/**
- * A screen-reader label for one progress dot. Rendered, these are just circled
- * numbers and a tick; announced without a label they are a row of loose digits
- * with no indication of where the user is.
- */
-const stepDotLabel = (index: number, total: number, status: string): string =>
-  `Step ${index + 1} of ${total}, ${status}`;
-
 export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function PathShell(
   {
     path: pathDef,
