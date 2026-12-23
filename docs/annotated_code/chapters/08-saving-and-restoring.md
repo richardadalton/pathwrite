@@ -52,11 +52,11 @@ No hooks run during a restore. `onEnter` already ran when the user arrived at th
 The last thing `fromState` does is choose the form again for any `StepChoice`:
 
 ```source packages/core/src/index.ts PathEngine.fromState
-from: for (const stackItem of engine.pathStack)
+from: for (const path of [...engine.pathStack
 to: return engine;
 ```
 
-This is strict: if `select` throws here, so does `fromState`. The next chapter shows why that matters.
+`getEffectiveStep` never throws. `select` might depend on something that hasn't loaded yet, and that's no reason to refuse good saved data. If so, the choice is tried again when it's next needed. If it still can't be made when the user presses Next, Next fails and can be retried.
 
 ## Pausing
 

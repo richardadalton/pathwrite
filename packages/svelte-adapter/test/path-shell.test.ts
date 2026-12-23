@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mount, unmount, flushSync } from "svelte";
+import { createRawSnippet, mount, unmount, flushSync } from "svelte";
 import { PathEngine } from "@daltonr/pathwrite-core";
 import type { PathDefinition, RestoreKeyValue } from "@daltonr/pathwrite-core";
 import PathShell from "../src/PathShell.svelte";
@@ -312,5 +312,30 @@ describe("PathShell (Svelte) — busy while a navigation is in flight", () => {
     expect(container.querySelector(".step-b")).not.toBeNull();
     expect(next().disabled).toBe(false);
     expect(next().classList.contains("pw-shell__btn--loading")).toBe(false);
+  });
+});
+
+// The progress options are about the default bars. A header you wrote is yours
+// to hide, as in the other shells.
+describe("PathShell (Svelte) — custom header visibility", () => {
+  const header = createRawSnippet(() => ({ render: () => `<div class="custom-header">Mine</div>` }));
+  const path: PathDefinition = { id: "p", steps: [{ id: "step-a" }, { id: "step-b" }] };
+  const steps = { "p:step-a": StepA, "p:step-b": StepB };
+
+  it.each([
+    [{ progressLayout: "rootOnly" }, true],
+    [{ progressLayout: "activeOnly" }, true],
+    [{ hideProgress: true }, false],
+    [{ layout: "tabs" }, false],
+  ])("with %o, shown: %s", async (props, shown) => {
+    render({ path, steps, header, ...props });
+    await tick();
+    expect(container.querySelector(".custom-header") !== null).toBe(shown);
+  });
+
+  it("rootOnly still hides the default header", async () => {
+    render({ path, steps, progressLayout: "rootOnly" });
+    await tick();
+    expect(container.querySelector(".pw-shell__header")).toBeNull();
   });
 });

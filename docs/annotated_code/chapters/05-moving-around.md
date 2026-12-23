@@ -89,7 +89,7 @@ Everything else in the engine wants to know "which step's guards and hooks apply
 ```source packages/core/src/index.ts PathEngine.getEffectiveStep
 ```
 
-Normally that's the remembered choice, or the plain step. The rest is for the case where nothing was remembered, such as when entering the step failed. `select` is the app's own code, and may throw. If that happened inside `snapshot()`, a bug in one step would stop the whole screen from drawing. So here the engine settles for the first form in the list, while *entering* the step stays strict and reports a proper error.
+Normally that's the remembered choice, or the plain step. The rest is for the case where nothing was remembered, such as when entering the step failed, or a restore couldn't choose. `select` is the app's own code, and may throw. If that happened inside `snapshot()`, a bug in one step would stop the whole screen from drawing. So here the engine settles for the first form in the list, while *entering* the step stays strict and reports a proper error. So does moving forward from it, which uses `requireEffectiveStep`: a stand-in form's guard must not decide whether the user may go on.
 
 Only the choice itself can be skipped. A `shouldSkip` on one of the forms inside it is never asked.
 

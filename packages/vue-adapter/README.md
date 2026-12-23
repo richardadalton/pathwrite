@@ -97,7 +97,7 @@ Step components call `usePathContext()` inside named slots to access engine stat
 | `startSubPath(definition, data?, meta?)` | function | Push a sub-path. `meta` is echoed back to `onSubPathComplete` / `onSubPathCancel`. |
 | `suspend()` | function | Pause the path with intent to return. Emits `suspended`; all state and data are preserved. |
 | `retry()` | function | Re-issue the navigation that set `snapshot.value.error`, from the start: its guard and hooks run again. Increments `retryCount` on repeated failure. No-op when there is no pending error. |
-| `restart()` | function | Tear down the active path without firing hooks and restart the root path with the `initialData` from the original `start()`. Takes no arguments; rejects if nothing has been started. |
+| `restart()` | function | Tear down the active path without firing hooks and restart the root path with the `initialData` from the original `start()`. Takes no arguments; throws if nothing has been started. |
 | `validate()` | function | Set `snapshot.value.hasValidated` without navigating. Triggers all inline field errors simultaneously. Used to validate all tabs in a nested shell at once. |
 
 ---
@@ -128,7 +128,7 @@ Step components call `usePathContext()` inside named slots to access engine stat
 | `layout` | `"wizard" \| "form" \| "auto" \| "tabs"` | `"auto"` | `"wizard"`: Back on left, Cancel+Submit on right. `"form"`: Cancel on left, Submit on right, no Back. `"tabs"`: No progress header or footer — for tabbed interfaces. `"auto"` picks `"form"` for single-step paths. |
 | `validationDisplay` | `"summary" \| "inline" \| "both"` | `"summary"` | Where `fieldErrors` are rendered. Use `"inline"` so slot components render their own errors. |
 | `progressLayout` | `"merged" \| "split" \| "rootOnly" \| "activeOnly"` | `"merged"` | How the root and sub-path progress bars are arranged while a sub-path is active. |
-| `services` | `object \| null` | `null` | Services object available to slot components via `usePathContext<TData, TServices>().services`. |
+| `services` | `object \| null` | `null` | Services object available to slot components via `usePathContext<TData, TServices>().services`. It follows the prop, so if the prop can change, read `path.services` where you use it: destructuring takes the value it has at that moment. |
 
 The component instance exposes `restart()` for template refs (`shellRef.value.restart()`), which restarts the path with its original `initialData` without remounting.
 

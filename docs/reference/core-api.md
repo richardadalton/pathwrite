@@ -323,7 +323,7 @@ If a path is already active (or completed), calling `start()` replaces it — su
 engine.restart(): Promise<void>
 ```
 
-Tear down any active path without firing lifecycle hooks (`onLeave`, `onCancel`, etc.) and restart from step 1 with the original `initialData` that was passed to the most recent `start()` call. Requires `start()` to have been called at least once. Like `start()` over an active path, it keeps the current path on screen with `pending: { action: "start", phase: "entering" }` until the new first step is found. Its `stateChanged` events carry cause `"start"`.
+Tear down any active path without firing lifecycle hooks (`onLeave`, `onCancel`, etc.) and restart from step 1 with the original `initialData` that was passed to the most recent `start()` call. Throws, rather than returning a rejected promise, if `start()` has never been called. Like `start()` over an active path, it keeps the current path on screen with `pending: { action: "start", phase: "entering" }` until the new first step is found. Its `stateChanged` events carry cause `"start"`.
 
 Use for "Start over" and retry flows. Clears `blockingError`, `hasAttemptedNext`, `hasValidated`, `isDirty`, and any pending error / retry. Like `start()`, it is safe to call while a navigation is in flight.
 
@@ -451,7 +451,7 @@ Use it in the "Come back later" escalation once `snapshot.error.retryCount` has 
 engine.retry(): Promise<void>
 ```
 
-Re-issue the navigation that failed (`snapshot.error.action`) when `snapshot.status === "error"`. Clears `snapshot.error`, increments `retryCount`, and runs the navigation again from the start. A failed navigation committed nothing, so its guard and every hook before the failure run again. For example, a `next()` whose target's `onEnter` threw re-runs `canMoveNext`, `onLeave` and `onEnter`. Hooks with side effects must therefore be idempotent. The re-run's phase events, and a repeat failure, carry cause `"retry"`; its commit carries the original action's cause, so a retried `next()` commits with `"next"`. No-op when there is no pending error or while a navigation is pending.
+Re-issue the navigation that failed (`snapshot.error.action`) when `snapshot.status === "error"`. Clears `snapshot.error`, increments `retryCount`, and runs the navigation again from the start. A failed navigation committed nothing, so its guard and every hook before the failure run again. For example, a `next()` whose target's `onEnter` threw re-runs `canMoveNext`, `onLeave` and `onEnter`. Hooks with side effects must therefore be idempotent. Every event of the re-run, including a repeat failure, carries the original action's cause: a retried `next()` reports `"next"`. No-op when there is no pending error or while a navigation is pending.
 
 ---
 

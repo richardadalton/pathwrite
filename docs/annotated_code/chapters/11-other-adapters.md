@@ -29,7 +29,7 @@ from: const onEngineEvent
 to: let unsubscribe
 ```
 
-Only the assignment changes. These three subscribe immediately, while the component is being set up, and not after it has been drawn. That's why they don't have the gap described in the last chapter.
+Only the assignment changes. These three subscribe immediately, while the component is being set up, and not after it has been drawn. That's why they don't have to read the engine again, as React does.
 
 The snapshot is held *shallowly* in all of them: `shallowRef` in Vue, `$state.raw` in Svelte. Both frameworks would otherwise wrap every object inside it to watch for changes, and there's nothing to watch. A snapshot is replaced, never altered.
 
@@ -110,7 +110,7 @@ It writes every field each time, not just the one that changed. The engine annou
 
 ## React Native
 
-The hook is React's, copied, and so it has the same gap. The shell is new, because there's no HTML on a phone. Two parts of it are worth seeing. First, a label for each progress dot:
+The hook is React's, copied. The shell is new, because there's no HTML on a phone. Two parts of it are worth seeing. First, a label for each progress dot:
 
 ```source packages/react-native-adapter/src/index.tsx stepDotLabel
 ```
@@ -130,7 +130,7 @@ Android can be told to watch part of the screen for changes, and iOS can't, so o
 
 The hooks are short, and the differences between them are real. The shells are a different matter. Each decides for itself which progress bars to show, how to lay out the footer, when an error has gone on too long, and what `restoreKey` saves. These aren't framework questions. The answers are the same six times over, typed six times.
 
-They've mostly stayed the same because the tests in the next chapter run against every shell. But not entirely: with `progressLayout="rootOnly"`, Svelte hides a header you wrote yourself, and the others show it. And a mistake in one is usually a mistake in all. The trouble with `restoreKey` and sub-paths will have to be mended in six places.
+They've mostly stayed the same because the tests in the next chapter run against every shell. But they can drift: until this book was written, `progressLayout="rootOnly"` made Svelte hide a header you wrote yourself, and no other shell did. And a mistake in one is usually a mistake in all. The trouble with `restoreKey` and sub-paths will have to be mended in six places.
 
 The cancel question shows a better way. Its rules are in the core package, and each shell just draws the result.
 

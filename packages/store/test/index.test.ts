@@ -1,3 +1,5 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { HttpStore, persistence, restoreOrStart } from "../src/index";
 import type { HttpStoreOptions } from "../src/index";
@@ -777,6 +779,28 @@ describe("restoreOrStart — an unusable record never stops the app starting", (
     expect(r.errors).toHaveLength(1);
     expect(r.errors[0].message).toMatch(/old-name/);
     expect(store.records.has("k")).toBe(false);
+  });
+
+  it("keeps the saved progress when a StepChoice's select throws during the restore", async () => {
+    const store = new MemoryStore();
+    store.records.set("k", good);
+    const choosing: PathDefinition = {
+      id: "p",
+      steps: [
+        { id: "a" },
+        {
+          id: "b",
+          select: () => {
+            throw new Error("not loaded yet");
+          },
+          steps: [{ id: "form" }],
+        },
+      ],
+    };
+    const r = await attempt(store, { path: choosing });
+    expect(r.restored).toBe(true);
+    expect(r.engine.snapshot()).toMatchObject({ stepId: "b", data: { name: "Ada" } });
+    expect(store.records.get("k")).toEqual(good);
   });
 
   it("starts fresh on an unsupported state version", async () => {
@@ -1568,4 +1592,85 @@ describe("HttpStore — credentials, signal and timeout", () => {
     expect(init.signal).toBeUndefined();
     expect(init.credentials).toBeUndefined();
   });
+});
+
+// A restart over a finished path is announced while the old path is still in
+// place, for as long as the new one's first `shouldSkip` takes (B-030).
+describe("persistence — flush() while a finished path restarts", () => {
+  it.each(["onNext", "onEveryChange"] as const)(
+    "does not save the finished path as resumable, and saves the new run (%s)",
+    async (strategy) => {
+      const store = new MemoryStore();
+      let release: (() => void) | null = null;
+      let hold = false;
+      const path: PathDefinition = {
+        id: "p",
+        steps: [
+          {
+            id: "a",
+            shouldSkip: () => (hold ? new Promise<boolean>((r) => (release = () => r(false))) : false),
+          },
+          { id: "b" },
+        ],
+      };
+      const observer = persistence({ store, key: "k", strategy });
+      const engine = new PathEngine({ observers: [observer] });
+      await engine.start(path, { name: "" });
+      await engine.setData("name", "Ada");
+      await engine.next();
+      await engine.next();
+      await observer.flush();
+      expect(engine.snapshot()?.status).toBe("completed");
+      expect(store.records.has("k")).toBe(false);
+
+      hold = true;
+      const restarting = engine.restart();
+      await observer.flush(); // the tab is closing
+      expect(store.records.get("k")).toBeUndefined();
+
+      release!();
+      await restarting;
+      await observer.flush();
+      expect(store.records.get("k")).toMatchObject({ currentStepIndex: 0, data: { name: "" } });
+    }
+  );
+});
+
+// A real server, because what matters is how fetch() behaves once the headers
+// have arrived and the body has not (B-031).
+describe("HttpStore — a response that stalls part way through its body", () => {
+  let server: Server;
+  let baseUrl: string;
+  let headersSent: Promise<void>;
+
+  beforeEach(async () => {
+    let sent!: () => void;
+    headersSent = new Promise((r) => (sent = r));
+    server = createServer((_req, res) => {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.write('{"version":1,', () => sent()); // and never ends
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+
+  afterEach(async () => {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  });
+
+  it("load() gives up after timeoutMs", async () => {
+    const onError = vi.fn();
+    const store = new HttpStore({ baseUrl, timeoutMs: 100, onError });
+    await expect(store.load("k")).rejects.toThrow(/timed out after 100 ms/);
+    expect(onError).toHaveBeenCalledTimes(1);
+  }, 2000);
+
+  it("load() gives up when the caller's signal aborts", async () => {
+    const ac = new AbortController();
+    const store = new HttpStore({ baseUrl, signal: ac.signal });
+    const loading = store.load("k");
+    void headersSent.then(() => setTimeout(() => ac.abort(new Error("leaving page")), 50));
+    await expect(loading).rejects.toThrow("leaving page");
+  }, 2000);
 });

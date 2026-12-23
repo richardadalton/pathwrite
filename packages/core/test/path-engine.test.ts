@@ -3873,6 +3873,103 @@ describe("PathEngine — StepChoice", () => {
     expect(() => engine.snapshot()).not.toThrow();
   });
 
+  describe("a select that fails while a saved path is restored", () => {
+    // What select needs may not have loaded yet, so a failure on restore says
+    // nothing about the saved state. fromState() used to throw, and
+    // restoreOrStart() answered that by deleting the record.
+    function restoredBeforeReady() {
+      const ready = { value: true };
+      const path: PathDefinition = {
+        id: "main",
+        steps: [
+          {
+            id: "contact",
+            select: ({ data }) => {
+              if (!ready.value) throw new Error("not loaded yet");
+              return data.type as string;
+            },
+            steps: [{ id: "individual" }, { id: "company", canMoveNext: ({ data }) => !!data.vat }],
+          } satisfies StepChoice,
+          { id: "done" },
+        ],
+      };
+      const restore = async () => {
+        const first = new PathEngine();
+        await first.start(path, { type: "company", name: "Ada" });
+        ready.value = false;
+        return PathEngine.fromState(first.exportState()!, { main: path });
+      };
+      return { ready, restore, path };
+    }
+
+    it("restores the data and position, and shows the right form once select works", async () => {
+      const { ready, restore } = restoredBeforeReady();
+      const engine = await restore();
+      expect(engine.snapshot()).toMatchObject({
+        stepId: "contact",
+        status: "idle",
+        data: { type: "company", name: "Ada" },
+      });
+      ready.value = true;
+      expect(engine.snapshot()?.formId).toBe("company");
+    });
+
+    it("chooses from the saved data, not from what is typed after the restore", async () => {
+      const { ready, restore } = restoredBeforeReady();
+      const saved = (await restore()).exportState()!;
+      ready.value = true;
+      const engine = PathEngine.fromState(saved, { main: restoredBeforeReady().path });
+      await engine.setData("type", "individual");
+      expect(engine.snapshot()?.formId).toBe("company");
+    });
+
+    it("a finishing sub-path hands its result to the chosen form, or fails and can be retried", async () => {
+      let ready = true;
+      const sub: PathDefinition = { id: "sub", steps: [{ id: "s" }] };
+      const path: PathDefinition = {
+        id: "main",
+        steps: [
+          {
+            id: "contact",
+            select: () => {
+              if (!ready) throw new Error("not loaded yet");
+              return "company";
+            },
+            steps: [{ id: "individual" }, { id: "company", onSubPathComplete: () => ({ got: true }) }],
+          } satisfies StepChoice,
+        ],
+      };
+      const first = new PathEngine();
+      await first.start(path);
+      await first.startSubPath(sub);
+      ready = false;
+      const engine = PathEngine.fromState(first.exportState()!, { main: path, sub });
+
+      await engine.next();
+      expect(engine.snapshot()).toMatchObject({ pathId: "sub", status: "error" });
+      ready = true;
+      await engine.retry();
+      expect(engine.snapshot()).toMatchObject({ pathId: "main", data: { got: true } });
+    });
+
+    it.each([
+      ["next()", (e: PathEngine) => e.next()],
+      ["goToStepChecked()", (e: PathEngine) => e.goToStepChecked("done")],
+    ])("%s does not check a form that was only a stand-in", async (_name, move) => {
+      const { ready, restore } = restoredBeforeReady();
+      const engine = await restore();
+
+      await move(engine);
+      expect(engine.snapshot()).toMatchObject({ stepId: "contact", status: "error" });
+      expect(engine.snapshot()?.error?.message).toMatch(/not loaded yet/);
+
+      ready.value = true;
+      await engine.retry();
+      // "company" was chosen, and its guard wants a VAT number.
+      expect(engine.snapshot()).toMatchObject({ stepId: "contact", formId: "company", status: "idle" });
+    });
+  });
+
   it("uses the inner step's title and meta; falls back to choice title/meta", async () => {
     const engine = new PathEngine();
     await engine.start({
@@ -6029,5 +6126,35 @@ describe("PathEngine — jumping to a step that does not exist", () => {
     );
     expect(events).toEqual([]);
     expect(engine.snapshot()).toEqual(before);
+  });
+});
+
+describe("PathEngine — stepEnteredAt while the first step is entered", () => {
+  it("is the time, not 0, while onEnter runs", async () => {
+    const seen: number[] = [];
+    const engine = new PathEngine();
+    engine.subscribe((e) => {
+      if (e.type === "stateChanged") seen.push(e.snapshot.stepEnteredAt);
+    });
+    const before = Date.now();
+    await engine.start({
+      id: "p",
+      steps: [{ id: "a", onEnter: () => Promise.resolve() }],
+    });
+    expect(seen.length).toBeGreaterThan(1); // one while entering, one after
+    for (const at of seen) expect(at).toBeGreaterThanOrEqual(before);
+  });
+});
+
+describe("PathEngine — isDirty with NaN", () => {
+  it("a field that holds NaN and has not changed is not dirty", async () => {
+    const engine = new PathEngine();
+    await engine.start({ id: "p", steps: [{ id: "a" }] }, { amount: NaN });
+    expect(engine.snapshot()?.isDirty).toBe(false);
+
+    await engine.setData("amount", 5);
+    expect(engine.snapshot()?.isDirty).toBe(true);
+    await engine.setData("amount", NaN);
+    expect(engine.snapshot()?.isDirty).toBe(false);
   });
 });

@@ -71,7 +71,7 @@ Providing `PathFacade` in `providers: [PathFacade]` at the root `AppModule` or a
 | Method | Description |
 |--------|-------------|
 | `start(definition, data?)` | Start or re-start a path. |
-| `restart()` | Tear down any active path (without firing hooks) and restart the root path with the `initialData` from the original `start()`. Takes no arguments; rejects if nothing has been started. |
+| `restart()` | Tear down any active path (without firing hooks) and restart the root path with the `initialData` from the original `start()`. Takes no arguments; throws if nothing has been started. |
 | `startSubPath(definition, data?, meta?)` | Push a sub-path. Requires an active path. `meta` is returned unchanged to `onSubPathComplete` / `onSubPathCancel` on the parent step. |
 | `next()` | Advance one step. Completes the path on the last step. |
 | `previous()` | Go back one step. No-op on the first step of a top-level path. |

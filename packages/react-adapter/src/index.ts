@@ -94,7 +94,8 @@ export interface UsePathReturn<TData extends PathData = PathData> {
   resetStep: () => Promise<void>;
   /**
    * Tear down any active path (without firing hooks) and immediately restart
-   * the same path with the same initial data. Safe to call at any time.
+   * the root path with the `initialData` from the original `start()` call.
+   * Takes no arguments; throws if the engine has never been started.
    * Use for "Start over" / retry flows without remounting the component.
    */
   restart: () => Promise<void>;
@@ -178,8 +179,8 @@ export function usePath<TData extends PathData = PathData>(
   }
 
   const subscribe = useCallback(
-    (callback: () => void) =>
-      engine.subscribe((event) => {
+    (callback: () => void) => {
+      const unsubscribe = engine.subscribe((event) => {
         // Every event updates the snapshot: one that carries a snapshot (stateChanged,
         // resumed) is the engine's committed state, so it is used as is; for any
         // other event, now or added later, the engine is re-read. No event is ever
@@ -188,7 +189,14 @@ export function usePath<TData extends PathData = PathData>(
         snapshotRef.current = "snapshot" in event ? event.snapshot : engine.snapshot();
         onEventRef.current?.(event);
         callback();
-      }),
+      });
+      // React subscribes after the first render, and runs a child's effects
+      // before this one: a step that calls setData() as it mounts has already
+      // changed the engine, and that event was missed. So read it again. React
+      // compares the value once it has subscribed, and re-renders if it differs.
+      snapshotRef.current = engine.snapshot();
+      return unsubscribe;
+    },
     [engine]
   );
 
@@ -472,10 +480,6 @@ interface InlineFieldsContextValue {
 const InlineFieldsContext = createContext<InlineFieldsContextValue | null>(null);
 
 // ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
 // Default UI — PathShell
 // ---------------------------------------------------------------------------
 
@@ -622,7 +626,7 @@ export interface PathShellActions {
   goToStep: (stepId: string, options?: { validateOnLeave?: boolean }) => Promise<void>;
   goToStepChecked: (stepId: string, options?: { validateOnLeave?: boolean }) => Promise<void>;
   setData: (key: string, value: unknown) => Promise<void>;
-  /** Restart the shell's current path with its current `initialData`. */
+  /** Restart the root path with the `initialData` it was started with. */
   restart: () => Promise<void>;
   /** Re-issue the navigation that set `snapshot.error`, from the start (guards and hooks run again). See `PathEngine.retry()`. */
   retry: () => Promise<void>;
@@ -786,15 +790,18 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   const effectiveHideFooter = hideFooter || layout === "tabs";
 
   // Track which fields have been claimed by a <FieldError /> component so
-  // they can be excluded from the summary box automatically.
-  const [claimedFields, setClaimedFields] = useState<Set<string>>(() => new Set());
+  // they can be excluded from the summary box automatically. Counted, because
+  // two of them may show the same field and one may be removed.
+  const [claimedFields, setClaimedFields] = useState<ReadonlyMap<string, number>>(() => new Map());
   const inlineFieldsCtx = useState<InlineFieldsContextValue>(() => ({
-    claim: (field) => setClaimedFields((prev) => new Set([...prev, field])),
+    claim: (field) => setClaimedFields((prev) => new Map(prev).set(field, (prev.get(field) ?? 0) + 1)),
     unclaim: (field) =>
       setClaimedFields((prev) => {
-        const n = new Set(prev);
-        n.delete(field);
-        return n;
+        const next = new Map(prev);
+        const left = (prev.get(field) ?? 0) - 1;
+        if (left > 0) next.set(field, left);
+        else next.delete(field);
+        return next;
       }),
   }))[0];
 

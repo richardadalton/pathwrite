@@ -50,7 +50,7 @@ Creates an isolated path engine instance. The composable automatically unsubscri
 | `goToStepChecked(stepId)` | `function` | Jump to a step by ID, checking the current step's guard first. |
 | `setData(key, value)` | `function` | Update a single data value. When `TData` is specified, `key` and `value` are type-checked against your data shape. |
 | `resetStep()` | `function` | Restore the current step's data to what it was when the step was entered. Emits `stateChanged` with cause `"resetStep"`; no hooks run. |
-| `restart()` | `function` | Tear down any active path (without firing hooks) and restart the root path with the `initialData` from the original `start()`. Takes no arguments; rejects if nothing has been started. |
+| `restart()` | `function` | Tear down any active path (without firing hooks) and restart the root path with the `initialData` from the original `start()`. Takes no arguments; throws if nothing has been started. |
 | `retry()` | `function` | Re-issue the navigation that set `snapshot.value.error`, from the start: its guard and hooks run again. Increments `retryCount` on repeated failure. No-op when there is no pending error. |
 | `suspend()` | `function` | Pause the path with intent to return. Emits `suspended`; all state and data are preserved. |
 | `validate()` | `function` | Trigger inline validation on all steps without navigating. Sets `snapshot.value.hasValidated`. |
@@ -134,7 +134,7 @@ It also returns `showErrors`, a computed ref: whether to show field errors now. 
 | `layout` | `"wizard" \| "form" \| "auto" \| "tabs"` | `"auto"` | `"wizard"`: Back on left, Cancel+Submit on right. `"form"`: Cancel on left, Submit on right, no Back. `"tabs"`: No progress header or footer — for tabbed interfaces. `"auto"` picks `"form"` for single-step paths. |
 | `validationDisplay` | `"summary" \| "inline" \| "both"` | `"summary"` | Where `fieldErrors` are rendered. `"inline"` suppresses the shell's list so step components can render errors themselves. |
 | `progressLayout` | `"merged" \| "split" \| "rootOnly" \| "activeOnly"` | `"merged"` | How the root and sub-path progress bars are arranged while a sub-path is active. |
-| `services` | `object \| null` | `null` | Services object made available to slot components via `usePathContext<TData, TServices>().services`. |
+| `services` | `object \| null` | `null` | Services object made available to slot components via `usePathContext<TData, TServices>().services`. It follows the prop, so if the prop can change, read `path.services` where you use it: destructuring takes the value it has at that moment. |
 
 The package README ([packages/vue-adapter/README.md](../../../packages/vue-adapter/README.md)) is the canonical reference for these props. The component also exposes `restart()` on its instance for template refs (see [Resetting the path](#resetting-the-path)).
 

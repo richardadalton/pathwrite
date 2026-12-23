@@ -81,11 +81,9 @@ to: return { engine, restored: false };
 
 Whatever happens, the caller gets an engine that works. A user is never locked out by a bad record.
 
-Two weaknesses in this function are worth knowing about, and both come from the last few lines:
+One weakness in this function is worth knowing about, and it comes from the last few lines:
 
 > **After a failed load, the fresh path saves over the old one.** The record is left alone by `restoreOrStart()`, but the observer is attached to the new engine with the same key. With the default strategy, the first press of Next replaces whatever was stored. If losing progress would matter to your users, check that your store can be reached before calling `restoreOrStart()`.
-
-> **Any error from `fromState` counts as "unusable".** That includes a `StepChoice` whose `select` throws, perhaps only because something it needs hasn't loaded yet. Keep `select` to simple decisions about the data.
 
 ## Over HTTP
 
@@ -101,7 +99,7 @@ The interesting part is `request`, which joins two reasons for giving up, the ap
 
 The `finally` matters. Without it, a finished request would leave behind a timer and a listener on the app's signal, one for every save.
 
-The limit covers the wait for a reply to *begin*. Reading the body afterwards isn't covered.
+`fetch` resolves as soon as the headers arrive, before the body has. So the response is read *inside* `request`, by the `handle` function it's given. Read afterwards, it would have no time limit, and a server that stalled half-way through would leave the app waiting for ever.
 
 ## Services
 
@@ -124,5 +122,5 @@ There's no expiry. With `storage`, an answer is kept until something else clears
 ## What you can rely on
 
 - Store operations for one observer never overlap or change order.
-- A finished or discarded path isn't written back. (There's one rare exception today: calling `flush()` while a finished path is restarting and waiting for its first `shouldSkip`.)
-- A record that can't be *parsed* is deleted. A store that can't be *reached* isn't touched by the load itself, but see the first warning above.
+- A finished or discarded path isn't written back.
+- A record that can't be *parsed* is deleted. A store that can't be *reached* isn't touched by the load itself, but see the warning above.

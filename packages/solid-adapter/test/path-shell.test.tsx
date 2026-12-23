@@ -4,7 +4,7 @@ import { render } from "solid-js/web";
 import { PathShell, usePathContext } from "../src/index.js";
 import { createRoot, createSignal } from "solid-js";
 import { PathEngine } from "@daltonr/pathwrite-core";
-import type { PathDefinition, PathSnapshot, RestoreKeyValue } from "@daltonr/pathwrite-core";
+import type { PathData, PathDefinition, PathSnapshot, RestoreKeyValue } from "@daltonr/pathwrite-core";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -1074,5 +1074,39 @@ describe("PathShell (Solid) — busy while a navigation is in flight", () => {
     expect(container.textContent).toContain("Content b");
     expect(next().disabled).toBe(false);
     expect(next().classList.contains("pw-shell__btn--loading")).toBe(false);
+  });
+});
+
+describe("PathShell (Solid) — a changed services prop", () => {
+  it("reaches steps already on screen, and steps shown later", async () => {
+    const [services, setServices] = createSignal({ name: "first" });
+    const Step = () => {
+      const path = usePathContext<PathData, { name: string }>();
+      return <p class="svc">{path.services.name}</p>;
+    };
+    const engine = new PathEngine();
+    await engine.start(threeStepPath());
+    dispose = render(
+      () => (
+        <PathShell
+          path={threeStepPath()}
+          engine={engine}
+          services={services()}
+          steps={{ "test:step-a": () => <Step />, "test:step-b": () => <Step /> }}
+        />
+      ),
+      container
+    );
+    await tick();
+    const text = () => container.querySelector(".svc")?.textContent;
+    expect(text()).toBe("first");
+
+    setServices({ name: "second" });
+    await tick();
+    expect(text()).toBe("second");
+
+    await engine.next();
+    await tick();
+    expect(text()).toBe("second");
   });
 });

@@ -397,11 +397,12 @@
       </div>
     {/if}
 
-    <!-- Header: progress indicator (overridable via header snippet) -->
-    {#if !effectiveHideProgress && progressLayout !== "rootOnly"}
+    <!-- Header: progress indicator (overridable via header snippet). Only the
+         default one hides under "rootOnly" or for a single-step path. -->
+    {#if !effectiveHideProgress}
       {#if header}
         {@render header(snap)}
-      {:else if snap.stepCount > 1 || snap.nestingLevel > 0}
+      {:else if (snap.stepCount > 1 || snap.nestingLevel > 0) && progressLayout !== "rootOnly"}
         <div class="pw-shell__header">
           <div class="pw-shell__steps">
             {#each snap.steps as step, i}

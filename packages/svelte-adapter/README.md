@@ -66,7 +66,7 @@ Peer dependencies: Svelte 5+.
 |---|---|---|
 | `snapshot` | `PathSnapshot \| null` | Reactive getter. `null` when no path is active or when `completionBehaviour: "dismiss"` is used. With the default `"stayOnFinal"`, a non-null snapshot with `status === "completed"` is returned after the path finishes. |
 | `start(definition, data?)` | `Promise<void>` | Start or restart a path. |
-| `restart()` | `Promise<void>` | Tear down any active path (without firing hooks) and restart the root path with the `initialData` from the original `start()`. Takes no arguments; rejects if nothing has been started. |
+| `restart()` | `Promise<void>` | Tear down any active path (without firing hooks) and restart the root path with the `initialData` from the original `start()`. Takes no arguments; throws if nothing has been started. |
 | `next()` | `Promise<void>` | Advance one step. Completes on the last step. |
 | `previous()` | `Promise<void>` | Go back one step. No-op on the first step of a top-level path. |
 | `cancel()` | `Promise<void>` | Cancel the active path (or sub-path). |

@@ -755,7 +755,6 @@ export class PathEngine<TData extends PathData = PathData> {
   // TData). Listeners only ever receive this engine's own events.
   private readonly listeners = new Set<(event: PathEvent) => void>();
   private _status: PathStatus = "idle";
-  /** Step IDs on which next() or goToStep({ validateOnLeave }) has been called. Per-step and persistent — does not reset on navigation, only on start()/restart(). */
   /** True after validate() has been called. Global — does not reset on step navigation. Resets on start/restart. */
   private _hasValidated = false;
   /** Blocking message from canMoveNext returning { allowed: false, reason }. Cleared on step entry. */
@@ -916,12 +915,11 @@ export class PathEngine<TData extends PathData = PathData> {
     engine._rootPath = (engine.pathStack[0]?.definition ?? activeDefinition) as PathDefinition<TData>;
     engine._rootInitialData = (state.initialData ? { ...state.initialData } : {}) as Partial<TData>;
 
-    // Re-derive the selected inner step for any StepChoice slots (not serialized —
-    // always recomputed from current data on restore).
-    for (const stackItem of engine.pathStack) {
-      engine.cacheResolvedChoiceStep(stackItem);
-    }
-    engine.cacheResolvedChoiceStep(engine.activePath);
+    // The chosen form of a StepChoice is not serialized, so choose it again
+    // from the saved data. Tolerant: `select` may depend on something that has
+    // not loaded yet, and that must not make good saved state unusable. A
+    // choice that fails here is made when it is next needed.
+    for (const path of [...engine.pathStack, engine.activePath]) engine.getEffectiveStep(path);
 
     return engine;
   }
@@ -967,9 +965,9 @@ export class PathEngine<TData extends PathData = PathData> {
    * lifecycle hooks or emitting `cancelled`, then immediately restarts the same
    * path with the same initial data that was passed to the original `start()` call.
    *
-   * Safe to call at any time — whether a path is running, already completed,
-   * or has never been started. Use this to implement a "Start over" button or
-   * to retry a path after completion without remounting the host component.
+   * Safe to call while a path is running or once it has completed. Use this to
+   * implement a "Start over" button or to retry a path after completion without
+   * remounting the host component.
    *
    * @throws If `restart()` is called before `start()` has ever been called.
    */
@@ -1676,7 +1674,7 @@ export class PathEngine<TData extends PathData = PathData> {
 
   private async nextOp(d: Draft, phase: (p: PendingPhase) => void): Promise<Outcome> {
     const a = d.active;
-    const step = this.getEffectiveStep(a);
+    const step = this.requireEffectiveStep(a);
     const guard = await this.canMoveNext(a, step);
     if (!guard.allowed) return { kind: "blocked", reason: guard.reason };
 
@@ -1722,12 +1720,10 @@ export class PathEngine<TData extends PathData = PathData> {
     checked: boolean
   ): Promise<Outcome> {
     const a = d.active;
-    const step = this.getEffectiveStep(a);
+    const forward = targetIndex > a.currentStepIndex;
+    const step = checked && forward ? this.requireEffectiveStep(a) : this.getEffectiveStep(a);
     if (checked) {
-      const guard =
-        targetIndex > a.currentStepIndex
-          ? await this.canMoveNext(a, step)
-          : await this.canMovePrevious(a, step);
+      const guard = forward ? await this.canMoveNext(a, step) : await this.canMovePrevious(a, step);
       if (!guard.allowed) return { kind: "blocked", reason: guard.reason };
       phase("leaving");
     }
@@ -1768,7 +1764,7 @@ export class PathEngine<TData extends PathData = PathData> {
 
     if (d.stack.length > 0) {
       const parent = d.stack[d.stack.length - 1];
-      const parentStep = this.getEffectiveStep(parent);
+      const parentStep = this.requireEffectiveStep(parent);
       let patch: Partial<PathData> | void | null | undefined;
       if (parentStep.onSubPathComplete) {
         const ctx = PathEngine.makeCtx(parent, this.getCurrentItem(parent).id);
@@ -1941,9 +1937,8 @@ export class PathEngine<TData extends PathData = PathData> {
     if (active.resolvedChoiceStep) return active.resolvedChoiceStep;
     const item = this.getCurrentItem(active);
     if (isStepChoice(item)) {
-      // resolvedChoiceStep should always be set after enterCurrentStep; this
-      // branch is a defensive fallback (e.g. during fromState restore, or after
-      // a failed entry left the choice unresolved).
+      // Entering a step sets resolvedChoiceStep, so it is missing only after a
+      // fromState() restore, or when a failed entry left the choice unresolved.
       //
       // It must not throw. `snapshot()` reaches this, and `select` is ordinary
       // user code driven by user data: one that throws or returns an unknown id
@@ -1951,9 +1946,9 @@ export class PathEngine<TData extends PathData = PathData> {
       // one the error handler itself takes, which left the engine wedged in
       // `entering` and took the host application's render down with it.
       //
-      // Navigation still resolves strictly: `enterCurrentStep` calls
-      // `cacheResolvedChoiceStep` directly, so a bad `select` surfaces there as
-      // a normal, retryable error with a real message.
+      // Navigation still resolves strictly, in `enterStep` and
+      // `requireEffectiveStep`, so a bad `select` surfaces there as a normal,
+      // retryable error with a real message.
       try {
         this.cacheResolvedChoiceStep(active);
         if (active.resolvedChoiceStep) return active.resolvedChoiceStep;
@@ -1963,6 +1958,17 @@ export class PathEngine<TData extends PathData = PathData> {
       return item.steps[0] ?? { id: item.id };
     }
     return item;
+  }
+
+  /**
+   * `getEffectiveStep`, but a `StepChoice` that cannot be resolved throws. Used
+   * to move forward and to hand over a sub-path's result: the fallback above is
+   * only something to draw. Its guard would let the user past the wrong form,
+   * and its hook would drop the result.
+   */
+  private requireEffectiveStep(active: ActivePath): PathStep {
+    if (!active.resolvedChoiceStep) this.cacheResolvedChoiceStep(active);
+    return this.getEffectiveStep(active);
   }
 
   /** Applies a hook's patch to a draft path and records the keys it set, for the commit's merge. */
@@ -2061,7 +2067,7 @@ export class PathEngine<TData extends PathData = PathData> {
       resolvedSkips: new Set(),
       subPathMeta: undefined,
       stepEntryData: { ...initialData },
-      stepEnteredAt: 0,
+      stepEnteredAt: Date.now(),
     };
   }
 
@@ -2107,20 +2113,6 @@ export class PathEngine<TData extends PathData = PathData> {
     return { allowed: result.allowed, reason: result.allowed ? null : (result.reason ?? null) };
   }
 
-  /**
-   * Evaluates a guard function synchronously for inclusion in the snapshot.
-   * If the guard is absent, returns `true`.
-   * If the guard returns a `Promise`, returns `true` (optimistic default).
-   *
-   * **Note:** Guards are evaluated on every snapshot, including the very first one
-   * emitted at the start of a path — _before_ `onEnter` has run on that step.
-   * This means `data` will still reflect the `initialData` passed to `start()`.
-   * Write guards defensively (e.g. `(data.name ?? "").trim().length > 0`) so they
-   * do not throw when optional fields are absent on first entry.
-   *
-   * If a guard throws, the error is caught, a `console.warn` is emitted, and the
-   * safe default (`true`) is returned so the UI remains operable.
-   */
   /**
    * Builds the context handed to every step hook, guard, selector and
    * validator: a shallow copy of the path data (so a hook cannot replace a
@@ -2234,7 +2226,7 @@ export class PathEngine<TData extends PathData = PathData> {
     const allKeys = new Set([...Object.keys(current), ...Object.keys(entry)]);
 
     for (const key of allKeys) {
-      if (current[key] !== entry[key]) {
+      if (!Object.is(current[key], entry[key])) {
         return true;
       }
     }

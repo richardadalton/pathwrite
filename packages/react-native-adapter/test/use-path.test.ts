@@ -8,7 +8,7 @@
 // PathShell component tests require @testing-library/react-native and a
 // React Native test environment; see README for setup instructions.
 
-import { createElement } from "react";
+import { createElement, useEffect } from "react";
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 
@@ -476,5 +476,44 @@ describe("package exports", () => {
     const mod = await import("../src/index");
     expect(typeof mod.PathEngine).toBe("function");
     expect(new mod.PathEngine().snapshot()).toBeNull();
+  });
+});
+
+// React runs a child's effects before its parent's, so a step that acts as it
+// mounts does so before the hook above it has subscribed (B-034).
+describe("usePath — a change made by a child as it mounts", () => {
+  function MountEffectStep() {
+    const { snapshot, setData } = usePathContext();
+    useEffect(() => {
+      void setData("name", "Ada");
+    }, []);
+    return createElement("p", null, `name: ${snapshot!.data.name}`);
+  }
+
+  it("is shown when the engine was already running", async () => {
+    const engine = new PathEngine();
+    await engine.start(twoStepPath(), { name: "nobody" });
+    render(createElement(PathProvider, { engine }, createElement(MountEffectStep)));
+    await act(async () => {});
+    expect(engine.snapshot()!.data.name).toBe("Ada");
+    expect(screen.queryByText("name: Ada")).not.toBeNull();
+  });
+
+  it("is shown when a running engine replaces another", async () => {
+    const [first, second] = [new PathEngine(), new PathEngine()];
+    await first.start(twoStepPath(), { name: "first" });
+    await second.start(twoStepPath(), { name: "second" });
+    const ui = (engine: PathEngine) =>
+      createElement(
+        PathProvider,
+        { engine },
+        createElement(MountEffectStep, { key: engine === first ? 1 : 2 })
+      );
+    const { rerender } = render(ui(first));
+    await act(async () => {});
+    rerender(ui(second));
+    await act(async () => {});
+    expect(second.snapshot()!.data.name).toBe("Ada");
+    expect(screen.queryByText("name: Ada")).not.toBeNull();
   });
 });

@@ -93,7 +93,7 @@ export interface UsePathReturn<TData extends PathData = PathData> {
   /**
    * Tear down any active path (without firing hooks) and immediately restart
    * the root path with the `initialData` from the original `start()` call.
-   * Takes no arguments; rejects if the engine has never been started.
+   * Takes no arguments; throws if the engine has never been started.
    * Use for "Start over" / retry flows without remounting the component.
    */
   restart: () => Promise<void>;
@@ -113,8 +113,9 @@ export function usePath<TData extends PathData = PathData>(
   options?: UsePathOptions<TData>
 ): UsePathReturn<TData> {
   // toRaw() strips any Vue reactive proxy the caller may have accidentally applied
-  // (e.g. ref(engine) instead of shallowRef(engine)). PathEngine uses private class
-  // fields that are inaccessible through a Proxy, so we always work on the raw instance.
+  // (e.g. ref(engine) instead of shallowRef(engine)). An engine called
+  // through one works, but Vue wraps everything it returns: snapshots and the
+  // path's data would come back as proxies.
   let ownEngine: PathEngine<TData> | null = null;
   const resolveEngine = (): PathEngine<TData> => {
     const external = toValue(options?.engine);
@@ -197,10 +198,6 @@ export function usePath<TData extends PathData = PathData>(
 }
 
 // ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
 // Context — provide / inject
 // ---------------------------------------------------------------------------
 
@@ -226,6 +223,9 @@ const PathInjectionKey: InjectionKey<PathContextValue> = Symbol("PathContext");
  * attempted Next, after `validate()`, or while the shell's `validateWhen` prop
  * is true. Read it rather than `snapshot.hasAttemptedNext`, so a nested shell's
  * steps honour `validateWhen`.
+ *
+ * `services` follows the shell's prop, so read it where you use it
+ * (`path.services`). Destructuring takes the value it has at that moment.
  */
 export function usePathContext<TData extends PathData = PathData, TServices = unknown>(): Omit<
   UsePathReturn<TData>,
@@ -243,7 +243,9 @@ export function usePathContext<TData extends PathData = PathData, TServices = un
     ...(ctx.path as unknown as Omit<UsePathReturn<TData>, "snapshot"> & {
       snapshot: DeepReadonly<Ref<PathSnapshot<TData>>>;
     }),
-    services: ctx.services as TServices,
+    get services() {
+      return ctx.services as TServices;
+    },
     showErrors: ctx.showErrors,
   };
 }
@@ -259,7 +261,7 @@ export interface PathShellActions {
   goToStep: (stepId: string, options?: { validateOnLeave?: boolean }) => Promise<void>;
   goToStepChecked: (stepId: string, options?: { validateOnLeave?: boolean }) => Promise<void>;
   setData: (key: string, value: unknown) => Promise<void>;
-  /** Restart the shell's current path with its current `initialData`. */
+  /** Restart the root path with the `initialData` it was started with. */
   restart: () => Promise<void>;
   /** Re-issue the navigation that set `snapshot.error`, from the start (guards and hooks run again). */
   retry: () => Promise<void>;
@@ -423,7 +425,13 @@ export const PathShell = defineComponent({
     });
 
     // Provide context so child components can use usePathContext()
-    provide(PathInjectionKey, { path: pathReturn, services: props.services ?? null, showErrors });
+    provide(PathInjectionKey, {
+      path: pathReturn,
+      get services() {
+        return props.services ?? null;
+      },
+      showErrors,
+    });
 
     const started = ref(false);
     onMounted(() => {

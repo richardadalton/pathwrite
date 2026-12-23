@@ -112,8 +112,16 @@ export class HttpStore implements PathStore {
    * the `timeoutMs` budget applied. The timeout and the external signal are
    * combined into one `AbortSignal`; the timer is cleared when the request
    * settles so it never fires afterwards.
+   *
+   * `handle` deals with the response, and the request has not settled until it
+   * has. `fetch()` resolves when the headers arrive, so a body read after this
+   * returned would have no time limit, and a stalled server would hang it.
    */
-  private async request(url: string, init: RequestInit): Promise<Response> {
+  private async request<T>(
+    url: string,
+    init: RequestInit,
+    handle: (response: Response) => T | Promise<T>
+  ): Promise<T> {
     const { credentials, signal, timeoutMs } = this.options;
     let controller: AbortController | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -140,11 +148,12 @@ export class HttpStore implements PathStore {
       // rejects at once, whatever the fetch implementation does.
       if (controller?.signal.aborted)
         throw controller.signal.reason ?? new Error("HttpStore: request aborted");
-      return await this.options.fetch(url, {
+      const response = await this.options.fetch(url, {
         ...init,
         ...(credentials ? { credentials } : {}),
         ...(controller ? { signal: controller.signal } : {}),
       });
+      return await handle(response);
     } finally {
       if (timer) clearTimeout(timer);
       detach?.();
@@ -154,14 +163,12 @@ export class HttpStore implements PathStore {
   async save(key: string, state: SerializedPathState): Promise<void> {
     try {
       const url = this.options.saveUrl(key);
-      const response = await this.request(url, {
+      const init = {
         method: "PUT",
         headers: await this.buildHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(state),
-      });
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
+      };
+      await this.request(url, init, assertOk);
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
       this.options.onError?.(err, "save", key);
@@ -172,19 +179,18 @@ export class HttpStore implements PathStore {
   async load(key: string): Promise<SerializedPathState | null> {
     try {
       const url = this.options.loadUrl(key);
-      const response = await this.request(url, {
+      const init = {
         method: "GET",
         headers: await this.buildHeaders({ "Content-Type": "application/json" }),
+      };
+      const raw = await this.request(url, init, async (response) => {
+        if (response.status === 404 || response.status === 204) return "";
+        assertOk(response);
+        // Read as text so an empty body ("no record") is distinguishable from a
+        // corrupt one; `json()` would throw the same SyntaxError for both.
+        return typeof response.text === "function" ? response.text() : JSON.stringify(await response.json());
       });
-      if (response.status === 404 || response.status === 204) return null;
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-      // Read as text so an empty body ("no record") is distinguishable from a
-      // corrupt one; `json()` would throw the same SyntaxError for both.
-      const raw =
-        typeof response.text === "function" ? await response.text() : JSON.stringify(await response.json());
-      if (raw.trim() === "") return null;
+      if (raw.trim() === "") return null; // no record
       let parsed: unknown;
       try {
         parsed = JSON.parse(raw);
@@ -209,14 +215,10 @@ export class HttpStore implements PathStore {
   async delete(key: string): Promise<void> {
     try {
       const url = this.options.deleteUrl(key);
-      const response = await this.request(url, {
-        method: "DELETE",
-        headers: await this.buildHeaders({}),
+      const init = { method: "DELETE", headers: await this.buildHeaders({}) };
+      await this.request(url, init, (response) => {
+        if (response.status !== 404) assertOk(response);
       });
-      if (response.status === 404) return;
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
       this.options.onError?.(err, "delete", key);
@@ -264,22 +266,6 @@ export interface PersistenceOptions {
 }
 
 /**
- * Returns a `PathObserver` that automatically persists engine state to the
- * provided store based on the chosen strategy.
- *
- * Works with any PathStore — HttpStore, LocalStorageStore, AsyncStorageStore,
- * or a custom implementation.
- *
- * ```typescript
- * const store = new LocalStorageStore();
- * const engine = new PathEngine({
- *   observers: [
- *     persistence({ store, key: "user:123:onboarding", strategy: "onNext" }),
- *   ],
- * });
- * ```
- */
-/**
  * The observer returned by `persistence()`: a `PathObserver` with two extra
  * methods for host components and page-unload handlers.
  */
@@ -303,6 +289,22 @@ export interface PersistenceObserver extends PathObserver {
   dispose(): void;
 }
 
+/**
+ * Returns a `PathObserver` that automatically persists engine state to the
+ * provided store based on the chosen strategy.
+ *
+ * Works with any PathStore — HttpStore, LocalStorageStore, AsyncStorageStore,
+ * or a custom implementation.
+ *
+ * ```typescript
+ * const store = new LocalStorageStore();
+ * const engine = new PathEngine({
+ *   observers: [
+ *     persistence({ store, key: "user:123:onboarding", strategy: "onNext" }),
+ *   ],
+ * });
+ * ```
+ */
 export function persistence(options: PersistenceOptions): PersistenceObserver {
   const strategy = options.strategy ?? "onNext";
   const debounceMs = options.debounceMs ?? 0;
@@ -335,6 +337,10 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
   // and offers a resume into a path whose onComplete has already run. Cleared
   // when a new path starts, so completionBehaviour "reset" persists again.
   let finished = false;
+  // The run last seen, which is the finished one while `finished` is set. A
+  // restart is announced over the old path, with cause "start", before the new
+  // path replaces it. Only a different run means that a new path is in place.
+  let lastRunId: number | null = null;
   // Bumped on every completion and every discard. A save waits in the queue
   // tagged with the session it was requested in, and one requested before a
   // completion or a discard never runs after it. With the path finished it
@@ -440,7 +446,10 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
     if (disposed) return;
     lastEngine = engine;
     if (event.type === "stateChanged" || event.type === "resumed") changedSinceSave = true;
-    if (event.type === "stateChanged" && event.cause === "start") finished = false;
+    if (event.type === "stateChanged") {
+      if (event.snapshot.runId !== lastRunId) finished = false;
+      lastRunId = event.snapshot.runId;
+    }
 
     if (strategy === "onComplete") {
       if (event.type === "completed") {
@@ -542,6 +551,10 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
   };
 
   return observer;
+}
+
+function assertOk(response: Response): void {
+  if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
 }
 
 /**

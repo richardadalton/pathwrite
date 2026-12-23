@@ -89,7 +89,7 @@ export interface UsePathReturn<TData extends PathData = PathData> {
   /**
    * Tear down any active path (without firing hooks) and immediately restart
    * the root path with the `initialData` from the original `start()` call.
-   * Takes no arguments; rejects if the engine has never been started.
+   * Takes no arguments; throws if the engine has never been started.
    * Use for "Start over" / retry flows without remounting the component.
    */
   restart: () => Promise<void>;
@@ -218,6 +218,9 @@ const PathContext = createContext<PathContextValue | undefined>(undefined);
  * attempted Next, after `validate()`, or while the shell's `validateWhen` prop
  * is true. Read it rather than `snapshot().hasAttemptedNext`, so a nested
  * shell's steps honour `validateWhen`.
+ *
+ * `services` follows the shell's prop, so read it where you use it
+ * (`path.services`). Destructuring takes the value it has at that moment.
  */
 export function usePathContext<TData extends PathData = PathData, TServices = unknown>(): Omit<
   UsePathReturn<TData>,
@@ -231,7 +234,9 @@ export function usePathContext<TData extends PathData = PathData, TServices = un
     ...(ctx.path as unknown as Omit<UsePathReturn<TData>, "snapshot"> & {
       snapshot: Accessor<PathSnapshot<TData>>;
     }),
-    services: ctx.services as TServices,
+    get services() {
+      return ctx.services as TServices;
+    },
     showErrors: ctx.showErrors,
   };
 }
@@ -430,7 +435,13 @@ export const PathShell: Component<PathShellProps> = (props) => {
     return !!props.validateWhen || (!!s && (s.hasAttemptedNext || s.hasValidated));
   };
 
-  const contextValue: PathContextValue = { path: pathReturn, services: props.services ?? null, showErrors };
+  const contextValue: PathContextValue = {
+    path: pathReturn,
+    get services() {
+      return props.services ?? null;
+    },
+    showErrors,
+  };
 
   const actions: PathShellActions = {
     next,

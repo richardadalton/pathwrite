@@ -155,8 +155,8 @@ export function usePath<TData extends PathData = PathData>(
   }
 
   const subscribe = useCallback(
-    (callback: () => void) =>
-      engine.subscribe((event) => {
+    (callback: () => void) => {
+      const unsubscribe = engine.subscribe((event) => {
         // Every event updates the snapshot: one that carries a snapshot (stateChanged,
         // resumed) is the engine's committed state, so it is used as is; for any
         // other event, now or added later, the engine is re-read. No event is ever
@@ -165,7 +165,14 @@ export function usePath<TData extends PathData = PathData>(
         snapshotRef.current = "snapshot" in event ? event.snapshot : engine.snapshot();
         onEventRef.current?.(event);
         callback();
-      }),
+      });
+      // React subscribes after the first render, and runs a child's effects
+      // before this one: a step that calls setData() as it mounts has already
+      // changed the engine, and that event was missed. So read it again. React
+      // compares the value once it has subscribed, and re-renders if it differs.
+      snapshotRef.current = engine.snapshot();
+      return unsubscribe;
+    },
     [engine]
   );
 
@@ -453,6 +460,14 @@ export interface PathShellProps {
 }
 
 /**
+ * A screen-reader label for one progress dot. Rendered, these are just circled
+ * numbers and a tick; announced without a label they are a row of loose digits
+ * with no indication of where the user is.
+ */
+const stepDotLabel = (index: number, total: number, status: string): string =>
+  `Step ${index + 1} of ${total}, ${status}`;
+
+/**
  * Default UI shell for React Native. Renders a progress dot indicator,
  * step content, and navigation buttons.
  *
@@ -468,14 +483,6 @@ export interface PathShellProps {
  * />
  * ```
  */
-/**
- * A screen-reader label for one progress dot. Rendered, these are just circled
- * numbers and a tick; announced without a label they are a row of loose digits
- * with no indication of where the user is.
- */
-const stepDotLabel = (index: number, total: number, status: string): string =>
-  `Step ${index + 1} of ${total}, ${status}`;
-
 export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function PathShell(
   {
     path: pathDef,
