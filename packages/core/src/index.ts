@@ -2068,7 +2068,7 @@ export class PathEngine<TData extends PathData = PathData> {
       resolvedSkips: new Set(),
       subPathMeta: undefined,
       stepEntryData: { ...initialData },
-      stepEnteredAt: 0,
+      stepEnteredAt: Date.now(),
     };
   }
 

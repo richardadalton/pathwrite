@@ -6128,3 +6128,20 @@ describe("PathEngine — jumping to a step that does not exist", () => {
     expect(engine.snapshot()).toEqual(before);
   });
 });
+
+describe("PathEngine — stepEnteredAt while the first step is entered", () => {
+  it("is the time, not 0, while onEnter runs", async () => {
+    const seen: number[] = [];
+    const engine = new PathEngine();
+    engine.subscribe((e) => {
+      if (e.type === "stateChanged") seen.push(e.snapshot.stepEnteredAt);
+    });
+    const before = Date.now();
+    await engine.start({
+      id: "p",
+      steps: [{ id: "a", onEnter: () => Promise.resolve() }],
+    });
+    expect(seen.length).toBeGreaterThan(1); // one while entering, one after
+    for (const at of seen) expect(at).toBeGreaterThanOrEqual(before);
+  });
+});

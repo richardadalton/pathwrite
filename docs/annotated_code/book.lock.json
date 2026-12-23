@@ -97,7 +97,7 @@
   "packages/core/src/index.ts PathEngine.jump": "d1576eb151adb5cf",
   "packages/core/src/index.ts PathEngine.jumpTo": "03708b1ede4b1f80",
   "packages/core/src/index.ts PathEngine.leaveStep": "147c0e73e58fc379",
-  "packages/core/src/index.ts PathEngine.newActivePath": "282ee74fa6e4a225",
+  "packages/core/src/index.ts PathEngine.newActivePath": "83e048f67afa5dfb",
   "packages/core/src/index.ts PathEngine.next": "b54092508f628bc8",
   "packages/core/src/index.ts PathEngine.nextOp": "f1537a719cdd468b",
   "packages/core/src/index.ts PathEngine.openDraft": "c4f01e8e27a57ff6",
