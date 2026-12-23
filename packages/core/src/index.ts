@@ -916,12 +916,11 @@ export class PathEngine<TData extends PathData = PathData> {
     engine._rootPath = (engine.pathStack[0]?.definition ?? activeDefinition) as PathDefinition<TData>;
     engine._rootInitialData = (state.initialData ? { ...state.initialData } : {}) as Partial<TData>;
 
-    // Re-derive the selected inner step for any StepChoice slots (not serialized —
-    // always recomputed from current data on restore).
-    for (const stackItem of engine.pathStack) {
-      engine.cacheResolvedChoiceStep(stackItem);
-    }
-    engine.cacheResolvedChoiceStep(engine.activePath);
+    // The chosen form of a StepChoice is not serialized, so choose it again
+    // from the saved data. Tolerant: `select` may depend on something that has
+    // not loaded yet, and that must not make good saved state unusable. A
+    // choice that fails here is made when it is next needed.
+    for (const path of [...engine.pathStack, engine.activePath]) engine.getEffectiveStep(path);
 
     return engine;
   }
@@ -1676,7 +1675,7 @@ export class PathEngine<TData extends PathData = PathData> {
 
   private async nextOp(d: Draft, phase: (p: PendingPhase) => void): Promise<Outcome> {
     const a = d.active;
-    const step = this.getEffectiveStep(a);
+    const step = this.requireEffectiveStep(a);
     const guard = await this.canMoveNext(a, step);
     if (!guard.allowed) return { kind: "blocked", reason: guard.reason };
 
@@ -1722,12 +1721,10 @@ export class PathEngine<TData extends PathData = PathData> {
     checked: boolean
   ): Promise<Outcome> {
     const a = d.active;
-    const step = this.getEffectiveStep(a);
+    const forward = targetIndex > a.currentStepIndex;
+    const step = checked && forward ? this.requireEffectiveStep(a) : this.getEffectiveStep(a);
     if (checked) {
-      const guard =
-        targetIndex > a.currentStepIndex
-          ? await this.canMoveNext(a, step)
-          : await this.canMovePrevious(a, step);
+      const guard = forward ? await this.canMoveNext(a, step) : await this.canMovePrevious(a, step);
       if (!guard.allowed) return { kind: "blocked", reason: guard.reason };
       phase("leaving");
     }
@@ -1768,7 +1765,7 @@ export class PathEngine<TData extends PathData = PathData> {
 
     if (d.stack.length > 0) {
       const parent = d.stack[d.stack.length - 1];
-      const parentStep = this.getEffectiveStep(parent);
+      const parentStep = this.requireEffectiveStep(parent);
       let patch: Partial<PathData> | void | null | undefined;
       if (parentStep.onSubPathComplete) {
         const ctx = PathEngine.makeCtx(parent, this.getCurrentItem(parent).id);
@@ -1941,9 +1938,8 @@ export class PathEngine<TData extends PathData = PathData> {
     if (active.resolvedChoiceStep) return active.resolvedChoiceStep;
     const item = this.getCurrentItem(active);
     if (isStepChoice(item)) {
-      // resolvedChoiceStep should always be set after enterCurrentStep; this
-      // branch is a defensive fallback (e.g. during fromState restore, or after
-      // a failed entry left the choice unresolved).
+      // Entering a step sets resolvedChoiceStep, so it is missing only after a
+      // fromState() restore, or when a failed entry left the choice unresolved.
       //
       // It must not throw. `snapshot()` reaches this, and `select` is ordinary
       // user code driven by user data: one that throws or returns an unknown id
@@ -1951,9 +1947,9 @@ export class PathEngine<TData extends PathData = PathData> {
       // one the error handler itself takes, which left the engine wedged in
       // `entering` and took the host application's render down with it.
       //
-      // Navigation still resolves strictly: `enterCurrentStep` calls
-      // `cacheResolvedChoiceStep` directly, so a bad `select` surfaces there as
-      // a normal, retryable error with a real message.
+      // Navigation still resolves strictly, in `enterStep` and
+      // `requireEffectiveStep`, so a bad `select` surfaces there as a normal,
+      // retryable error with a real message.
       try {
         this.cacheResolvedChoiceStep(active);
         if (active.resolvedChoiceStep) return active.resolvedChoiceStep;
@@ -1963,6 +1959,17 @@ export class PathEngine<TData extends PathData = PathData> {
       return item.steps[0] ?? { id: item.id };
     }
     return item;
+  }
+
+  /**
+   * `getEffectiveStep`, but a `StepChoice` that cannot be resolved throws. Used
+   * to move forward and to hand over a sub-path's result: the fallback above is
+   * only something to draw. Its guard would let the user past the wrong form,
+   * and its hook would drop the result.
+   */
+  private requireEffectiveStep(active: ActivePath): PathStep {
+    if (!active.resolvedChoiceStep) this.cacheResolvedChoiceStep(active);
+    return this.getEffectiveStep(active);
   }
 
   /** Applies a hook's patch to a draft path and records the keys it set, for the commit's merge. */

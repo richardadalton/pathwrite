@@ -779,6 +779,28 @@ describe("restoreOrStart — an unusable record never stops the app starting", (
     expect(store.records.has("k")).toBe(false);
   });
 
+  it("keeps the saved progress when a StepChoice's select throws during the restore", async () => {
+    const store = new MemoryStore();
+    store.records.set("k", good);
+    const choosing: PathDefinition = {
+      id: "p",
+      steps: [
+        { id: "a" },
+        {
+          id: "b",
+          select: () => {
+            throw new Error("not loaded yet");
+          },
+          steps: [{ id: "form" }],
+        },
+      ],
+    };
+    const r = await attempt(store, { path: choosing });
+    expect(r.restored).toBe(true);
+    expect(r.engine.snapshot()).toMatchObject({ stepId: "b", data: { name: "Ada" } });
+    expect(store.records.get("k")).toEqual(good);
+  });
+
   it("starts fresh on an unsupported state version", async () => {
     const store = new MemoryStore();
     store.records.set("k", { ...good, version: 2 as any });
