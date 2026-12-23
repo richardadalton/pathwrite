@@ -53,7 +53,6 @@ export interface SerializedPathState {
    * counted until the next navigation re-evaluates `shouldSkip`).
    */
   skippedStepIds?: string[];
-  subPathMeta?: Record<string, unknown>;
   stepEntryData?: PathData;
   stepEnteredAt?: number;
   pathStack: Array<{
@@ -532,7 +531,6 @@ export type StateChangeCause =
   | "setData"
   | "resetStep"
   | "cancel"
-  | "restart"
   | "suspend"
   | "validate";
 
@@ -890,9 +888,6 @@ export class PathEngine<TData extends PathData = PathData> {
       visitedStepIds: new Set(state.visitedStepIds),
       attemptedNextSteps: new Set(state.attemptedStepIds ?? []),
       resolvedSkips: new Set(state.skippedStepIds ?? []),
-      // Active path's subPathMeta is not serialized (it's transient metadata
-      // from the parent when this path was started). On restore, it's undefined.
-      subPathMeta: undefined,
       stepEntryData: state.stepEntryData ? { ...state.stepEntryData } : { ...state.data },
       stepEnteredAt: state.stepEnteredAt ?? Date.now(),
     };

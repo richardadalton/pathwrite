@@ -5768,7 +5768,7 @@ describe("matchesStrategy — onNext covers the return from a sub-path", () => {
   });
 
   it("still ignores setData, previous and goToStep", () => {
-    for (const cause of ["setData", "previous", "goToStep", "goToStepChecked", "start", "restart"] as const) {
+    for (const cause of ["setData", "previous", "goToStep", "goToStepChecked", "start"] as const) {
       expect(matchesStrategy("onNext", { type: "stateChanged", cause, snapshot: settled })).toBe(false);
     }
   });

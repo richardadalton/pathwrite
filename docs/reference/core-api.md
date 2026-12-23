@@ -240,12 +240,11 @@ type StateChangeCause =
   | "setData"
   | "resetStep"
   | "cancel"
-  | "restart"
   | "suspend"
   | "validate";
 ```
 
-Each value names the public method that triggered the `stateChanged` event. `"complete"` is emitted when the path transitions to `status === "completed"` (i.e. `completionBehaviour: "stayOnFinal"`). It fires before the `completed` event so observers can distinguish the "engine is now in completed state" snapshot from subsequent navigation. `"cancel"` is the cause when a sub-path is cancelled and the parent becomes active again. A navigation re-run via `retry()` carries the cause of the action that was originally issued (`"next"`, `"cancel"`, …) on every event it emits, because it is that action again: observers such as `matchesStrategy("onNext")` pick moves by that cause. `snapshot.error.retryCount` says how many times it has been retried.
+Each value names the public method that triggered the `stateChanged` event, except that `restart()` reports `"start"`. A restart gives the path a new `snapshot.runId`. `"complete"` is emitted when the path transitions to `status === "completed"` (i.e. `completionBehaviour: "stayOnFinal"`). It fires before the `completed` event so observers can distinguish the "engine is now in completed state" snapshot from subsequent navigation. `"cancel"` is the cause when a sub-path is cancelled and the parent becomes active again. A navigation re-run via `retry()` carries the cause of the action that was originally issued (`"next"`, `"cancel"`, …) on every event it emits, because it is that action again: observers such as `matchesStrategy("onNext")` pick moves by that cause. `snapshot.error.retryCount` says how many times it has been retried.
 
 ### Event reference
 
@@ -565,7 +564,6 @@ interface SerializedPathState {
   visitedStepIds: string[];
   attemptedStepIds?: string[];       // drives hasAttemptedNext
   skippedStepIds?: string[];         // drives stepCount / progress until the next navigation
-  subPathMeta?: Record<string, unknown>;
   stepEntryData?: PathData;          // drives resetStep() and isDirty
   stepEnteredAt?: number;
   pathStack: Array<{

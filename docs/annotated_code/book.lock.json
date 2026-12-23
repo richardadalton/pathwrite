@@ -86,7 +86,7 @@
   "packages/core/src/index.ts PathEngine.evaluateGuardSync": "462e5c39e90855e3",
   "packages/core/src/index.ts PathEngine.exportState": "6f132bbe409b2f42",
   "packages/core/src/index.ts PathEngine.findFirstStepOp": "7998e2de8e57fab2",
-  "packages/core/src/index.ts PathEngine.fromState engine.activePath = { … engine._blockingError =": "482bd47953214cd3",
+  "packages/core/src/index.ts PathEngine.fromState engine.activePath = { … engine._blockingError =": "09d529d006769d30",
   "packages/core/src/index.ts PathEngine.fromState for (const stackItem of engine.pathStack) … return engine;": "18458f33e0e87fc1",
   "packages/core/src/index.ts PathEngine.fromState if (state.version !== 1) … const clampIndex": "3e068d670e4542b8",
   "packages/core/src/index.ts PathEngine.getEffectiveStep": "f2588e7512f49ab9",
