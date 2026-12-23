@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createElement } from "react";
+import { createElement, useState } from "react";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { render, screen, act, cleanup } from "@testing-library/react";
 import {
@@ -1182,5 +1182,38 @@ describe("PathShell — busy while a navigation is in flight", () => {
     expect(screen.getByText("Content b")).toBeTruthy();
     expect(next().disabled).toBe(false);
     expect(next().classList.contains("pw-shell__btn--loading")).toBe(false);
+  });
+});
+
+describe("PathShell — two FieldErrors for one field", () => {
+  it("keeps the field out of the summary until the last one is removed", async () => {
+    const path: PathDefinition = {
+      id: "p",
+      steps: [{ id: "a", fieldErrors: () => ({ name: "Required" }) }],
+    };
+    let setCount!: (n: number) => void;
+    function Step() {
+      const [count, set] = useState(2);
+      setCount = set;
+      return createElement(
+        "div",
+        null,
+        Array.from({ length: count }, (_, i) => createElement(FieldError, { key: i, field: "name" }))
+      );
+    }
+    const { container } = render(
+      createElement(PathShell, { path, validateWhen: true, steps: { "p:a": createElement(Step) } })
+    );
+    await act(async () => {});
+    const inline = () => container.querySelectorAll(".pw-field-error").length;
+    const summary = () => container.querySelector(".pw-shell__validation");
+    expect([inline(), summary()]).toEqual([2, null]);
+
+    act(() => setCount(1));
+    expect([inline(), summary()]).toEqual([1, null]);
+
+    act(() => setCount(0));
+    expect(inline()).toBe(0);
+    expect(summary()?.textContent).toContain("Required");
   });
 });

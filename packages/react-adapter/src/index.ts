@@ -790,15 +790,18 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   const effectiveHideFooter = hideFooter || layout === "tabs";
 
   // Track which fields have been claimed by a <FieldError /> component so
-  // they can be excluded from the summary box automatically.
-  const [claimedFields, setClaimedFields] = useState<Set<string>>(() => new Set());
+  // they can be excluded from the summary box automatically. Counted, because
+  // two of them may show the same field and one may be removed.
+  const [claimedFields, setClaimedFields] = useState<ReadonlyMap<string, number>>(() => new Map());
   const inlineFieldsCtx = useState<InlineFieldsContextValue>(() => ({
-    claim: (field) => setClaimedFields((prev) => new Set([...prev, field])),
+    claim: (field) => setClaimedFields((prev) => new Map(prev).set(field, (prev.get(field) ?? 0) + 1)),
     unclaim: (field) =>
       setClaimedFields((prev) => {
-        const n = new Set(prev);
-        n.delete(field);
-        return n;
+        const next = new Map(prev);
+        const left = (prev.get(field) ?? 0) - 1;
+        if (left > 0) next.set(field, left);
+        else next.delete(field);
+        return next;
       }),
   }))[0];
 
