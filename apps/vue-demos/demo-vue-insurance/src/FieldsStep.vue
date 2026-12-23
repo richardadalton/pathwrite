@@ -5,11 +5,10 @@ import type { PathData } from "@daltonr/pathwrite-vue";
 import type { StepDescription, SubPathInfo } from "@daltonr/pathwrite-demo-workflow-insurance-claim";
 
 // Renders any step from what the path says about its data.
-const { snapshot, setData, startSubPath } = usePathContext();
+const { snapshot, setData, showErrors, startSubPath } = usePathContext();
 const step = computed(() => (snapshot.value.stepMeta ?? {}) as StepDescription);
 const data = computed(() => snapshot.value.data);
-const error = (name: string) =>
-  snapshot.value.hasAttemptedNext ? snapshot.value.fieldErrors[name] : undefined;
+const error = (name: string) => (showErrors.value ? snapshot.value.fieldErrors[name] : undefined);
 
 /** What a sub-path can change: everything its `edit` returns, in order. */
 const itemsOf = (subPath: SubPathInfo) => {
