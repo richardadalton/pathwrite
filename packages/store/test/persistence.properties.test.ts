@@ -237,7 +237,7 @@ describe("invariant: saved work survives a transient fault", () => {
       const saved = await seed(store, "k");
       store.failLoad = err;
 
-      await restoreOrStart({ store, key: "k", path, onRestoreError: () => {} });
+      await expect(restoreOrStart({ store, key: "k", path })).rejects.toBe(err);
 
       expect(store.records.get("k"), `record was destroyed after a transient "${err.message}"`).toEqual(
         saved
@@ -245,6 +245,40 @@ describe("invariant: saved work survives a transient fault", () => {
       expect(store.ops, `delete was issued after a transient "${err.message}"`).not.toContain("delete");
     }
   });
+
+  // The load leaves the record alone, but so must everything after it. The
+  // test above attaches no observer, which is how this was missed: a path
+  // started in place of the unread one saved over it under the same key.
+  it.each(["onNext", "onEveryChange"] as const)(
+    "nothing is saved over a record that could not be read until the app says so (%s)",
+    async (strategy) => {
+      const store = new ProbeStore();
+      const saved = await seed(store, "k");
+      store.failLoad = new Error("HTTP 503: Service Unavailable");
+      const observer = persistence({ store, key: "k", strategy });
+      let answer!: (a: "startFresh") => void;
+
+      const starting = restoreOrStart({
+        store,
+        key: "k",
+        path,
+        observers: [observer],
+        onLoadFailed: () => new Promise((resolve) => (answer = resolve)),
+      });
+      await vi.waitFor(() => expect(answer).toBeDefined());
+      store.failLoad = null; // a brief outage: the store answers again
+      await observer.flush();
+      expect(store.records.get("k"), "overwritten while the user was being asked").toEqual(saved);
+
+      answer("startFresh");
+      const { engine, restored } = await starting;
+      expect(restored).toBe(false);
+      await engine.next();
+      await engine.setData("name", "new");
+      await observer.flush();
+      expect(store.records.get("k")?.data, "the fresh path is saved as usual").toEqual({ name: "new" });
+    }
+  );
 
   // The counterpart: a record that was read and is genuinely unusable may be
   // cleared, otherwise the app can never start again.

@@ -840,6 +840,69 @@ describe("restoreOrStart — an unusable record never stops the app starting", (
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
+
+  describe("when the store cannot be read", () => {
+    const outage = new Error("HTTP 503: Service Unavailable");
+
+    /** A store holding `good`, whose first `failures` loads fail. */
+    function unreachable(failures: number) {
+      const store = new MemoryStore();
+      store.records.set("k", good);
+      const load = store.load.bind(store);
+      let loads = 0;
+      store.load = (key) => (loads++ < failures ? Promise.reject(outage) : load(key));
+      return store;
+    }
+
+    it("rejects without onLoadFailed, and leaves the record alone", async () => {
+      const store = unreachable(1);
+      const onRestoreError = vi.fn();
+      await expect(restoreOrStart({ store, key: "k", path, onRestoreError })).rejects.toBe(outage);
+      expect(onRestoreError).not.toHaveBeenCalled();
+      expect(store.records.get("k")).toEqual(good);
+    });
+
+    it("rejects with an Error whatever the store threw", async () => {
+      const store = new MemoryStore();
+      store.load = () => Promise.reject("offline");
+      const failure = await restoreOrStart({ store, key: "k", path }).catch((e: unknown) => e);
+      expect(failure).toBeInstanceOf(Error);
+      expect((failure as Error).message).toBe("offline");
+    });
+
+    it('"retry" loads again, asking each time it fails, and restores the record', async () => {
+      const onLoadFailed = vi.fn(() => "retry" as const);
+      const r = await attempt(unreachable(2), { onLoadFailed });
+      expect(onLoadFailed.mock.calls).toEqual([[outage], [outage]]);
+      expect(r.restored).toBe(true);
+      expect(r.engine.snapshot()).toMatchObject({ stepId: "b", data: { name: "Ada" } });
+      expect(r.errors).toHaveLength(0);
+    });
+
+    it('"startFresh" starts a new path, once the answer arrives', async () => {
+      const r = await attempt(unreachable(1), { onLoadFailed: async () => "startFresh" });
+      expectFresh(r);
+      expect(r.errors).toHaveLength(0);
+    });
+
+    it("rejects with what onLoadFailed throws", async () => {
+      const left = new Error("the user left");
+      const onLoadFailed = () => Promise.reject(left);
+      await expect(attempt(unreachable(1), { onLoadFailed })).rejects.toBe(left);
+    });
+
+    it("does not take a missing answer as leave to start fresh", async () => {
+      await expect(attempt(unreachable(1), { onLoadFailed: () => undefined })).rejects.toBe(outage);
+    });
+
+    it("does not ask about a record that was read but is unusable", async () => {
+      const store = new MemoryStore();
+      store.records.set("k", { ...good, version: 2 as any });
+      const onLoadFailed = vi.fn();
+      expectFresh(await attempt(store, { onLoadFailed }));
+      expect(onLoadFailed).not.toHaveBeenCalled();
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------

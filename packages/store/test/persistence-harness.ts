@@ -645,15 +645,15 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
     }
     if (run.secondSession === "transient" && before) reached.transientLoads++;
     const completionsBefore = completions;
-    const r = await settle(
-      restoreOrStart({
-        store: reader,
-        key: KEY,
-        path: root,
-        pathDefinitions: definitions,
-        onRestoreError: () => {},
-      })
-    );
+    const session = restoreOrStart({
+      store: reader,
+      key: KEY,
+      path: root,
+      pathDefinitions: definitions,
+      onRestoreError: () => {},
+    });
+    // With no onLoadFailed, a store that could not be read rejects.
+    const r = await settle(run.secondSession === "transient" ? session.catch(() => null) : session);
     await drain(store);
 
     // P5: a load that failed without reading the record never deletes it.
@@ -662,7 +662,11 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
         violations.push("P5: a transient load failure deleted the record");
       if (!sameState(await target.peek(), before))
         violations.push("P5: a transient load failure changed the record");
+      // A path started here would save over the record it could not read.
+      if (r) violations.push("P5: a path was started although the store could not be read");
     }
+
+    if (!r) return violations;
 
     // P4 end to end: a finished path is never resumed, so it never submits twice.
     if (run.secondSession === "ok" && finishedAt !== null && !lostCompletion && r.restored)
