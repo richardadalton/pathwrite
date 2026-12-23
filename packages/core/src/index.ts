@@ -1229,36 +1229,7 @@ export class PathEngine<TData extends PathData = PathData> {
    * surface its errors when the user re-selects the active tab.
    */
   public goToStep(stepId: string, options?: { validateOnLeave?: boolean }): Promise<void> {
-    const active = this.requireActivePath();
-    const targetIndex = active.definition.steps.findIndex((s) => s.id === stepId);
-    if (targetIndex === -1) {
-      throw new Error(`Step "${stepId}" not found in path "${active.definition.id}".`);
-    }
-    if (targetIndex === active.currentStepIndex) {
-      return this._stayOnCurrentStep(active, options, "goToStep");
-    }
-    if (this._busy || this._status === "completed") return Promise.resolve();
-    if (options?.validateOnLeave) active.attemptedNextSteps.add(this.getCurrentItem(active).id);
-    return this._navigate("goToStep", "leaving", "goToStep", (d, phase) =>
-      this.goToOp(d, phase, targetIndex, false)
-    );
-  }
-
-  /**
-   * `goToStep` / `goToStepChecked` targeting the current step. Nothing moves,
-   * but `validateOnLeave` still marks the step attempted (and emits so shells
-   * re-render). Only acts on a settled engine, like every other navigation.
-   */
-  private _stayOnCurrentStep(
-    active: ActivePath,
-    options: { validateOnLeave?: boolean } | undefined,
-    cause: StateChangeCause
-  ): Promise<void> {
-    if (options?.validateOnLeave && !this._busy && this._status !== "completed") {
-      active.attemptedNextSteps.add(this.getCurrentItem(active).id);
-      this.emitStateChanged(cause);
-    }
-    return Promise.resolve();
+    return this.jump("goToStep", stepId, options);
   }
 
   /**
@@ -1274,18 +1245,29 @@ export class PathEngine<TData extends PathData = PathData> {
    * still marks the step attempted.
    */
   public goToStepChecked(stepId: string, options?: { validateOnLeave?: boolean }): Promise<void> {
+    return this.jump("goToStepChecked", stepId, options);
+  }
+
+  private jump(
+    method: "goToStep" | "goToStepChecked",
+    stepId: string,
+    options?: { validateOnLeave?: boolean }
+  ): Promise<void> {
     const active = this.requireActivePath();
     const targetIndex = active.definition.steps.findIndex((s) => s.id === stepId);
     if (targetIndex === -1) {
-      return Promise.reject(new Error(`Step "${stepId}" not found in path "${active.definition.id}".`));
-    }
-    if (targetIndex === active.currentStepIndex) {
-      return this._stayOnCurrentStep(active, options, "goToStepChecked");
+      throw new Error(`Step "${stepId}" not found in path "${active.definition.id}".`);
     }
     if (this._busy || this._status === "completed") return Promise.resolve();
     if (options?.validateOnLeave) active.attemptedNextSteps.add(this.getCurrentItem(active).id);
-    return this._navigate("goToStepChecked", "validating", "goToStepChecked", (d, phase) =>
-      this.goToOp(d, phase, targetIndex, true)
+    if (targetIndex === active.currentStepIndex) {
+      // Nothing moves, but shells need to show the step's errors.
+      if (options?.validateOnLeave) this.emitStateChanged(method);
+      return Promise.resolve();
+    }
+    const checked = method === "goToStepChecked";
+    return this._navigate(method, checked ? "validating" : "leaving", method, (d, phase) =>
+      this.goToOp(d, phase, targetIndex, checked)
     );
   }
 

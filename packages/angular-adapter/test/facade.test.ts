@@ -325,10 +325,10 @@ describe("PathFacade — goToStepChecked", () => {
     expect(facade.snapshot()?.stepId).toBe("a");
   });
 
-  it("rejects for unknown step IDs", async () => {
+  it("throws for unknown step IDs", async () => {
     const facade = new PathFacade();
     await facade.start({ id: "w", steps: [{ id: "a" }] });
-    await expect(facade.goToStepChecked("unknown")).rejects.toThrow();
+    expect(() => facade.goToStepChecked("unknown")).toThrow();
   });
 
   it("throws when no path is active", () => {

@@ -393,7 +393,7 @@ Use for non-linear transitions such as rejection flows or editorial navigation.
 engine.goToStepChecked(stepId: string, options?: { validateOnLeave?: boolean }): Promise<void>
 ```
 
-Jump to a step by ID while still enforcing the guard. Checks `canMoveNext` when the target step is ahead of the current step, or `canMovePrevious` when it is behind. If the guard blocks, navigation does not occur, `blockingError` is set from the guard's `reason`, and `stateChanged` is still emitted so the UI can react. `shouldSkip` is not evaluated. Returns a rejected promise if the step ID is not found. Emits `stateChanged` with cause `"goToStepChecked"`.
+Jump to a step by ID while still enforcing the guard. Checks `canMoveNext` when the target step is ahead of the current step, or `canMovePrevious` when it is behind. If the guard blocks, navigation does not occur, `blockingError` is set from the guard's `reason`, and `stateChanged` is still emitted so the UI can react. `shouldSkip` is not evaluated. Throws synchronously if the step ID is not found. Emits `stateChanged` with cause `"goToStepChecked"`.
 
 Accepts the same `{ validateOnLeave }` option as `goToStep()`, and targeting the current step behaves the same way (no guard, no hooks, `validateOnLeave` still marks the step attempted).
 

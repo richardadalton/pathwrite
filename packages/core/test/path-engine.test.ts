@@ -5924,3 +5924,19 @@ describe("PathEngine — every GuardResult form", () => {
     warn.mockRestore();
   });
 });
+
+describe("PathEngine — jumping to a step that does not exist", () => {
+  it.each(["goToStep", "goToStepChecked"] as const)("%s() throws, and changes nothing", async (jump) => {
+    const engine = new PathEngine();
+    await engine.start(twoStepPath("p"));
+    const before = engine.snapshot();
+    const events: PathEvent[] = [];
+    engine.subscribe((e) => events.push(e));
+
+    expect(() => engine[jump]("nope", { validateOnLeave: true })).toThrow(
+      'Step "nope" not found in path "p".'
+    );
+    expect(events).toEqual([]);
+    expect(engine.snapshot()).toEqual(before);
+  });
+});
