@@ -29,7 +29,7 @@ from: const onEngineEvent
 to: let unsubscribe
 ```
 
-Only the assignment changes. These three subscribe immediately, while the component is being set up, and not after it has been drawn. That's why they don't have the gap described in the last chapter.
+Only the assignment changes. These three subscribe immediately, while the component is being set up, and not after it has been drawn. That's why they don't have to read the engine again, as React does.
 
 The snapshot is held *shallowly* in all of them: `shallowRef` in Vue, `$state.raw` in Svelte. Both frameworks would otherwise wrap every object inside it to watch for changes, and there's nothing to watch. A snapshot is replaced, never altered.
 
@@ -110,7 +110,7 @@ It writes every field each time, not just the one that changed. The engine annou
 
 ## React Native
 
-The hook is React's, copied, and so it has the same gap. The shell is new, because there's no HTML on a phone. Two parts of it are worth seeing. First, a label for each progress dot:
+The hook is React's, copied. The shell is new, because there's no HTML on a phone. Two parts of it are worth seeing. First, a label for each progress dot:
 
 ```source packages/react-native-adapter/src/index.tsx stepDotLabel
 ```

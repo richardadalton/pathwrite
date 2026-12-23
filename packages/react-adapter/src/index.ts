@@ -178,8 +178,8 @@ export function usePath<TData extends PathData = PathData>(
   }
 
   const subscribe = useCallback(
-    (callback: () => void) =>
-      engine.subscribe((event) => {
+    (callback: () => void) => {
+      const unsubscribe = engine.subscribe((event) => {
         // Every event updates the snapshot: one that carries a snapshot (stateChanged,
         // resumed) is the engine's committed state, so it is used as is; for any
         // other event, now or added later, the engine is re-read. No event is ever
@@ -188,7 +188,14 @@ export function usePath<TData extends PathData = PathData>(
         snapshotRef.current = "snapshot" in event ? event.snapshot : engine.snapshot();
         onEventRef.current?.(event);
         callback();
-      }),
+      });
+      // React subscribes after the first render, and runs a child's effects
+      // before this one: a step that calls setData() as it mounts has already
+      // changed the engine, and that event was missed. So read it again. React
+      // compares the value once it has subscribed, and re-renders if it differs.
+      snapshotRef.current = engine.snapshot();
+      return unsubscribe;
+    },
     [engine]
   );
 

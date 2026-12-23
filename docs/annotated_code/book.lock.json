@@ -137,7 +137,7 @@
   "packages/react-adapter/src/index.ts usePath const next = useCallback … const next = useCallback": "e4641ba43e4f7731",
   "packages/react-adapter/src/index.ts usePath const ownEngineRef … const engine =": "d838a4a4c75e08ff",
   "packages/react-adapter/src/index.ts usePath const seededForRef … snapshotRef.current = null;": "2a55ca7b4997d0d2",
-  "packages/react-adapter/src/index.ts usePath const subscribe = useCallback( … const snapshot = useSyncExternalStore": "cbfafbe9916b755b",
+  "packages/react-adapter/src/index.ts usePath const subscribe = useCallback( … const snapshot = useSyncExternalStore": "8b759d6c1a83334a",
   "packages/react-adapter/src/index.ts usePathContext const ctx = useContext … showErrors: errorsShown": "98cf12222ba77505",
   "packages/react-native-adapter/src/index.tsx PathShell const announcement = … }, [announcement]);": "c80770ef9c1a6090",
   "packages/react-native-adapter/src/index.tsx stepDotLabel": "675589b6534c3218",

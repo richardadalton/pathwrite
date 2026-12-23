@@ -32,6 +32,8 @@ to: const snapshot = useSyncExternalStore
 
 This is the second half. `useSyncExternalStore` is React's own way to connect to something outside it. It wants a way to subscribe, and a way to read the current value that returns the same object until something changes. An engine's `snapshot()` builds a new object each time, so the hook keeps the latest one in a ref and hands that over.
 
+The last line of `subscribe` closes a gap between the two halves. React subscribes after the first drawing, and runs a child's effects before its parent's. If the engine was already running, a step that calls `setData()` in an effect as it appears does so before the hook is listening. Reading the engine again on subscribing picks that change up. The cost is one extra drawing when a component appears over a running engine.
+
 Then come the actions, which are all like this:
 
 ```source packages/react-adapter/src/index.ts usePath
@@ -40,8 +42,6 @@ to: const next = useCallback
 ```
 
 They keep the same identity until the engine changes, so they're safe in a dependency list.
-
-> **There is a gap between the two halves.** React subscribes after the first drawing, and runs a child's effects before its parent's. If a step calls `setData()` in an effect as it appears, and the engine was already running, the hook hasn't subscribed yet and misses the event. The engine has the new value, but the screen shows the old one until something else happens. A shell that starts its own path isn't affected, because its first step isn't drawn until the path has started.
 
 ## Reaching the steps
 
