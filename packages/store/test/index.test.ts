@@ -1591,3 +1591,45 @@ describe("HttpStore — credentials, signal and timeout", () => {
     expect(init.credentials).toBeUndefined();
   });
 });
+
+// A restart over a finished path is announced while the old path is still in
+// place, for as long as the new one's first `shouldSkip` takes (B-030).
+describe("persistence — flush() while a finished path restarts", () => {
+  it.each(["onNext", "onEveryChange"] as const)(
+    "does not save the finished path as resumable, and saves the new run (%s)",
+    async (strategy) => {
+      const store = new MemoryStore();
+      let release: (() => void) | null = null;
+      let hold = false;
+      const path: PathDefinition = {
+        id: "p",
+        steps: [
+          {
+            id: "a",
+            shouldSkip: () => (hold ? new Promise<boolean>((r) => (release = () => r(false))) : false),
+          },
+          { id: "b" },
+        ],
+      };
+      const observer = persistence({ store, key: "k", strategy });
+      const engine = new PathEngine({ observers: [observer] });
+      await engine.start(path, { name: "" });
+      await engine.setData("name", "Ada");
+      await engine.next();
+      await engine.next();
+      await observer.flush();
+      expect(engine.snapshot()?.status).toBe("completed");
+      expect(store.records.has("k")).toBe(false);
+
+      hold = true;
+      const restarting = engine.restart();
+      await observer.flush(); // the tab is closing
+      expect(store.records.get("k")).toBeUndefined();
+
+      release!();
+      await restarting;
+      await observer.flush();
+      expect(store.records.get("k")).toMatchObject({ currentStepIndex: 0, data: { name: "" } });
+    }
+  );
+});

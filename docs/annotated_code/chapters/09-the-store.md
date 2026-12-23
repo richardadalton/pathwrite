@@ -122,5 +122,5 @@ There's no expiry. With `storage`, an answer is kept until something else clears
 ## What you can rely on
 
 - Store operations for one observer never overlap or change order.
-- A finished or discarded path isn't written back. (There's one rare exception today: calling `flush()` while a finished path is restarting and waiting for its first `shouldSkip`.)
+- A finished or discarded path isn't written back.
 - A record that can't be *parsed* is deleted. A store that can't be *reached* isn't touched by the load itself, but see the warning above.

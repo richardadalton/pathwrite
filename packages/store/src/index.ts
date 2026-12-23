@@ -335,6 +335,10 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
   // and offers a resume into a path whose onComplete has already run. Cleared
   // when a new path starts, so completionBehaviour "reset" persists again.
   let finished = false;
+  // The run last seen, which is the finished one while `finished` is set. A
+  // restart is announced over the old path, with cause "start", before the new
+  // path replaces it. Only a different run means that a new path is in place.
+  let lastRunId: number | null = null;
   // Bumped on every completion and every discard. A save waits in the queue
   // tagged with the session it was requested in, and one requested before a
   // completion or a discard never runs after it. With the path finished it
@@ -440,7 +444,10 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
     if (disposed) return;
     lastEngine = engine;
     if (event.type === "stateChanged" || event.type === "resumed") changedSinceSave = true;
-    if (event.type === "stateChanged" && event.cause === "start") finished = false;
+    if (event.type === "stateChanged") {
+      if (event.snapshot.runId !== lastRunId) finished = false;
+      lastRunId = event.snapshot.runId;
+    }
 
     if (strategy === "onComplete") {
       if (event.type === "completed") {
