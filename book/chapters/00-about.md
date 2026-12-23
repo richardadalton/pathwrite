@@ -28,9 +28,9 @@ The examples are complete programs. They run against the same source each time t
 
 If the code behind a passage changes, the build stops until somebody has read that passage again.
 
-## What's here so far
+## What's in it
 
-This is the beginning of the book. These chapters cover the heart of the engine:
+The first eight chapters cover the engine, the next four what surrounds it, and the last two put it all to work:
 
 1. **What the engine remembers:** its state, and the view of it that everyone else gets.
 2. **One press of Next:** a navigation from start to finish.
@@ -41,5 +41,10 @@ This is the beginning of the book. These chapters cover the heart of the engine:
 7. **Telling everyone:** events, observers, and working out a snapshot.
 8. **Saving and restoring:** turning the engine's state into data, and back.
 9. **The store, and services:** when to save, and what to do when it fails.
+10. **The React adapter and its shell:** showing a snapshot, and a ready-made page to go with it.
+11. **The other five adapters:** what's different, and why.
+12. **How it is tested:** rules, made-up paths, and one test for six adapters.
+13. **Three demos, end to end:** sub-paths, a choice, and a shell inside a shell.
+14. **The same path as a form and as a conversation:** the engine with no screen at all.
 
-Later parts will cover the rest of the engine, the store, the framework adapters and some complete demos.
+The book is honest about weaknesses. Where the code has a known problem, the chapter says so.

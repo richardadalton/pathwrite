@@ -41,6 +41,9 @@ const at = (...parts) => join(root, ...parts);
 const PACKAGES = {
   "@daltonr/pathwrite-core": "packages/core/src",
   "@daltonr/pathwrite-store": "packages/store/src",
+  "@daltonr/pathwrite-conversation": "apps/conversation-adapter/src",
+  "@daltonr/pathwrite-demo-workflow-insurance-claim":
+    "apps/shared-workflows/demo-workflow-insurance-claim/src",
 };
 const LOCK = at("book/book.lock.json");
 const check = process.argv.includes("--check");
@@ -91,10 +94,17 @@ const dedent = (lines) => {
   return lines.map((l) => l.slice(indent));
 };
 
+/** The script of a .vue or .svelte file, with every other line blank so that line numbers still match. */
+const scriptOf = (text) => {
+  const [before, script] = text.split(/(?<=<script[^>]*>)|(?=<\/script>)/);
+  return before.replace(/.*/g, "") + script;
+};
+
 const parsed = new Map();
 function parse(file) {
   if (!parsed.has(file)) {
-    const text = readFileSync(at(file), "utf8");
+    let text = readFileSync(at(file), "utf8");
+    if (/\.(vue|svelte)$/.test(file)) text = scriptOf(text);
     parsed.set(file, ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true));
   }
   return parsed.get(file);
@@ -190,9 +200,11 @@ const compile = (from, to) => {
   const { outputText } = ts.transpileModule(readFileSync(from, "utf8"), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
   });
-  const linked = outputText.replace(/(["'])(@daltonr\/[\w-]+)\1/g, (whole, _, name) =>
-    PACKAGES[name] ? JSON.stringify(pathToFileURL(join(work, folderOf(name), "index.js")).href) : whole
-  );
+  const linked = outputText
+    .replace(/(["'])(@daltonr\/[\w-]+)\1/g, (whole, _, name) =>
+      PACKAGES[name] ? JSON.stringify(pathToFileURL(join(work, folderOf(name), "index.js")).href) : whole
+    )
+    .replace(/( from ["']\.\/[\w-]+)(["'])/g, "$1.js$2");
   mkdirSync(dirname(join(work, to)), { recursive: true });
   writeFileSync(join(work, to), linked);
 };
@@ -314,7 +326,7 @@ const html = `<!doctype html>
 <header class="cover">
 <h1>Pathwrite</h1>
 <p>The annotated code</p>
-<p class="edition">Work in progress. Built from the source of version ${version}.</p>
+<p class="edition">Built from the source of version ${version}.</p>
 </header>
 <nav class="contents" aria-label="Contents"><h2>Contents</h2><ol>${toc}</ol></nav>
 <main>${chapters.map((c) => c.html).join("\n")}</main>
