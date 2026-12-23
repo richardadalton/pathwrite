@@ -27,12 +27,12 @@ Eight published packages in total. Demo apps and `apps/shared-workflows/*` are w
 - `npm run test:types` - Type checks: `*.test-d.ts` assertions (`tsconfig.typecheck.json`), then `tsc` over every test file (`tsconfig.tests.json`; Solid separately via `packages/solid-adapter/tsconfig.tests.json` for its JSX)
 - `npm run test:watch` - Watch mode
 - `npm run lint` - ESLint over `packages/**/*.{ts,tsx}` (typescript-eslint recommended; `no-explicit-any` is an error in `packages/*/src`, a warning in tests)
-- `npm run format` / `npm run format:check` - Prettier over code and config files (`docs/`, `*.md` and changelogs are excluded)
+- `npm run format` / `npm run format:check` - Prettier over code and config files (`docs/` except the code book's examples, `*.md` and changelogs are excluded)
 - `npm run check -w packages/svelte-adapter` - `svelte-check` over `.svelte` files (also runs as the first step of that package's build)
 - `npm run clean` - Remove dist/ and .tsbuildinfo artifacts
 - `npm run prepublish:check` - Clean, build, test (pre-release gate)
 - `npm run publish:all` - Publish all 8 packages to npm
-- `npm run book` - Build the annotated code book (`book/dist/`, HTML and PDF). Its code is read from the source, so it fails when a listing's code has changed: re-read that passage in `book/chapters/`, then run `npm run book:accept`. `npm run book:check` checks without writing. It cannot check the prose, so when a change makes a sentence untrue, search `book/chapters/` for it
+- `npm run book` - Build the annotated code book (`docs/annotated_code/dist/`, HTML and PDF). Its code is read from the source, so it fails when a listing's code has changed: re-read that passage in `docs/annotated_code/chapters/`, then run `npm run book:accept`. `npm run book:check` checks without writing. It cannot check the prose, so when a change makes a sentence untrue, search `docs/annotated_code/chapters/` for it
 - `npm run smoke:demos` - Smoke test all demo app startup scripts (the React Native demo is bundled for iOS, Android and web instead, because Metro reports ready before it builds anything)
 
 Run a single test file: `npx vitest run packages/core/test/path-engine.test.ts`

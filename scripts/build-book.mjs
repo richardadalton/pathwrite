@@ -1,6 +1,6 @@
-// Builds the annotated code book from book/chapters/*.md.
+// Builds the annotated code book from docs/annotated_code/chapters/*.md.
 //
-//   npm run book          write book/dist/pathwrite-code-book.html and .pdf
+//   npm run book          write docs/annotated_code/dist/pathwrite-code-book.html and .pdf
 //   npm run book:check    everything except writing the files
 //   npm run book:accept   as book, after re-reading the passages about changed code
 //
@@ -16,7 +16,7 @@
 //   ```
 //
 // A name or text that no longer matches fails the build. So does code that has
-// changed since its passage was last read: book/book.lock.json holds a hash of
+// changed since its passage was last read: docs/annotated_code/book.lock.json holds a hash of
 // each excerpt and each example's output.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -45,7 +45,8 @@ const PACKAGES = {
   "@daltonr/pathwrite-demo-workflow-insurance-claim":
     "apps/shared-workflows/demo-workflow-insurance-claim/src",
 };
-const LOCK = at("book/book.lock.json");
+const BOOK = "docs/annotated_code";
+const LOCK = at(BOOK, "book.lock.json");
 const check = process.argv.includes("--check");
 const accept = process.argv.includes("--accept");
 
@@ -167,11 +168,11 @@ function sourceExcerpt(file, name, options) {
 // Examples: real programs, run against the packages' source
 // ---------------------------------------------------------------------------
 
-const exampleFiles = () => readdirSync(at("book/examples")).filter((f) => f.endsWith(".ts"));
+const exampleFiles = () => readdirSync(at(BOOK, "examples")).filter((f) => f.endsWith(".ts"));
 
 function typeCheckExamples() {
   const program = ts.createProgram(
-    exampleFiles().map((f) => at("book/examples", f)),
+    exampleFiles().map((f) => at(BOOK, "examples", f)),
     {
       noEmit: true,
       strict: true,
@@ -214,8 +215,8 @@ for (const [name, src] of Object.entries(PACKAGES))
 
 const used = new Set();
 function example(name) {
-  const file = at("book/examples", `${name}.ts`);
-  if (!existsSync(file)) throw new Error(`there is no book/examples/${name}.ts`);
+  const file = at(BOOK, "examples", `${name}.ts`);
+  if (!existsSync(file)) throw new Error(`there is no ${BOOK}/examples/${name}.ts`);
   used.add(`${name}.ts`);
   compile(file, `${name}.js`);
   const run = spawnSync(process.execPath, [join(work, `${name}.js`)], { encoding: "utf8", timeout: 10_000 });
@@ -224,7 +225,7 @@ function example(name) {
   record(`example ${name}`, code);
   record(`example ${name} output`, run.stdout);
   return (
-    `<figure class="code example"><figcaption><b>Example</b><span>book/examples/${name}.ts</span></figcaption>` +
+    `<figure class="code example"><figcaption><b>Example</b><span>${BOOK}/examples/${name}.ts</span></figcaption>` +
     `<pre><code>${highlight(code.split("\n"))}</code></pre>` +
     `<figcaption class="output"><b>It prints</b></figcaption>` +
     `<pre class="output"><code>${escape(run.stdout.trimEnd())}</code></pre></figure>`
@@ -280,19 +281,19 @@ function render(file) {
       },
     },
   });
-  const html = marked.parse(readFileSync(at("book/chapters", file), "utf8"));
+  const html = marked.parse(readFileSync(at(BOOK, "chapters", file), "utf8"));
   return { contents, html: `<section class="chapter">${html}</section>` };
 }
 
 const version = JSON.parse(readFileSync(at("packages/core/package.json"), "utf8")).version;
 typeCheckExamples();
-const chapters = readdirSync(at("book/chapters"))
+const chapters = readdirSync(at(BOOK, "chapters"))
   .filter((f) => f.endsWith(".md"))
   .sort()
   .map(render);
 rmSync(work, { recursive: true, force: true });
 for (const f of exampleFiles())
-  if (!used.has(f)) problems.push(`book/examples/${f} is not used by any chapter`);
+  if (!used.has(f)) problems.push(`${BOOK}/examples/${f} is not used by any chapter`);
 
 const lock = existsSync(LOCK) ? JSON.parse(readFileSync(LOCK, "utf8")) : {};
 if (accept && problems.length === 0) {
@@ -320,7 +321,7 @@ const html = `<!doctype html>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Pathwrite: the annotated code</title>
-<style>${readFileSync(at("book/book.css"), "utf8")}</style>
+<style>${readFileSync(at(BOOK, "book.css"), "utf8")}</style>
 </head>
 <body>
 <header class="cover">
@@ -339,8 +340,8 @@ if (check) {
     `The book matches the source: ${chapters.length} chapters, ${Object.keys(hashes).length} pieces of code and output.`
   );
 } else {
-  mkdirSync(at("book/dist"), { recursive: true });
-  const out = at("book/dist/pathwrite-code-book.html");
+  mkdirSync(at(BOOK, "dist"), { recursive: true });
+  const out = at(BOOK, "dist/pathwrite-code-book.html");
   writeFileSync(out, html);
   console.log(`Wrote ${out}`);
   const chrome = [
