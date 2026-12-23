@@ -1205,6 +1205,82 @@ describe("PathEngine — fieldErrors", () => {
     expect(engine.snapshot()?.fieldErrors).toEqual({});
   });
 
+  // B-024. A snapshot must survive a fieldErrors it cannot use, so it reports
+  // no errors. Next must not read that as "the step is valid".
+  it.each(["next", "goToStepChecked"] as const)("%s() fails when fieldErrors throws", async (move) => {
+    const engine = new PathEngine();
+    const onLeave = vi.fn();
+    await engine.start(
+      {
+        id: "w",
+        steps: [
+          {
+            id: "step1",
+            fieldErrors: ({ data }) => ({
+              name: (data.user as { name: string }).name ? undefined : "Required",
+            }),
+            onLeave,
+          },
+          { id: "step2" },
+        ],
+      },
+      {}
+    );
+    expect(engine.snapshot()).toMatchObject({ status: "idle", fieldErrors: {} });
+
+    await (move === "next" ? engine.next() : engine.goToStepChecked("step2"));
+    expect(engine.snapshot()).toMatchObject({
+      stepId: "step1",
+      status: "error",
+      error: { action: move, phase: "validating" },
+    });
+    expect(onLeave).not.toHaveBeenCalled();
+
+    await engine.setData("user", { name: "" });
+    await engine.retry();
+    expect(engine.snapshot()).toMatchObject({
+      stepId: "step1",
+      status: "idle",
+      fieldErrors: { name: "Required" },
+    });
+
+    await engine.setData("user", { name: "Ann" });
+    await engine.next();
+    expect(engine.snapshot()?.stepId).toBe("step2");
+  });
+
+  it.each([
+    ["resolves", () => Promise.resolve({})],
+    ["rejects", () => Promise.reject(new Error("offline"))],
+  ])("next() fails when fieldErrors is async and %s", async (_how, fieldErrors) => {
+    const engine = new PathEngine();
+    await engine.start({
+      id: "w",
+      steps: [{ id: "step1", fieldErrors: fieldErrors as any }, { id: "step2" }],
+    });
+    await engine.next();
+    expect(engine.snapshot()).toMatchObject({
+      stepId: "step1",
+      status: "error",
+      error: { phase: "validating" },
+    });
+    expect(engine.snapshot()?.error?.message).toContain("fieldErrors must be synchronous");
+  });
+
+  it("previous() and goToStep() do not run a fieldErrors that throws", async () => {
+    const engine = new PathEngine();
+    const crash = () => {
+      throw new Error("crash");
+    };
+    await engine.start({ id: "w", steps: [{ id: "a" }, { id: "b", fieldErrors: crash }, { id: "c" }] });
+    await engine.next();
+    await engine.goToStep("c");
+    expect(engine.snapshot()).toMatchObject({ stepId: "c", status: "idle" });
+    await engine.goToStep("b");
+    await engine.previous();
+    expect(engine.snapshot()).toMatchObject({ stepId: "a", status: "idle" });
+  });
+
   it("updates as navigation moves to a different step", async () => {
     const engine = new PathEngine();
     await engine.start({

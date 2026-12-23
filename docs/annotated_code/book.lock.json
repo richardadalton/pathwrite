@@ -72,7 +72,7 @@
   "packages/core/src/index.ts PathEngine.activePath": "9dd164c5d394ff35",
   "packages/core/src/index.ts PathEngine.assertLive": "10793e7d4dcd06b4",
   "packages/core/src/index.ts PathEngine.cacheResolvedChoiceStep": "14078a7da9dd4429",
-  "packages/core/src/index.ts PathEngine.canMoveNext": "eaea7ecf95e16634",
+  "packages/core/src/index.ts PathEngine.canMoveNext": "e61255ad5da367b6",
   "packages/core/src/index.ts PathEngine.cancel": "e602e746eeb5720f",
   "packages/core/src/index.ts PathEngine.cancelSubPathOp": "c4c92f33c31b2dfd",
   "packages/core/src/index.ts PathEngine.cancelTopLevel": "0acaa1d82d3930e3",

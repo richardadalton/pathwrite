@@ -47,7 +47,7 @@ Read it as a list of things that can go wrong:
 
 In each case the snapshot is optimistic. That's right for drawing a screen, since a Back button that's wrongly enabled is still checked when it's pressed. `evaluateFieldMessagesSync` follows the same rules for `fieldErrors`, and answers "no errors" when it can't tell.
 
-There's a catch. When a step has no `canMoveNext`, pressing Next uses that same tolerant function to decide. So today, **a `fieldErrors` function that throws doesn't block the step.** Write it so that it can cope with missing data.
+**Next isn't so forgiving.** When a step has no `canMoveNext`, pressing Next calls `fieldErrors` to decide (chapter 2 has the code). There, "no errors" would let the user past a step that nobody has checked. So a `fieldErrors` that throws, or returns a promise, makes Next fail, and the user stays where they are.
 
 ## Two ways to listen
 

@@ -79,6 +79,8 @@ The guard comes first for a reason. A refused move must have no side effects, so
 
 If a step has a `canMoveNext`, that decides, **and `fieldErrors` isn't consulted**. If it has only `fieldErrors`, the step can be left when there are none. If it has neither, it can always be left. This surprises people: adding a `canMoveNext` to a step that relied on its `fieldErrors` stops those errors from blocking Next, unless the new guard checks them too.
 
+Most of the `fieldErrors` branch is about functions that don't do their job. One that throws fails the navigation, as a guard that throws does, and so does one that returns a promise. Otherwise the user could leave a step that was never checked.
+
 ## Entering a step
 
 ```source packages/core/src/index.ts PathEngine.enterStep

@@ -2069,7 +2069,18 @@ export class PathEngine<TData extends PathData = PathData> {
       return PathEngine.normaliseGuardResult(result);
     }
     if (step.fieldErrors) {
-      const allowed = Object.keys(this.evaluateFieldMessagesSync(step.fieldErrors, active)).length === 0;
+      // A snapshot reports no errors when this throws or is async. Here that
+      // would let the user past a step nobody has checked, so both fail.
+      const stepId = this.getCurrentItem(active).id;
+      const errors: unknown = step.fieldErrors(PathEngine.makeCtx(active, stepId));
+      if (typeof (errors as PromiseLike<unknown> | undefined)?.then === "function") {
+        Promise.resolve(errors).catch(() => {});
+        throw new Error(
+          `fieldErrors must be synchronous, but on step "${stepId}" it returned a promise. ` +
+            `Move async checks to canMoveNext.`
+        );
+      }
+      const allowed = Object.keys(PathEngine.messagesIn(errors as FieldErrors)).length === 0;
       return { allowed, reason: null };
     }
     return { allowed: true, reason: null };
@@ -2195,13 +2206,7 @@ export class PathEngine<TData extends PathData = PathData> {
         typeof result === "object" &&
         typeof (result as unknown as { then?: unknown }).then !== "function"
       ) {
-        const filtered: Record<string, string> = {};
-        for (const [key, val] of Object.entries(result)) {
-          if (val !== undefined && val !== null && val !== "") {
-            filtered[key] = val;
-          }
-        }
-        return filtered;
+        return PathEngine.messagesIn(result);
       }
       if (result && typeof (result as unknown as { then?: unknown }).then === "function") {
         this._knownAsyncFns.add(fn);
@@ -2225,6 +2230,15 @@ export class PathEngine<TData extends PathData = PathData> {
     } finally {
       this._evaluating.delete(fn);
     }
+  }
+
+  /** The fields that have a message. A field that is `undefined`, `null` or `""` has none. */
+  private static messagesIn(result: FieldErrors | null | undefined): Record<string, string> {
+    const messages: Record<string, string> = {};
+    for (const [key, val] of Object.entries(result ?? {})) {
+      if (val !== undefined && val !== null && val !== "") messages[key] = val;
+    }
+    return messages;
   }
 
   /**
