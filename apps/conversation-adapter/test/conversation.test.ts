@@ -265,7 +265,8 @@ describe("never submits what the path itself would refuse", () => {
     );
     expect(submitted).toBeGreaterThan(100);
     expect(withSubPaths).toBeGreaterThan(50);
-  });
+    // 600 conversations take about 5 s on CI, which is Vitest's default limit.
+  }, 30_000);
 
   it("for the job application", async () => {
     let submitted = 0;
