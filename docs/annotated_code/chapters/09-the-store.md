@@ -9,9 +9,9 @@ A store is anything with these:
 ```source packages/core/src/index.ts PathStore
 ```
 
-Three are supplied. `LocalStorageStore` uses the browser, `AsyncStorageStore` uses the same kind of storage on a phone, and `HttpStore` talks to a server. The first two are almost the same class, and short:
+Three are supplied. `LocalStorageStore` uses the browser, `AsyncStorageStore` uses the same kind of storage on a phone, and `HttpStore` talks to a server. The first two differ only in where the storage comes from, so they share one short class:
 
-```source packages/store/src/local-store.ts LocalStorageStore.load
+```source packages/store/src/key-value-store.ts KeyValueStore.load
 ```
 
 The important part is the error it throws.
