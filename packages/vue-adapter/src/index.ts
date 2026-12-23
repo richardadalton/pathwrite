@@ -544,6 +544,8 @@ export const PathShell = defineComponent({
           ? ["pw-shell", `pw-shell--progress-${props.progressLayout}`]
           : "pw-shell";
 
+      const hasWarnings = Object.keys(snap.fieldWarnings).length > 0;
+
       return h("div", { class: shellClass }, [
         // Root progress — persistent top-level bar visible during sub-paths
         showRoot && renderVueRootProgress(snap.rootProgress!),
@@ -557,34 +559,48 @@ export const PathShell = defineComponent({
         // Validation messages — suppressed when validationDisplay="inline"
         props.validationDisplay !== "inline" && showErrors.value && Object.keys(snap.fieldErrors).length > 0
           ? h(
-              "ul",
-              { class: "pw-shell__validation" },
-              Object.entries(snap.fieldErrors).map(([key, msg]) =>
-                h("li", { key, class: "pw-shell__validation-item" }, [
-                  key !== "_"
-                    ? h("span", { class: "pw-shell__validation-label" }, formatFieldKey(key))
-                    : null,
-                  msg,
-                ])
+              "div",
+              { role: "alert" },
+              h(
+                "ul",
+                { class: "pw-shell__validation" },
+                Object.entries(snap.fieldErrors).map(([key, msg]) =>
+                  h("li", { key, class: "pw-shell__validation-item" }, [
+                    key !== "_"
+                      ? h("span", { class: "pw-shell__validation-label" }, formatFieldKey(key))
+                      : null,
+                    msg,
+                  ])
+                )
               )
             )
           : null,
-        // Warning messages — non-blocking, shown immediately (no hasAttemptedNext gate)
-        props.validationDisplay !== "inline" && Object.keys(snap.fieldWarnings).length > 0
+        // Warning messages — non-blocking, shown immediately (no hasAttemptedNext gate).
+        // A polite live region is only read out if it was there before its content,
+        // so it is always present. Out of the flow while empty, to take no gap.
+        props.validationDisplay !== "inline"
           ? h(
-              "ul",
-              { class: "pw-shell__warnings" },
-              Object.entries(snap.fieldWarnings).map(([key, msg]) =>
-                h("li", { key, class: "pw-shell__warnings-item" }, [
-                  key !== "_" ? h("span", { class: "pw-shell__warnings-label" }, formatFieldKey(key)) : null,
-                  msg,
-                ])
-              )
+              "div",
+              { role: "status", style: hasWarnings ? undefined : { position: "absolute" } },
+              hasWarnings
+                ? h(
+                    "ul",
+                    { class: "pw-shell__warnings" },
+                    Object.entries(snap.fieldWarnings).map(([key, msg]) =>
+                      h("li", { key, class: "pw-shell__warnings-item" }, [
+                        key !== "_"
+                          ? h("span", { class: "pw-shell__warnings-label" }, formatFieldKey(key))
+                          : null,
+                        msg,
+                      ])
+                    )
+                  )
+                : undefined
             )
           : null,
         // Blocking error — guard returned { allowed: false, reason }
         props.validationDisplay !== "inline" && showErrors.value && snap.blockingError
-          ? h("p", { class: "pw-shell__blocking-error" }, snap.blockingError)
+          ? h("p", { class: "pw-shell__blocking-error", role: "alert" }, snap.blockingError)
           : null,
         // Error panel — replaces footer when an async operation has failed
         snap.status === "error" && snap.error
@@ -616,13 +632,15 @@ function renderVueRootProgress(root: RootProgress): VNode {
   return h("div", { class: "pw-shell__root-progress" }, [
     h(
       "div",
-      { class: "pw-shell__steps" },
+      { class: "pw-shell__steps", role: "list" },
       root.steps.map((step, i) =>
         h(
           "div",
           {
             key: step.id,
             class: ["pw-shell__step", `pw-shell__step--${step.status}`],
+            role: "listitem",
+            "aria-current": step.status === "current" ? "step" : undefined,
           },
           [
             h("span", { class: "pw-shell__step-dot" }, step.status === "completed" ? "✓" : String(i + 1)),
@@ -650,13 +668,15 @@ function renderVueHeader(snapshot: PathSnapshot): VNode {
   return h("div", { class: "pw-shell__header" }, [
     h(
       "div",
-      { class: "pw-shell__steps" },
+      { class: "pw-shell__steps", role: "list" },
       snapshot.steps.map((step, i) =>
         h(
           "div",
           {
             key: step.id,
             class: ["pw-shell__step", `pw-shell__step--${step.status}`],
+            role: "listitem",
+            "aria-current": step.status === "current" ? "step" : undefined,
           },
           [
             h("span", { class: "pw-shell__step-dot" }, step.status === "completed" ? "✓" : String(i + 1)),
@@ -687,7 +707,7 @@ function renderVueErrorPanel(snapshot: PathSnapshot, actions: PathShellActions):
   const title = escalated ? "Still having trouble." : "Something went wrong.";
   const phaseMsg = errorPhaseMessage(error.phase);
 
-  return h("div", { class: "pw-shell__error" }, [
+  return h("div", { class: "pw-shell__error", role: "alert" }, [
     h("div", { class: "pw-shell__error-title" }, title),
     h("div", { class: "pw-shell__error-message" }, phaseMsg + (error.message ? ` ${error.message}` : "")),
     h("div", { class: "pw-shell__error-actions" }, [

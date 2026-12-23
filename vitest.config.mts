@@ -39,6 +39,9 @@ export default defineConfig({
       "#test-utils/scenarios": fileURLToPath(new URL("test-utils/scenarios.ts", import.meta.url)),
       "#test-utils/parity": fileURLToPath(new URL("test-utils/parity.ts", import.meta.url)),
       "#test-utils/shell-safety": fileURLToPath(new URL("test-utils/shell-safety.ts", import.meta.url)),
+      "#test-utils/shell-accessibility": fileURLToPath(
+        new URL("test-utils/shell-accessibility.ts", import.meta.url)
+      ),
       "#test-utils/confirm-cancel-shell": fileURLToPath(
         new URL("test-utils/confirm-cancel-shell.ts", import.meta.url)
       ),

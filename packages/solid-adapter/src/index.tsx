@@ -614,37 +614,49 @@ export const PathShell: Component<PathShellProps> = (props) => {
             </div>
             {/* Validation messages */}
             <Show when={showValidation()}>
-              <ul class="pw-shell__validation">
-                <For each={Object.entries(snap().fieldErrors)}>
-                  {([key, msg]) => (
-                    <li class="pw-shell__validation-item">
-                      <Show when={key !== "_"}>
-                        <span class="pw-shell__validation-label">{formatFieldKey(key)}</span>
-                      </Show>
-                      {msg}
-                    </li>
-                  )}
-                </For>
-              </ul>
+              <div role="alert">
+                <ul class="pw-shell__validation">
+                  {/* By key, not by entry: entries are new objects each time, so every
+                      message would be re-created, and read out again, as the user types. */}
+                  <For each={Object.keys(snap().fieldErrors)}>
+                    {(key) => (
+                      <li class="pw-shell__validation-item">
+                        <Show when={key !== "_"}>
+                          <span class="pw-shell__validation-label">{formatFieldKey(key)}</span>
+                        </Show>
+                        {snap().fieldErrors[key]}
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              </div>
             </Show>
-            {/* Warning messages — non-blocking, shown immediately */}
-            <Show when={showWarnings()}>
-              <ul class="pw-shell__warnings">
-                <For each={Object.entries(snap().fieldWarnings)}>
-                  {([key, msg]) => (
-                    <li class="pw-shell__warnings-item">
-                      <Show when={key !== "_"}>
-                        <span class="pw-shell__warnings-label">{formatFieldKey(key)}</span>
-                      </Show>
-                      {msg}
-                    </li>
-                  )}
-                </For>
-              </ul>
+            {/* Warning messages — non-blocking, shown immediately.
+                A polite live region is only read out if it was there before its content,
+                so it is always present. Out of the flow while empty, to take no gap. */}
+            <Show when={props.validationDisplay !== "inline"}>
+              <div role="status" style={{ position: showWarnings() ? undefined : "absolute" }}>
+                <Show when={showWarnings()}>
+                  <ul class="pw-shell__warnings">
+                    <For each={Object.keys(snap().fieldWarnings)}>
+                      {(key) => (
+                        <li class="pw-shell__warnings-item">
+                          <Show when={key !== "_"}>
+                            <span class="pw-shell__warnings-label">{formatFieldKey(key)}</span>
+                          </Show>
+                          {snap().fieldWarnings[key]}
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </Show>
+              </div>
             </Show>
             {/* Blocking error */}
             <Show when={showBlockingError()}>
-              <p class="pw-shell__blocking-error">{snap().blockingError}</p>
+              <p class="pw-shell__blocking-error" role="alert">
+                {snap().blockingError}
+              </p>
             </Show>
             {/* Error panel or footer */}
             <Show
@@ -702,10 +714,14 @@ export const PathShell: Component<PathShellProps> = (props) => {
 function SolidRootProgress(props: { root: RootProgress }) {
   return (
     <div class="pw-shell__root-progress">
-      <div class="pw-shell__steps">
+      <div class="pw-shell__steps" role="list">
         <For each={props.root.steps}>
           {(step, i) => (
-            <div class={`pw-shell__step pw-shell__step--${step.status}`}>
+            <div
+              class={`pw-shell__step pw-shell__step--${step.status}`}
+              role="listitem"
+              aria-current={step.status === "current" ? "step" : undefined}
+            >
               <span class="pw-shell__step-dot">{step.status === "completed" ? "✓" : String(i() + 1)}</span>
               <span class="pw-shell__step-label">{step.title ?? step.id}</span>
             </div>
@@ -726,10 +742,14 @@ function SolidRootProgress(props: { root: RootProgress }) {
 function SolidHeader(props: { snapshot: PathSnapshot }) {
   return (
     <div class="pw-shell__header">
-      <div class="pw-shell__steps">
+      <div class="pw-shell__steps" role="list">
         <For each={props.snapshot.steps}>
           {(step, i) => (
-            <div class={`pw-shell__step pw-shell__step--${step.status}`}>
+            <div
+              class={`pw-shell__step pw-shell__step--${step.status}`}
+              role="listitem"
+              aria-current={step.status === "current" ? "step" : undefined}
+            >
               <span class="pw-shell__step-dot">{step.status === "completed" ? "✓" : String(i() + 1)}</span>
               <span class="pw-shell__step-label">{step.title ?? step.id}</span>
             </div>
@@ -754,7 +774,7 @@ function SolidErrorPanel(props: { snapshot: PathSnapshot; actions: PathShellActi
   const phaseMsg = () => errorPhaseMessage(error().phase);
 
   return (
-    <div class="pw-shell__error">
+    <div class="pw-shell__error" role="alert">
       <div class="pw-shell__error-title">{title()}</div>
       <div class="pw-shell__error-message">
         {phaseMsg()}

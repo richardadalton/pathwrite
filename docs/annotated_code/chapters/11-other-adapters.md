@@ -124,7 +124,9 @@ to: }, [announcement]);
 
 Android can be told to watch part of the screen for changes, and iOS can't, so on iOS the shell says it out loud.
 
-> **The web shells don't do this.** None of the five marks its error messages or progress for a screen reader, though browsers make it easier than phones do. If accessibility is a requirement, supply your own error messages in your steps, with `role="alert"`, and your own header.
+The web shells do the same job with less. An error is `role="alert"`, which a browser announces as it appears. A warning goes in a `role="status"` region that is always on the page, because a polite region is often ignored if it arrives already filled. The progress steps are a list, and `aria-current="step"` marks the current one. All of that is spoken in the user's own language, so there's nothing to translate. Error messages you draw inside a step are yours to announce.
+
+The markup is tested in all five, but nobody has yet listened to it with a real screen reader.
 
 ## What it costs to have six
 

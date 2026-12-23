@@ -303,6 +303,12 @@ function EmailStep() {
 }
 ```
 
+### Screen readers
+
+`PathShell` announces its own messages. On the web, the validation summary, the blocking error and the error panel are `role="alert"`, warnings are in a polite `role="status"` region, and the progress steps are a list whose current step has `aria-current="step"`. React Native uses its own equivalents.
+
+What you render yourself is yours to announce. With `validationDisplay="inline"`, give the message `role="alert"` and connect it to its input with `aria-describedby`. A custom header should mark its current step with `aria-current="step"`.
+
 ### Styling
 
 `PathShell` renders a predictable class hierarchy that you can target with CSS. Import the default stylesheet and override what you need:

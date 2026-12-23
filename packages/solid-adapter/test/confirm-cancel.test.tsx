@@ -4,6 +4,7 @@ import { render } from "solid-js/web";
 import type { PathEngine } from "@daltonr/pathwrite-core";
 import { CONFIRM_STEP_KEYS, describeConfirmCancel } from "#test-utils/confirm-cancel-shell";
 import type { ConfirmShellDriver } from "#test-utils/confirm-cancel-shell";
+import { describeShellAccessibility } from "#test-utils/shell-accessibility";
 import { STEP_ATTR } from "#test-utils/shell-safety";
 import { PathShell, usePathContext } from "../src/index.js";
 
@@ -70,3 +71,4 @@ function driver(): ConfirmShellDriver {
 }
 
 describeConfirmCancel("Solid", driver);
+describeShellAccessibility("Solid", driver);
