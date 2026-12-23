@@ -1,0 +1,240 @@
+:root {
+  --ink: #1d1d27;
+  --soft: #5d5d70;
+  --rule: #dcdce6;
+  --accent: #6d3fd9;
+  --code: #f7f7fb;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 0 1.25rem 6rem;
+  color: var(--ink);
+  font:
+    1.05rem/1.65 Charter,
+    "Iowan Old Style",
+    Georgia,
+    serif;
+}
+h1,
+h2,
+h3,
+figcaption,
+.cover,
+.contents {
+  font-family: system-ui, sans-serif;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  break-after: avoid;
+}
+h2 {
+  margin-top: 2.5rem;
+}
+a {
+  color: var(--accent);
+}
+.cover {
+  padding: 7rem 0 4rem;
+}
+.cover h1 {
+  margin: 0;
+  font-size: 3.5rem;
+  letter-spacing: -0.03em;
+}
+.cover p {
+  margin: 0.25rem 0;
+  font-size: 1.5rem;
+}
+.cover .edition {
+  margin-top: 2rem;
+  color: var(--soft);
+  font-size: 1rem;
+}
+.contents ol {
+  padding: 0;
+  list-style: none;
+}
+.contents a {
+  color: inherit;
+  text-decoration: none;
+}
+.contents .depth-1 {
+  margin-top: 0.8rem;
+  font-weight: 600;
+}
+.contents .depth-2 {
+  padding-left: 1.25rem;
+  color: var(--soft);
+}
+.chapter {
+  margin-top: 5rem;
+  border-top: 3px solid var(--accent);
+}
+.chapter > h1 {
+  font-size: 2.1rem;
+}
+code {
+  font: 0.86em var(--mono);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+th,
+td {
+  padding: 0.45rem 0.75rem 0.45rem 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+blockquote {
+  margin: 1.5rem 0;
+  padding: 0.1rem 1.1rem;
+  border-left: 3px solid var(--accent);
+  background: var(--code);
+}
+figure {
+  margin: 1.5rem 0;
+}
+figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, sans-serif;
+}
+.code {
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--code);
+}
+.code figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.4rem;
+  padding: 0.4rem 0.9rem;
+  border-bottom: 1px solid var(--rule);
+  color: var(--soft);
+  font-size: 0.8rem;
+  break-after: avoid;
+}
+.code figcaption b {
+  color: var(--ink);
+}
+.code figcaption span {
+  margin-left: auto;
+}
+.code figcaption.output {
+  border-top: 1px solid var(--rule);
+}
+.code pre {
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  overflow-x: auto;
+  line-height: 1.2;
+}
+.code pre code {
+  display: block;
+  font-size: 0.76rem;
+  line-height: 1.55;
+}
+.code pre.output {
+  background: #fff;
+}
+.line {
+  display: block;
+}
+.number {
+  display: inline-block;
+  width: 2.6rem;
+  text-indent: 0;
+  color: #a5a5b8;
+  user-select: none;
+}
+.k {
+  color: #7a2fc4;
+}
+.s {
+  color: #0b7a4b;
+}
+.c {
+  color: #6b6b80;
+  font-style: italic;
+}
+.n {
+  color: #a8480b;
+}
+@page {
+  size: A4;
+  margin: 20mm 18mm 22mm;
+  @bottom-center {
+    content: counter(page);
+    color: #5d5d70;
+    font:
+      9pt system-ui,
+      sans-serif;
+  }
+}
+@media print {
+  body {
+    max-width: none;
+    padding: 0;
+    font-size: 10.5pt;
+  }
+  .cover {
+    padding-top: 80mm;
+  }
+  .contents,
+  .chapter {
+    margin-top: 0;
+    break-before: page;
+  }
+  .chapter {
+    border: 0;
+  }
+  .line {
+    break-inside: avoid;
+    padding-left: 2.6rem;
+    text-indent: -2.6rem;
+    white-space: pre-wrap;
+  }
+  .example .line {
+    padding-left: 0;
+    text-indent: 0;
+  }
+  .code pre {
+    overflow: visible;
+  }
+  .code pre code {
+    font-size: 7.8pt;
+  }
+  .code pre.output {
+    white-space: pre-wrap;
+  }
+  .code {
+    overflow: visible;
+    box-decoration-break: clone;
+  }
+  .short,
+  pre.output {
+    break-inside: avoid;
+  }
+  .line:nth-child(-n + 5) {
+    break-after: avoid;
+  }
+  .line:nth-last-child(-n + 5) {
+    break-before: avoid;
+  }
+  p {
+    orphans: 3;
+    widows: 3;
+  }
+}

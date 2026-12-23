@@ -1,0 +1,166 @@
+# 10. The React adapter and its shell
+
+An adapter has one job: make the engine's snapshot into something a framework will draw. Here is a complete one, for a framework that only knows how to print:
+
+```example tiny-adapter
+```
+
+Read the snapshot once, then listen. Each event is a reason to draw again. Two kinds carry the new snapshot with them, and for the others the engine is asked. Everything else in an adapter is about fitting this into the framework's habits, and offering a ready-made page to go with it.
+
+## The hook
+
+`usePath()` uses the engine you give it, or makes its own and keeps it for as long as the component lives:
+
+```source packages/react-adapter/src/index.ts usePath
+from: const ownEngineRef
+to: const engine = 
+```
+
+The option is read on every render, so an engine can arrive late. That's common: `restoreOrStart()` is asynchronous, and the component is usually drawn before it finishes.
+
+```source packages/react-adapter/src/index.ts usePath
+from: const seededForRef
+to: snapshotRef.current = null;
+```
+
+This is the first half of the tiny adapter, reading once. It happens during the render rather than in an effect, because a restored path must not flash up as empty first. And it happens once per engine, not once per render, because working out a snapshot runs the step's `fieldErrors`.
+
+```source packages/react-adapter/src/index.ts usePath
+from: const subscribe = useCallback(
+to: const snapshot = useSyncExternalStore
+```
+
+This is the second half. `useSyncExternalStore` is React's own way to connect to something outside it. It wants a way to subscribe, and a way to read the current value that returns the same object until something changes. An engine's `snapshot()` builds a new object each time, so the hook keeps the latest one in a ref and hands that over.
+
+Then come the actions, which are all like this:
+
+```source packages/react-adapter/src/index.ts usePath
+from: const next = useCallback
+to: const next = useCallback
+```
+
+They keep the same identity until the engine changes, so they're safe in a dependency list.
+
+> **There is a gap between the two halves.** React subscribes after the first drawing, and runs a child's effects before its parent's. If a step calls `setData()` in an effect as it appears, and the engine was already running, the hook hasn't subscribed yet and misses the event. The engine has the new value, but the screen shows the old one until something else happens. A shell that starts its own path isn't affected, because its first step isn't drawn until the path has started.
+
+## Reaching the steps
+
+A step component could be anywhere in the tree, so the shell puts the path in a React context, and `usePathContext()` takes it out.
+
+```source packages/react-adapter/src/index.ts usePathContext
+from: const ctx = useContext
+to: showErrors: errorsShown
+```
+
+Its snapshot is typed as never null, which is a promise that `PathShell` and `PathProvider` have to keep: they draw the steps only while there's a path. The types you pass, for the data and the services, are not checked when the program runs. You're telling TypeScript what you know.
+
+```source packages/react-adapter/src/index.ts errorsShown
+```
+
+`showErrors` answers a question every step has to ask. Fields are usually wrong when a form first appears, because they're empty, and nobody wants to be told so before they've started. So errors wait until the user has pressed Next, or the app has asked for them.
+
+## One field
+
+```source packages/react-adapter/src/index.ts useField
+from: const onChange = useCallback(
+to: warning:
+```
+
+`useField("email")` gives an input its value, its change handler and its messages. It always gives a string, so it suits text boxes and lists. A number or a checkbox needs a few lines of its own.
+
+`FieldError` shows a field's message beside it, and tells the shell that it has:
+
+```source packages/react-adapter/src/index.ts FieldError
+from: useIsomorphicLayoutEffect
+to: }, [field, inlineCtx]);
+```
+
+The shell normally lists every message at the bottom of the step. A field that has been *claimed* is left out of the list, so the same message isn't shown twice. The claim is made in a layout effect, before the browser paints, or the message would jump from one place to the other.
+
+## The shell
+
+`PathShell` is optional. It draws progress, the current step, messages and buttons, all from the snapshot. You give it the contents of the steps, and this is how it picks one:
+
+```source packages/react-adapter/src/index.ts PathShell
+from: const stepContent = snapshot
+to: : null;
+```
+
+The path's id is part of the key, so a sub-path can have a step with the same name as one of its parent's. A `StepChoice` is shown as whichever step it chose.
+
+The path starts in an effect, once, unless there's already an engine with a path in it:
+
+```source packages/react-adapter/src/index.ts PathShell
+from: const startedRef = useRef(false);
+to: }, []);
+```
+
+After that, the function decides which of four things goes under the step:
+
+```source packages/react-adapter/src/index.ts PathShell
+from: snapshot.status === "error" && snapshot.error
+to: : null
+```
+
+An error comes first, and hides everything else, even a footer of your own. The user can't sensibly press Next while the last press is unresolved. Then your footer, then the question about cancelling, then the ordinary buttons.
+
+The footer hides Back when `isFirstStep` is true, so the shell never offers the kind of Back that would cancel the path (chapter 5). Every footer button is disabled while `pending` isn't null. That isn't needed for safety, because the engine ignores a second Next anyway. It tells the user that the first one was heard.
+
+The error panel changes its mind about the best advice:
+
+```source packages/react-adapter/src/index.ts defaultErrorPanel
+from: const escalated
+to: const phaseMsg
+```
+
+After the second failed retry, and if progress is being saved, it stops offering "Try again" and offers "Save and come back later".
+
+## Asking before cancelling
+
+Chapter 6 showed `confirmThenCancel()`, which asks a question and cancels only if the answer is yes and the path is still the same one. Something has to show the question. The rules for that are in the engine's package, shared by all the shells:
+
+```source packages/core/src/index.ts createCancelPrompt
+```
+
+`ask` puts a question up and returns a promise. `answer` takes it down and settles the promise. `update` takes it down unanswered if the path has moved on underneath it, by finishing, failing or being replaced.
+
+A shell has only to draw the question, and to move the keyboard's focus sensibly:
+
+```source packages/react-adapter/src/index.ts PathShell
+from: const kept = useRef(false);
+to: }, [asking]);
+```
+
+Focus goes to Keep, so that pressing Enter by reflex loses nothing. If the user does keep the path, it goes back to the Cancel button they came from.
+
+This is a good arrangement: the decisions in one place, with tests, and only the drawing in the shell. Most of the shell's other decisions, such as which progress bars to show, aren't arranged this way. They're written out again in every adapter, and the next chapter shows what that costs.
+
+## A shell inside a shell
+
+A step can contain a whole `PathShell` of its own, for example a set of tabs. When the user moves on, that shell is removed from the page, and its engine goes with it. With `restoreKey`, it leaves its state behind in the outer path's data:
+
+```source packages/react-adapter/src/index.ts PathShell
+from: if (restoreKey && outerCtx && event.type
+to: satisfies RestoreKeyValue
+```
+
+Two things are kept. `data` is for the outer path's rules to read, and `serializedState` is for the next shell to start from:
+
+```source packages/react-adapter/src/index.ts PathShell
+from: const [restoredEngine]
+to: return null; // unusable state
+```
+
+It's saving and restoring from chapter 8, with the outer path as the store.
+
+> **Don't combine `restoreKey` with sub-paths yet.** The restore knows only the shell's own path. If the user leaves while a sub-path is open in the nested shell, the state can't be rebuilt, the error is swallowed, and the nested shell starts empty. The same happens if they leave straight after finishing a sub-path, because its ending is announced as `resumed`, and only `stateChanged` is saved.
+
+A smaller surprise: the nested path writes to the outer data as soon as it starts. So the outer path's `isDirty` is true before the user has touched anything.
+
+## What you can rely on
+
+- The hook never invents state. What it gives you is a snapshot the engine made.
+- An engine that arrives late, or is swapped for another, is picked up.
+- Inside `PathShell` or `PathProvider`, `usePathContext().snapshot` is never null.
+- Actions keep their identity until the engine changes.
+- The shell's own Cancel button asks first if the path says to. A `cancel()` you call yourself doesn't.

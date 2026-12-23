@@ -335,7 +335,11 @@ a bare-id lookup.
 `no-explicit-any` is `error` in every package's `src` and `warn` in tests;
 proven by linting a planted `any` in each of the eight `src` folders.
 
-### 10. An annotated code book (after workstream 1)
+### 10. An annotated code book (after workstream 1) — first draft complete
+
+**So far.** `book/` has the build (`npm run book`) and all 14 chapters: the engine,
+the store, the adapters, the tests and the demos. Next, improve the code that was hard
+to explain, and fix the bugs that writing it found. CI runs `npm run book:check`.
 
 **Why.** The reference docs explain how to use Pathwrite; nothing explains how
 it works. An annotated walk through the engine, the adapters and the samples
