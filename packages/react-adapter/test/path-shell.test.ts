@@ -43,6 +43,36 @@ function renderShell(props: Partial<Parameters<typeof PathShell>[0]> = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// A start that fails
+// ---------------------------------------------------------------------------
+
+describe("PathShell — a start that fails", () => {
+  it("shows the error panel when a shouldSkip fails, and Try again recovers", async () => {
+    let up = false;
+    const path: PathDefinition = {
+      id: "test",
+      steps: [
+        {
+          id: "step-a",
+          shouldSkip: () => {
+            if (!up) throw new Error("server down");
+            return true;
+          },
+        },
+        { id: "step-b" },
+      ],
+    };
+    await act(async () => renderShell({ path }));
+    expect(screen.getByText(/server down/)).toBeTruthy();
+
+    up = true;
+    await act(async () => screen.getByRole("button", { name: "Try again" }).click());
+    expect(screen.queryByText(/server down/)).toBeNull();
+    expect(screen.getByText("Content B")).toBeTruthy();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Auto-start + step content
 // ---------------------------------------------------------------------------
 

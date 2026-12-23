@@ -1460,6 +1460,9 @@ export class PathEngine<TData extends PathData = PathData> {
    * position commits as soon as `shouldSkip` has found the first step, and its
    * first `onEnter` runs as a navigation on top of it. A failure leaves that
    * step with the error, and `retry()` re-runs the entry.
+   *
+   * A `shouldSkip` that fails is recorded the same way, over the step it was
+   * asked about, and `retry()` looks for the first step again.
    */
   private async _startRoot(path: PathDefinition, initialData: PathData): Promise<void> {
     this._busy = true;
@@ -1474,12 +1477,11 @@ export class PathEngine<TData extends PathData = PathData> {
       await this.skipSteps(active, 1);
     } catch (err) {
       if (this.isStale(gen)) return;
-      this._busy = false;
-      this._pending = null;
       install();
-      this.emitStateChanged("start");
-      this.flushSettled();
-      throw err;
+      const retry = () =>
+        this._navigate("start", "entering", "start", (d, phase) => this.findFirstStepOp(d, phase), false);
+      this._fail(err, "start", "entering", retry, "start");
+      return;
     }
     if (this.isStale(gen)) return;
 
@@ -1493,6 +1495,20 @@ export class PathEngine<TData extends PathData = PathData> {
       await this.enterStep(d, d.active);
       return { kind: "commit" };
     });
+  }
+
+  /** Retries a start that failed before its first step was found: every `shouldSkip` is asked again. */
+  private async findFirstStepOp(d: Draft, phase: (p: PendingPhase) => void): Promise<Outcome> {
+    const a = d.active;
+    a.currentStepIndex = 0;
+    a.resolvedSkips.clear();
+    await this.skipSteps(a, 1);
+    if (a.currentStepIndex >= a.definition.steps.length) {
+      phase("completing");
+      return this.completeOp(d);
+    }
+    await this.enterStep(d, a);
+    return { kind: "commit" };
   }
 
   /**

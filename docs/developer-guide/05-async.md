@@ -142,7 +142,7 @@ To wait for the engine to settle (in tests, on the server, or before reading sta
 
 ## Error handling: the error status
 
-If an async guard (or any async hook — `onEnter`, `onLeave`, `onComplete`, `onSubPathComplete`, `onSubPathCancel`) throws an unhandled exception, the navigation fails and the engine moves to `"error"` status. `snapshot.error` describes what happened:
+If an async guard (or a `shouldSkip`, or any async hook — `onEnter`, `onLeave`, `onComplete`, `onSubPathComplete`, `onSubPathCancel`) throws an unhandled exception, the navigation fails and the engine moves to `"error"` status. `snapshot.error` describes what happened:
 
 ```typescript
 snapshot.error: {
@@ -155,7 +155,7 @@ snapshot.error: {
 
 The `phase` tells you which operation failed. `errorPhaseMessage(phase)` from `@daltonr/pathwrite-core` converts it to a human-readable string for display.
 
-**A failed navigation commits nothing.** The user stays on the step they were on, and no hook's patch is applied. If the next step's `onEnter` throws, the user is still on the step they were leaving, and that step's `onLeave` patch has not been applied either. The one exception is the first step of a root `start()` or `restart()`. There is no earlier step to stay on, so that step is committed straight away, and if its `onEnter` throws, the user sees it with the error.
+**A failed navigation commits nothing.** The user stays on the step they were on, and no hook's patch is applied. If the next step's `onEnter` throws, the user is still on the step they were leaving, and that step's `onLeave` patch has not been applied either. The one exception is the first step of a root `start()` or `restart()`. There is no earlier step to stay on, so that step is committed straight away, and if its `onEnter` throws, the user sees it with the error. If a `shouldSkip` throws before the first step is found, the user sees the step it belongs to, with the error, and a retry looks for the first step again.
 
 Two methods handle recovery:
 
