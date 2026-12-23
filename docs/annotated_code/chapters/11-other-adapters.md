@@ -130,7 +130,7 @@ Android can be told to watch part of the screen for changes, and iOS can't, so o
 
 The hooks are short, and the differences between them are real. The shells are a different matter. Each decides for itself which progress bars to show, how to lay out the footer, when an error has gone on too long, and what `restoreKey` saves. These aren't framework questions. The answers are the same six times over, typed six times.
 
-They've mostly stayed the same because the tests in the next chapter run against every shell. But not entirely: with `progressLayout="rootOnly"`, Svelte hides a header you wrote yourself, and the others show it. And a mistake in one is usually a mistake in all. The trouble with `restoreKey` and sub-paths will have to be mended in six places.
+They've mostly stayed the same because the tests in the next chapter run against every shell. But they can drift: until this book was written, `progressLayout="rootOnly"` made Svelte hide a header you wrote yourself, and no other shell did. And a mistake in one is usually a mistake in all. The trouble with `restoreKey` and sub-paths will have to be mended in six places.
 
 The cancel question shows a better way. Its rules are in the core package, and each shell just draws the result.
 
