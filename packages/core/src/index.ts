@@ -714,12 +714,17 @@ interface Draft {
   gen: number;
   active: ActivePath;
   stack: ActivePath[];
-  /** Draft path → the committed path it was cloned from. */
-  origin: Map<ActivePath, ActivePath>;
-  /** Draft path → its committed data when the draft was opened, to tell what was edited since. */
-  opened: Map<ActivePath, PathData>;
-  /** Draft path → the data keys a hook patched, merged over committed data at commit. */
-  patched: Map<ActivePath, Set<string>>;
+  /** Draft path → what the commit needs to merge it. A path the navigation created has no record. */
+  clones: Map<ActivePath, CloneRecord>;
+}
+
+interface CloneRecord {
+  /** The committed path it was cloned from. */
+  from: ActivePath;
+  /** The committed data at that moment, to tell what was edited since. */
+  dataAtOpen: PathData;
+  /** The data keys a hook patched, merged over committed data at commit. */
+  patched: Set<string>;
 }
 
 /** How a navigation's draft ended, and so what its commit announces. */
@@ -1538,8 +1543,7 @@ export class PathEngine<TData extends PathData = PathData> {
 
   /** Clones the committed path and the stack under it. Hooks run against the clone. */
   private openDraft(): Draft {
-    const origin = new Map<ActivePath, ActivePath>();
-    const opened = new Map<ActivePath, PathData>();
+    const clones: Draft["clones"] = new Map();
     const clone = (p: ActivePath): ActivePath => {
       const c: ActivePath = {
         ...p,
@@ -1550,17 +1554,14 @@ export class PathEngine<TData extends PathData = PathData> {
         stepEntryData: { ...p.stepEntryData },
         subPathMeta: p.subPathMeta ? { ...p.subPathMeta } : undefined,
       };
-      origin.set(c, p);
-      opened.set(c, { ...p.data });
+      clones.set(c, { from: p, dataAtOpen: { ...p.data }, patched: new Set() });
       return c;
     };
     return {
       gen: this._generation,
       active: clone(this.requireActivePath()),
       stack: this.pathStack.map(clone),
-      origin,
-      opened,
-      patched: new Map(),
+      clones,
     };
   }
 
@@ -1595,15 +1596,15 @@ export class PathEngine<TData extends PathData = PathData> {
     }
 
     for (const p of [draft.active, ...draft.stack]) {
-      const from = draft.origin.get(p);
-      if (!from) continue; // a path this navigation created keeps its own data
+      const clone = draft.clones.get(p);
+      if (!clone) continue; // a path this navigation created keeps its own data
       if (outcome.kind === "completed") continue; // keeps what onComplete was given
-      const patched = draft.patched.get(p) ?? new Set<string>();
+      const { from, dataAtOpen, patched } = clone;
       // A new step's entry data was copied from the draft. Bring in what was
       // edited since, so resetStep() on it does not undo what the user typed
       // while it was loading.
       if (p.currentStepIndex !== from.currentStepIndex) {
-        PathEngine.carryEdits(draft.opened.get(p)!, from.data, p.stepEntryData, patched);
+        PathEngine.carryEdits(dataAtOpen, from.data, p.stepEntryData, patched);
       }
       const data = { ...from.data };
       for (const key of patched) PathEngine.setOwn(data, key, p.data[key]);
@@ -1979,11 +1980,10 @@ export class PathEngine<TData extends PathData = PathData> {
   /** Applies a hook's patch to a draft path and records the keys it set, for the commit's merge. */
   private applyPatch(d: Draft, target: ActivePath, patch: Partial<PathData> | void | null | undefined): void {
     if (!patch || typeof patch !== "object") return;
-    let keys = d.patched.get(target);
-    if (!keys) d.patched.set(target, (keys = new Set()));
+    const patched = d.clones.get(target)?.patched;
     for (const key of Object.keys(patch)) {
       PathEngine.setOwn(target.data, key, (patch as Record<string, unknown>)[key]);
-      keys.add(key);
+      patched?.add(key);
     }
   }
 

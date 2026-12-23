@@ -53,7 +53,12 @@ The `phase` function is how the operation reports progress. Each call updates `_
 
 This copies the active path and every path on the stack. A sub-path that finishes changes its parent too, so the parent has to be part of the transaction.
 
-It also keeps some records for later: `origin` links each copy to the path it came from, `opened` holds the data as it was at this moment, and `patched` will collect the names of the fields that hooks set. They're needed because the user can carry on typing while all this is running.
+It also keeps a record about each copy, for the commit to use later:
+
+```source packages/core/src/index.ts CloneRecord
+```
+
+These are needed because the user can carry on typing while all this is running. By the end, the original may hold newer keystrokes, and the copy may hold fields that hooks set. "Making it real", below, shows how the two are combined.
 
 ## What Next does
 
