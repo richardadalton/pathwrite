@@ -264,7 +264,42 @@ Internally, `restoreOrStart` calls `store.load(key)`. When a saved state is foun
 
 The `pathDefinitions` option is required when the path uses sub-paths, as `fromState` needs to reconstruct the full path stack. For paths without sub-paths it defaults to `{ [path.id]: path }` automatically.
 
-Saved state that cannot be used never blocks the app. If `store.load` fails (corrupt JSON, a network error), the record's `version` is unsupported, or it references a path id that is no longer in `pathDefinitions` (a renamed path), `restoreOrStart` reports the error through the optional `onRestoreError` callback (or `console.warn` when none is given), deletes the record on a best-effort basis, and starts fresh with `restored: false` — the user is never stuck until storage is cleared by hand.
+### When the saved state cannot be loaded
+
+There are two different problems, and they are handled differently.
+
+**The record was read, but is no use.** It is corrupt, its `version` is unsupported, or it references a path id that is no longer in `pathDefinitions` (a renamed path). Nothing will ever make it loadable, so `restoreOrStart` reports the error through the optional `onRestoreError` callback (or `console.warn` when none is given), deletes the record on a best-effort basis, and starts fresh with `restored: false`.
+
+**The store could not be read.** The network is down, the server answered 503, or a token expired. The user may or may not have saved progress, and a path started now would save over it. So nothing starts until your app decides, through `onLoadFailed`:
+
+```typescript
+const { engine } = await restoreOrStart({
+  store,
+  key,
+  path: onboardingPath,
+  observers: [persistence({ store, key })],
+  onLoadFailed: async (error) => {
+    // Your own dialog: "We're having a problem connecting to storage.
+    // If you continue, any previously saved form will be lost."
+    const goOn = await askWhetherToContinue(error);
+    return goOn ? "startFresh" : "retry";
+  },
+});
+```
+
+- `"retry"` loads again, and calls `onLoadFailed` again if that fails too. If you answer without asking anyone, wait a moment first.
+- `"startFresh"` starts a new path and saves as usual, replacing whatever was stored under the key.
+
+Without `onLoadFailed`, `restoreOrStart` rejects with the error and leaves the store alone, so catch it and show a message.
+
+### Choosing a key
+
+You choose the key, and with it how many drafts a user can have:
+
+- **One fixed key per user**, such as `user:123:onboarding`, suits a short form that is done once. There is one draft, and starting again replaces it.
+- **A key per draft**, such as `claim:8f3a`, suits anything long, or anything a user may have several of. New work never replaces an older draft. Your app keeps the list of drafts and opens one by its key. If a draft that you know exists cannot be loaded, offer only to try again: leave `onLoadFailed` out and catch the error.
+
+Pass the same key and store to `restoreOrStart` and `persistence`.
 
 ### Completion cleanup
 
@@ -308,7 +343,7 @@ await saver.flush();
 saver.dispose();
 ```
 
-`HttpStore.load()` treats a `204 No Content` or an empty body as "no saved state" and returns `null`; a body that is not JSON, or JSON that is not a `SerializedPathState`, is reported through `onError` and rejected — `restoreOrStart` then starts fresh (see above).
+`HttpStore.load()` treats a `204 No Content` or an empty body as "no saved state" and returns `null`; a body that is not JSON, or JSON that is not a `SerializedPathState`, is reported through `onError` and rejected — `restoreOrStart` then starts fresh. Any other failure is rejected too, and `restoreOrStart` asks `onLoadFailed` ([see above](#when-the-saved-state-cannot-be-loaded)).
 
 ---
 

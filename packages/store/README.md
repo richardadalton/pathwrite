@@ -83,13 +83,18 @@ const { engine, restored } = await restoreOrStart({
   initialData,    // used only when starting fresh (not on restore)
   observers,      // PathObserver[] — wired before the first event
   pathDefinitions, // optional: required when the path uses sub-paths
-  onRestoreError, // optional: called when saved state exists but cannot be used
+  onRestoreError, // optional: called when saved state was read but cannot be used
+  onLoadFailed,   // optional: the store could not be read; return "retry" or "startFresh"
 });
 ```
 
 `engine` is a plain `PathEngine` ready to pass to any framework adapter. `restored` is `true` when a saved session was found. When the path later completes, the `persistence` observer automatically calls `store.delete(key)` so a returning user starts fresh.
 
-Saved state that cannot be used never blocks the app. If the store fails to load it (corrupt JSON, network), its `version` is unsupported, or it names a path id that is no longer in `pathDefinitions` (a renamed path), `restoreOrStart` reports the error through `onRestoreError` (or `console.warn` when the callback is absent), deletes the record on a best-effort basis, and starts fresh with `restored: false`.
+A saved record that was read but is no use never blocks the app. If it is corrupt, its `version` is unsupported, or it names a path id that is no longer in `pathDefinitions` (a renamed path), `restoreOrStart` reports the error through `onRestoreError` (or `console.warn` when the callback is absent), deletes the record on a best-effort basis, and starts fresh with `restored: false`.
+
+If the store could not be read at all (a network error, a 503), the user may have saved progress that a new path would replace. `onLoadFailed` decides, and can ask the user first: return `"retry"` to load again, or `"startFresh"` to start a new path, which loses anything saved earlier under that key. Without it, `restoreOrStart` rejects with the error and leaves the store alone.
+
+If losing an earlier draft would matter, give each draft its own key. See [Choosing a key](../../docs/developer-guide/09-persistence.md#choosing-a-key).
 
 ## Further reading
 

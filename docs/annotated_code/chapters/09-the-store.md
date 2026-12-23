@@ -69,21 +69,19 @@ If the delete fails, the last saved record is still there, and it says "on the f
 
 ```source packages/store/src/index.ts restoreOrStart
 from: let saved: SerializedPathState
-to: report(error, "Could not read saved state")
+to: if (answer !== "retry") throw err;
 ```
 
-This is where the two kinds of failure are separated. An unusable record is reported and deleted. Anything else is reported, and the record is left alone.
+This is where the two kinds of failure are separated. An unusable record is reported and deleted, and the path starts afresh. If the store couldn't be read, there may be a good record in it, and a path started now would save over it. So the function doesn't decide. It asks the app, which can ask the user, and nothing starts until there's an answer.
+
+An app that doesn't supply `onLoadFailed` gets the error. That's a deliberate choice of the lesser evil: an error can be seen and tried again, and lost work can't be brought back.
 
 ```source packages/store/src/index.ts restoreOrStart
-from: if (readOk && saved !== null)
+from: if (saved !== null)
 to: return { engine, restored: false };
 ```
 
-Whatever happens, the caller gets an engine that works. A user is never locked out by a bad record.
-
-One weakness in this function is worth knowing about, and it comes from the last few lines:
-
-> **After a failed load, the fresh path saves over the old one.** The record is left alone by `restoreOrStart()`, but the observer is attached to the new engine with the same key. With the default strategy, the first press of Next replaces whatever was stored. If losing progress would matter to your users, check that your store can be reached before calling `restoreOrStart()`.
+So a bad record never locks a user out, and an outage never costs them their work without their say.
 
 ## Over HTTP
 
@@ -123,4 +121,4 @@ There's no expiry. With `storage`, an answer is kept until something else clears
 
 - Store operations for one observer never overlap or change order.
 - A finished or discarded path isn't written back.
-- A record that can't be *parsed* is deleted. A store that can't be *reached* isn't touched by the load itself, but see the warning above.
+- A record that can't be *parsed* is deleted. If the store can't be *reached*, nothing is saved or deleted unless the app chooses to start afresh.

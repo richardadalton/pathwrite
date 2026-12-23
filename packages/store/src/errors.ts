@@ -8,7 +8,7 @@
  * cannot be parsed will never become loadable and should be cleared, while a
  * store that could not be reached says nothing about the record and must never
  * cost the user their saved progress. `restoreOrStart` deletes only for this
- * type; every other failure leaves whatever is stored untouched.
+ * type; for every other failure it asks `onLoadFailed`, or rejects.
  *
  * Custom `PathStore` implementations should throw it for the same reason.
  */

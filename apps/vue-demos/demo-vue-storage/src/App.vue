@@ -193,23 +193,33 @@ async function openSession(key: string) {
   wizardLoading.value = true;
   activeSessionKey.value = key;
 
-  const result = await restoreOrStart({
-    store: store.value,
-    key,
-    path: teamOnboardingPath,
-    pathDefinitions: {
-      [teamOnboardingPath.id]: teamOnboardingPath,
-      [memberProfileSubPath.id]: memberProfileSubPath,
-    },
-    initialData: INITIAL_DATA,
-    observers: makeObservers(key),
-  });
+  try {
+    const result = await restoreOrStart({
+      store: store.value,
+      key,
+      path: teamOnboardingPath,
+      pathDefinitions: {
+        [teamOnboardingPath.id]: teamOnboardingPath,
+        [memberProfileSubPath.id]: memberProfileSubPath,
+      },
+      initialData: INITIAL_DATA,
+      observers: makeObservers(key),
+    });
 
-  engine.value = result.engine;
-  engineKey.value++; // force PathShell to remount with the new engine
-  isRestored.value = result.restored;
-  wizardLoading.value = false;
-  view.value = "wizard";
+    engine.value = result.engine;
+    engineKey.value++; // force PathShell to remount with the new engine
+    isRestored.value = result.restored;
+    apiConnectionError.value = false;
+    view.value = "wizard";
+  } catch (err) {
+    // The store could not be read. Every session has its own key, so an empty
+    // wizard here would be saved over the session the user asked for.
+    console.error("Failed to open session:", err);
+    activeSessionKey.value = null;
+    apiConnectionError.value = storageMode.value === "api";
+  } finally {
+    wizardLoading.value = false;
+  }
 }
 
 // ---------------------------------------------------------------------------

@@ -553,6 +553,10 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
   return observer;
 }
 
+function toError(error: unknown): Error {
+  return error instanceof Error ? error : new Error(String(error));
+}
+
 function assertOk(response: Response): void {
   if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
 }
@@ -578,6 +582,9 @@ function describeInvalidState(value: unknown): string | null {
 // restoreOrStart — convenience factory
 // ---------------------------------------------------------------------------
 
+/** What to do when the store could not be read. See `RestoreOrStartOptions.onLoadFailed`. */
+export type LoadFailedAnswer = "retry" | "startFresh";
+
 export interface RestoreOrStartOptions<TData extends PathData = PathData> {
   /** The store to load saved state from. Any PathStore implementation works. */
   store: PathStore;
@@ -599,20 +606,38 @@ export interface RestoreOrStartOptions<TData extends PathData = PathData> {
    */
   observers?: PathObserver<TData>[];
   /**
-   * Called when saved state exists but cannot be used — the store failed to
-   * load it (corrupt JSON, network), its `version` is unsupported, or it
-   * references a path id not in `pathDefinitions` (a renamed path). The bad
-   * record is deleted (best effort) and the path starts fresh; without this
-   * callback the error is logged with `console.warn`.
+   * Called when saved state was read but cannot be used — it is corrupt, its
+   * `version` is unsupported, or it references a path id not in
+   * `pathDefinitions` (a renamed path). The bad record is deleted (best effort)
+   * and the path starts fresh; without this callback the error is logged with
+   * `console.warn`. When the store could not be read at all, `onLoadFailed` is
+   * called instead.
    */
   onRestoreError?: (error: Error) => void;
+  /**
+   * Called when the store could not be read (a network error, a 503, an expired
+   * token), so there is no telling whether the user has saved progress. Nothing
+   * starts until it answers, so it can ask the user:
+   *
+   * - `"retry"`: load again. Called again if that fails too, so wait a moment
+   *   first if you answer without asking anyone.
+   * - `"startFresh"`: start a new path. Saving works as usual, so **progress
+   *   saved earlier under this key is lost**. Tell the user first.
+   *
+   * Without this callback, `restoreOrStart()` rejects with the error and
+   * whatever is stored is left alone. If the callback throws, `restoreOrStart()`
+   * rejects with what it threw.
+   */
+  onLoadFailed?: (error: Error) => LoadFailedAnswer | Promise<LoadFailedAnswer>;
 }
 
 /**
  * Handles the load/restore-or-start pattern in a single call.
  *
  * Tries to load saved state from the store. If found, restores the engine
- * to the saved position. If not found, starts a fresh path.
+ * to the saved position. If not found, starts a fresh path. If the store could
+ * not be read, asks `onLoadFailed`, or rejects when there is none: a path
+ * started without asking would save over progress the user may have.
  *
  * ```typescript
  * const store = new AsyncStorageStore({ storage: AsyncStorage });
@@ -639,45 +664,45 @@ export async function restoreOrStart<TData extends PathData = PathData>(
   // later" copy when retries are exhausted.
   const engineOptions = { observers, hasPersistence: true };
 
-  // Saved state that cannot be used must never block the app: the user would
-  // be stuck until storage is cleared by hand. But "cannot be used" splits into
-  // two cases that deserve opposite treatment, and collapsing them into one
-  // catch is how a transient outage came to destroy saved progress.
-  const report = (error: unknown, note: string) => {
-    const err = error instanceof Error ? error : new Error(String(error));
+  // A record that was read and is no good must never block the app: nothing
+  // will ever make it loadable, so the user would be stuck until storage was
+  // cleared by hand. It is reported and dropped, and the path starts fresh.
+  const discardUnusable = async (error: unknown) => {
+    const err = toError(error);
     if (options.onRestoreError) options.onRestoreError(err);
-    else console.warn(`[pathwrite] ${note} for "${options.key}"; starting fresh.`, err);
+    else console.warn(`[pathwrite] Saved state is unusable for "${options.key}"; starting fresh.`, err);
+    await options.store.delete(options.key).catch(() => {
+      /* best effort */
+    });
   };
 
   let saved: SerializedPathState | null = null;
-  let readOk = true;
-  try {
-    saved = await options.store.load(options.key);
-  } catch (error) {
-    // The record could not be read. That says nothing about whether it is any
-    // good: a 503 during a deploy, an expired token, a dropped mobile
-    // connection and an abort all land here. Deleting on this path threw away
-    // work the user had done whenever the store was briefly unreachable, and
-    // the deletion is unrecoverable. Start fresh for this session and leave
-    // whatever is stored untouched, so the next attempt can still find it.
-    readOk = false;
-    // A SyntaxError is accepted alongside UnusableStateError: a custom store
-    // that simply lets JSON.parse throw (which is what the built-in stores did
-    // before UnusableStateError existed) is reporting a parse failure, not an
-    // unreachable backend. Every other error leaves the record untouched.
-    if (error instanceof UnusableStateError || error instanceof SyntaxError) {
-      // The store read the record and it is not usable. Nothing will ever make
-      // it loadable, so clear it or the app starts fresh forever.
-      report(error, "Saved state is unusable");
-      await options.store.delete(options.key).catch(() => {
-        /* best effort */
-      });
-    } else {
-      report(error, "Could not read saved state");
+  for (;;) {
+    try {
+      saved = await options.store.load(options.key);
+      break;
+    } catch (error) {
+      // A SyntaxError is accepted alongside UnusableStateError: a custom store
+      // that simply lets JSON.parse throw (which is what the built-in stores did
+      // before UnusableStateError existed) is reporting a parse failure, not an
+      // unreachable backend.
+      if (error instanceof UnusableStateError || error instanceof SyntaxError) {
+        await discardUnusable(error);
+        break;
+      }
+      // The record could not be read. That says nothing about whether there is
+      // one: a 503 during a deploy, an expired token, a dropped mobile
+      // connection and an abort all land here. A path started now would save
+      // over it as soon as the store was back, so only the app may decide to.
+      // Any other answer, such as a forgotten return, is not a yes.
+      const err = toError(error);
+      const answer = await options.onLoadFailed?.(err);
+      if (answer === "startFresh") break;
+      if (answer !== "retry") throw err;
     }
   }
 
-  if (readOk && saved !== null) {
+  if (saved !== null) {
     // A finished path is never resumed. The "onComplete" strategy leaves its
     // audit record in place (status "completed"; older versions wrote
     // currentStepIndex -1), and a state saved with status "completed" by any
@@ -690,14 +715,9 @@ export async function restoreOrStart<TData extends PathData = PathData>(
         const engine = PathEngine.fromState<TData>(saved, pathDefs, engineOptions);
         return { engine, restored: true };
       } catch (error) {
-        // The record was read and is genuinely unusable: an unsupported
-        // version, a path id no longer in pathDefinitions (a renamed path), or
-        // a malformed shape. Nothing will ever make it loadable, so dropping it
-        // is what lets the app start next time.
-        report(error, "Saved state is unusable");
-        await options.store.delete(options.key).catch(() => {
-          /* best effort */
-        });
+        // An unsupported version, a path id no longer in pathDefinitions (a
+        // renamed path), or a malformed shape.
+        await discardUnusable(error);
       }
     }
   }
