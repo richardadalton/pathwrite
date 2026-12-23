@@ -38,6 +38,12 @@ jobs:
       - name: Test
         run: npm test
 
+      # The annotated code book quotes the source. This fails when quoted code,
+      # or an example's output, has changed since its passage was last read.
+      # To fix it: update the passage, then `npm run book:accept`.
+      - name: Code book matches the source
+        run: npm run book:check
+
       # Packs each package, installs the tarballs into a throwaway project
       # outside the workspace, and imports them as a consumer. Every other check
       # here runs against src, so this is the only step that exercises what

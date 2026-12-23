@@ -25,6 +25,11 @@ against the source, and its real output is printed below it.
 The build fails if a name or text no longer matches, or if any listing or output differs from the last one accepted
 (`book.lock.json`).
 
+CI runs `book:check`, so a change to quoted code cannot merge until its passage has been read again.
+
+**The prose is not checked.** A sentence about code that isn't quoted beside it can go out of date without the build
+noticing. The warnings about known problems are the likeliest, so when you fix one, search the chapters for it.
+
 ## Outline
 
 **The engine**

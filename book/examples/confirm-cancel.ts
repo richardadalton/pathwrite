@@ -9,7 +9,7 @@ const claim: PathDefinition = {
 const engine = new PathEngine();
 await engine.start(claim);
 
-let answer = (_yes: boolean) => {};
+let answer: (yes: boolean) => void = () => {};
 const dialog = (message: string) => {
   console.log("asked:", message);
   return new Promise<boolean>((resolve) => (answer = resolve));

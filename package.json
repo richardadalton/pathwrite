@@ -30,7 +30,7 @@
     "verify:packages": "node ./scripts/verify-packages.mjs",
     "test:types": "vitest run --typecheck.only --typecheck.tsconfig tsconfig.typecheck.json && tsc -p tsconfig.tests.json && tsc -p packages/solid-adapter/tsconfig.tests.json",
     "test:watch": "vitest",
-    "prepublish:check": "npm run clean && npm run build && npm run lint && npm run format:check && npm test && npm run verify:packages",
+    "prepublish:check": "npm run clean && npm run build && npm run lint && npm run format:check && npm test && npm run book:check && npm run verify:packages",
     "release": "npm run prepublish:check && changeset publish",
     "changeset": "changeset",
     "smoke:demos": "node ./scripts/smoke-demos.mjs",
