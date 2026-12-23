@@ -34,10 +34,10 @@ The build fails if a name or text no longer matches, or if any listing or output
 - [x] 2. One press of Next
 - [x] 3. When it goes wrong
 - [x] 4. Starting, and starting again
-- [ ] 5. Back, jumps, skipped steps and choices
-- [ ] 6. Sub-paths
-- [ ] 7. Telling everyone: events, observers and the snapshot
-- [ ] 8. Saving and restoring the engine's state
+- [x] 5. Back, jumps, skipped steps and choices
+- [x] 6. Sub-paths, and how paths end
+- [x] 7. Telling everyone
+- [x] 8. Saving and restoring
 
 **Around the engine**
 
