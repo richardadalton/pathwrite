@@ -246,6 +246,36 @@ describe("invariant: saved work survives a transient fault", () => {
     }
   });
 
+  // The load leaves the record alone, but so must everything after it. The
+  // tests above attach no observer, which is how this was missed: the path
+  // started in place of the unread one saved over it under the same key.
+  it.each(["onNext", "onEveryChange"] as const)(
+    "a record that could not be read is not overwritten or deleted by what follows (%s)",
+    async (strategy) => {
+      const store = new ProbeStore();
+      const saved = await seed(store, "k");
+      store.failLoad = new Error("HTTP 503: Service Unavailable");
+      const observer = persistence({ store, key: "k", strategy });
+
+      const session = await restoreOrStart({
+        store,
+        key: "k",
+        path,
+        observers: [observer],
+        onRestoreError: () => {},
+      }).catch(() => null);
+      store.failLoad = null; // a brief outage: the store answers again
+
+      await observer.flush();
+      expect(store.records.get("k"), "overwritten as the session began").toEqual(saved);
+      for (let i = 0; i < path.steps.length; i++) {
+        await session?.engine.next();
+        await observer.flush();
+        expect(store.records.get("k"), `lost after Next number ${i + 1}`).toEqual(saved);
+      }
+    }
+  );
+
   // The counterpart: a record that was read and is genuinely unusable may be
   // cleared, otherwise the app can never start again.
   it("a record that was read and is unusable may still be dropped", async () => {
