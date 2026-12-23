@@ -2241,7 +2241,7 @@ export class PathEngine<TData extends PathData = PathData> {
     const allKeys = new Set([...Object.keys(current), ...Object.keys(entry)]);
 
     for (const key of allKeys) {
-      if (current[key] !== entry[key]) {
+      if (!Object.is(current[key], entry[key])) {
         return true;
       }
     }

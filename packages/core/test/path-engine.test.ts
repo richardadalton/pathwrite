@@ -6145,3 +6145,16 @@ describe("PathEngine — stepEnteredAt while the first step is entered", () => {
     for (const at of seen) expect(at).toBeGreaterThanOrEqual(before);
   });
 });
+
+describe("PathEngine — isDirty with NaN", () => {
+  it("a field that holds NaN and has not changed is not dirty", async () => {
+    const engine = new PathEngine();
+    await engine.start({ id: "p", steps: [{ id: "a" }] }, { amount: NaN });
+    expect(engine.snapshot()?.isDirty).toBe(false);
+
+    await engine.setData("amount", 5);
+    expect(engine.snapshot()?.isDirty).toBe(true);
+    await engine.setData("amount", NaN);
+    expect(engine.snapshot()?.isDirty).toBe(false);
+  });
+});
