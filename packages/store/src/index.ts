@@ -17,7 +17,7 @@
  *   MongoDB Atlas SDK, SQLite, MMKV, IndexedDB, or anything else.
  */
 
-import { PathEngine, matchesStrategy } from "@daltonr/pathwrite-core";
+import { PathEngine, matchesStrategy, warnAboutUnlistedSubPaths } from "@daltonr/pathwrite-core";
 import { UnusableStateError } from "./errors.js";
 import type {
   SerializedPathState,
@@ -593,8 +593,8 @@ export interface RestoreOrStartOptions<TData extends PathData = PathData> {
   /** Path definition to start when no saved state exists. */
   path: PathDefinition<TData>;
   /**
-   * Map of all path definitions that may appear in serialized state
-   * (active path + any sub-paths). Defaults to `{ [path.id]: path }`.
+   * Sub-paths that may appear in saved state, by id. Not needed for those that
+   * `path` lists in `subPaths`, at any depth.
    */
   pathDefinitions?: Record<string, PathDefinition>;
   /** Initial data for a fresh (non-restored) start. Defaults to `{}`. */
@@ -657,8 +657,17 @@ export interface RestoreOrStartOptions<TData extends PathData = PathData> {
 export async function restoreOrStart<TData extends PathData = PathData>(
   options: RestoreOrStartOptions<TData>
 ): Promise<{ engine: PathEngine<TData>; restored: boolean }> {
-  const observers = options.observers ?? [];
-  const pathDefs = options.pathDefinitions ?? { [options.path.id]: options.path };
+  const pathDefs = { [options.path.id]: options.path, ...options.pathDefinitions };
+  const observers: PathObserver<TData>[] = [
+    ...(options.observers ?? []),
+    // An unlisted sub-path makes the draft saved while it is open unusable.
+    (event, engine) => {
+      if (event.type !== "stateChanged" || event.cause !== "start" || event.snapshot.nestingLevel === 0)
+        return;
+      const state = engine.exportState();
+      if (state) warnAboutUnlistedSubPaths(state, pathDefs);
+    },
+  ];
   // A store is attached in both branches, so tell the engine: shells read
   // snapshot.hasPersistence to offer "your progress is saved, come back
   // later" copy when retries are exhausted.

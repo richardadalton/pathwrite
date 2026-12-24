@@ -244,6 +244,18 @@ export interface PathDefinition<TData extends PathData = PathData> {
   title?: string;
   steps: (PathStep<TData> | StepChoice<TData>)[];
   /**
+   * The sub-paths that this path's steps can open with `startSubPath()`. A
+   * sub-path lists its own in turn.
+   *
+   * Needed to reopen one the user had not finished, from a saved draft or in a
+   * nested shell with `restoreKey`: saved state holds only a path's id, so its
+   * steps have to be found here. It does not limit what `startSubPath()` opens.
+   *
+   * For a path that can open itself, use a getter:
+   * `get subPaths() { return [folderPath]; }`.
+   */
+  readonly subPaths?: readonly PathDefinition[];
+  /**
    * Optional callback invoked when this path completes (i.e. the user
    * reaches the end of the last step). Receives the final path data.
    * Only called for top-level paths — sub-path completion is handled by
@@ -829,13 +841,15 @@ export class PathEngine<TData extends PathData = PathData> {
    *
    * **Important:** You must provide the same path definitions that were
    * active when the state was exported. The path IDs in `state` are used
-   * to match against the provided definitions.
+   * to match against the provided definitions, and the sub-paths they list in
+   * `subPaths`, at any depth.
    *
    * @param state           The serialized state from `exportState()`.
    * @param pathDefinitions A map of path ID → definition. Must include the
-   *                        active path and any paths in the stack.
+   *                        root path, and any open sub-path that is not listed
+   *                        in `subPaths`.
    * @returns A new PathEngine instance with the restored state.
-   * @throws If `state` references a path ID not present in `pathDefinitions`,
+   * @throws If `state` references a path ID that is not among them,
    *         or if the state format is invalid.
    */
   public static fromState<TData extends PathData = PathData>(
@@ -848,6 +862,7 @@ export class PathEngine<TData extends PathData = PathData> {
     }
 
     const engine = new PathEngine<TData>(options);
+    const definitions = withSubPaths(pathDefinitions);
 
     // Serialized state may be hand-edited, truncated, or written by a different
     // version of the path definition. Keep every restored index inside the
@@ -861,7 +876,7 @@ export class PathEngine<TData extends PathData = PathData> {
     // Restore the path stack (sub-paths)
     const stack = Array.isArray(state.pathStack) ? state.pathStack : [];
     for (const stackItem of stack) {
-      const definition = pathDefinitions[stackItem.pathId];
+      const definition = definitions.get(stackItem.pathId);
       if (!definition) {
         throw new Error(
           `Cannot restore state: path definition "${stackItem.pathId}" not found. ` +
@@ -883,7 +898,7 @@ export class PathEngine<TData extends PathData = PathData> {
     }
 
     // Restore the active path
-    const activeDefinition = pathDefinitions[state.pathId];
+    const activeDefinition = definitions.get(state.pathId);
     if (!activeDefinition) {
       throw new Error(`Cannot restore state: active path definition "${state.pathId}" not found.`);
     }
@@ -2232,6 +2247,114 @@ export class PathEngine<TData extends PathData = PathData> {
     }
 
     return false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Reopening sub-paths
+// ---------------------------------------------------------------------------
+
+/** `definitions` and every sub-path they list, at any depth. The first with an id is kept. */
+function withSubPaths(definitions: Record<string, PathDefinition>): Map<string, PathDefinition> {
+  const found = new Map(Object.entries(definitions));
+  // Iterating a Map visits what is added on the way, so this goes all the way
+  // down, and ends when a path lists itself.
+  for (const { subPaths } of found.values())
+    for (const subPath of subPaths ?? []) if (!found.has(subPath.id)) found.set(subPath.id, subPath);
+  return found;
+}
+
+/** The first open sub-path in `state` that `definitions` does not lead to, and the path that opened it. */
+function findUnlisted(state: SerializedPathState, definitions: Record<string, PathDefinition>) {
+  const known = withSubPaths(definitions);
+  const stack = Array.isArray(state.pathStack) ? state.pathStack : [];
+  const level = [...stack, state].findIndex(({ pathId }) => !known.has(pathId));
+  // Level 0 is the root path. If that is unknown, there is nothing to go back to.
+  return level < 1 ? null : { id: (stack[level] ?? state).pathId, parent: stack[level - 1], level };
+}
+
+const warnedUnlisted = new Set<string>();
+
+/**
+ * Warns, once for each, about an open sub-path that could not be reopened from
+ * `state` because no path lists it in `subPaths`. For code that saves state to
+ * restore it later, so that the mistake is seen when the sub-path is first
+ * opened, not when a user loses what they entered.
+ */
+export function warnAboutUnlistedSubPaths(
+  state: SerializedPathState,
+  definitions: Record<string, PathDefinition>
+): void {
+  const unlisted = findUnlisted(state, definitions);
+  if (!unlisted) return;
+  const { id, parent } = unlisted;
+  const key = JSON.stringify([parent.pathId, id]);
+  if (warnedUnlisted.has(key)) return;
+  warnedUnlisted.add(key);
+  console.warn(
+    `[pathwrite] "${parent.pathId}" opened the sub-path "${id}", which it does not list in \`subPaths\`. ` +
+      `If the user leaves before finishing it, it cannot be reopened. Add it to \`subPaths\`.`
+  );
+}
+
+/**
+ * What a nested shell with `restoreKey` stores in the outer path after `event`,
+ * or `null` if there is nothing new to store. The shells share this and
+ * `restoreNestedShell()` so that they all follow the same rules.
+ *
+ * `data` is always the shell's own path's, also while a sub-path is open over
+ * it: that is what later steps of the outer path read. What was entered in the
+ * sub-path is in `serializedState`, and joins `data` when it completes.
+ */
+export function nestedShellState(
+  event: PathEvent,
+  engine: PathEngine,
+  path: PathDefinition | undefined
+): RestoreKeyValue | null {
+  // A sub-path that completes is announced by "resumed" alone.
+  if (event.type !== "stateChanged" && event.type !== "resumed") return null;
+  const serializedState = engine.exportState();
+  if (!serializedState) return null;
+  if (path) warnAboutUnlistedSubPaths(serializedState, { [path.id]: path });
+  const own = serializedState.pathStack[0] ?? serializedState;
+  return { data: { ...own.data }, serializedState };
+}
+
+/**
+ * The engine for a nested shell that is shown again, rebuilt from what
+ * `nestedShellState()` stored, or `null` if that is not usable: nothing stored
+ * yet, a value written before 0.13, or a path that has changed too much. The
+ * shell then starts its path afresh.
+ *
+ * An open sub-path that is not listed in `subPaths` cannot be reopened. The
+ * user goes back to the step that opened it, and loses only what they had
+ * entered in the sub-path.
+ */
+export function restoreNestedShell(path: PathDefinition, stored: unknown): PathEngine | null {
+  let state = (stored as Partial<RestoreKeyValue> | null | undefined)?.serializedState;
+  if (!state || typeof state !== "object") return null;
+  const definitions = { [path.id]: path };
+  const unlisted = findUnlisted(state, definitions);
+  if (unlisted) {
+    const { id, parent, level } = unlisted;
+    console.warn(
+      `[pathwrite] The sub-path "${id}" could not be reopened, and what was entered in it is lost: ` +
+        `"${parent.pathId}" does not list it in \`subPaths\`.`
+    );
+    const { version, initialData, hasValidated, pathStack } = state;
+    state = {
+      version,
+      initialData,
+      hasValidated,
+      ...parent,
+      pathStack: pathStack.slice(0, level - 1),
+      _status: "idle",
+    };
+  }
+  try {
+    return PathEngine.fromState(state, definitions);
+  } catch {
+    return null;
   }
 }
 

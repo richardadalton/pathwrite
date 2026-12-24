@@ -130,11 +130,11 @@ The markup is tested in all five, but nobody has yet listened to it with a real 
 
 ## What it costs to have six
 
-The hooks are short, and the differences between them are real. The shells are a different matter. Each decides for itself which progress bars to show, how to lay out the footer, when an error has gone on too long, and what `restoreKey` saves. These aren't framework questions. The answers are the same six times over, typed six times.
+The hooks are short, and the differences between them are real. The shells are a different matter. Each decides for itself which progress bars to show, how to lay out the footer, and when an error has gone on too long. These aren't framework questions. The answers are the same six times over, typed six times.
 
-They've mostly stayed the same because the tests in the next chapter run against every shell. But they can drift: until this book was written, `progressLayout="rootOnly"` made Svelte hide a header you wrote yourself, and no other shell did. And a mistake in one is usually a mistake in all. The trouble with `restoreKey` and sub-paths will have to be mended in six places.
+They've mostly stayed the same because the tests in the next chapter run against every shell. But they can drift: until this book was written, `progressLayout="rootOnly"` made Svelte hide a header you wrote yourself, and no other shell did. And a mistake in one is usually a mistake in all.
 
-The cancel question shows a better way. Its rules are in the core package, and each shell just draws the result.
+The cancel question shows a better way. Its rules are in the core package, and each shell just draws the result. What `restoreKey` keeps is decided there too. That used to be written out six times, with the same bug in each.
 
 ## What you can rely on
 

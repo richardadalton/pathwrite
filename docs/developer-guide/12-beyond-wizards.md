@@ -232,6 +232,8 @@ export function DetailsStep() {
 
 On every state change, the inner shell writes `{ data, serializedState }` (`RestoreKeyValue`) into the outer path's data under `"details"`: the inner data, and the inner engine's `exportState()`. When the outer path navigates away and back, the inner shell remounts and rebuilds its engine from `data.details.serializedState`, so the user is back on the same tab with the same data and attempted state, and no `onEnter` or `onLeave` hook runs again. If nothing usable is stored (the first visit, a value written before 0.13, or a path definition the stored state no longer fits), it starts fresh from `initialData`.
 
+If a tab can open a sub-path, list it in the inner path's [`subPaths`](06-sub-paths.md#listing-a-paths-sub-paths). The user can then press the outer Next half-way through it, and find it as they left it when they come back. Until it is finished, its data is not in `data.details.data`, which is always the inner path's own. If it is not listed, they come back to the tab that opened it, and lose what they had entered in the sub-path.
+
 Later steps in the outer wizard can read inner field values directly through the snapshot:
 
 ```typescript

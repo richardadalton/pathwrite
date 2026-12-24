@@ -1217,3 +1217,81 @@ describe("PathShell — two FieldErrors for one field", () => {
     expect(summary()?.textContent).toContain("Required");
   });
 });
+
+// ---------------------------------------------------------------------------
+// restoreKey — a sub-path opened inside the nested shell (B-035)
+// ---------------------------------------------------------------------------
+
+describe("PathShell (React) — restoreKey with a sub-path", () => {
+  const product: PathDefinition = { id: "product", steps: [{ id: "sku" }] };
+  const details: PathDefinition = {
+    id: "details",
+    steps: [{ id: "form", onSubPathComplete: (_id, data) => ({ sku: data.sku }) }],
+    subPaths: [product],
+  };
+  const outer: PathDefinition = { id: "outer", steps: [{ id: "host" }, { id: "after" }] };
+
+  function Details() {
+    const { snapshot, startSubPath } = usePathContext();
+    return createElement(
+      "div",
+      null,
+      `Details ${String(snapshot.data.name)} ${String(snapshot.data.sku)}`,
+      createElement("button", { onClick: () => void startSubPath(product, { sku: "A1" }) }, "AddProduct")
+    );
+  }
+  function Product() {
+    return createElement("div", null, `Product ${String(usePathContext().snapshot.data.sku)}`);
+  }
+  function After() {
+    const { details: stored } = usePathContext().snapshot.data;
+    return createElement("div", null, `After ${JSON.stringify((stored as RestoreKeyValue).data)}`);
+  }
+  function Host() {
+    return createElement(PathShell, {
+      path: details,
+      restoreKey: "details",
+      initialData: { name: "Ted" },
+      nextLabel: "InnerNext",
+      steps: { "details:form": createElement(Details), "product:sku": createElement(Product) },
+    } as never);
+  }
+
+  it("comes back to an unfinished sub-path, and keeps one finished just before leaving", async () => {
+    const { container } = await act(async () =>
+      render(
+        createElement(PathShell, {
+          path: outer,
+          nextLabel: "OuterNext",
+          backLabel: "OuterBack",
+          steps: { "outer:host": createElement(Host), "outer:after": createElement(After) },
+        } as never)
+      )
+    );
+    const click = (label: string) =>
+      act(async () => {
+        const button = Array.from(container.querySelectorAll("button")).find((b) =>
+          b.textContent?.includes(label)
+        );
+        expect(button, `button "${label}"`).toBeDefined();
+        button!.click();
+      });
+
+    await click("AddProduct");
+    expect(container.textContent).toContain("Product A1");
+
+    // Left half-way: the outer path reads the nested form's data, without the product.
+    await click("OuterNext");
+    expect(container.textContent).toContain('After {"name":"Ted"}');
+    await click("OuterBack");
+    expect(container.textContent).toContain("Product A1");
+
+    await click("InnerNext");
+    expect(container.textContent).toContain("Details Ted A1");
+    // Left at once, before anything else changes.
+    await click("OuterNext");
+    expect(container.textContent).toContain('After {"name":"Ted","sku":"A1"}');
+    await click("OuterBack");
+    expect(container.textContent).toContain("Details Ted A1");
+  });
+});

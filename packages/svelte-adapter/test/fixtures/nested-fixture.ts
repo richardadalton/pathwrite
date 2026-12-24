@@ -31,3 +31,11 @@ export const innerPath: PathDefinition = {
 /** For the restoreKey storage tests: two plain tabs, and a handle on the outer context. */
 export const twoTabs: PathDefinition = { id: "inner", steps: [{ id: "inner-a" }, { id: "inner-b" }] };
 export const outerSeen: { stored: () => unknown } = { stored: () => undefined };
+
+/** For the sub-path test: a nested form that can open a sub-path. */
+export const productPath: PathDefinition = { id: "product", steps: [{ id: "sku" }] };
+export const detailsPath: PathDefinition = {
+  id: "details",
+  steps: [{ id: "form", onSubPathComplete: (_id, data) => ({ sku: data.sku }) }],
+  subPaths: [productPath],
+};

@@ -82,7 +82,7 @@ const { engine, restored } = await restoreOrStart({
   path,           // PathDefinition for the wizard
   initialData,    // used only when starting fresh (not on restore)
   observers,      // PathObserver[] — wired before the first event
-  pathDefinitions, // optional: required when the path uses sub-paths
+  pathDefinitions, // optional: sub-paths that `path` does not list in its `subPaths`
   onRestoreError, // optional: called when saved state was read but cannot be used
   onLoadFailed,   // optional: the store could not be read; return "retry" or "startFresh"
 });
@@ -90,7 +90,7 @@ const { engine, restored } = await restoreOrStart({
 
 `engine` is a plain `PathEngine` ready to pass to any framework adapter. `restored` is `true` when a saved session was found. When the path later completes, the `persistence` observer automatically calls `store.delete(key)` so a returning user starts fresh.
 
-A saved record that was read but is no use never blocks the app. If it is corrupt, its `version` is unsupported, or it names a path id that is no longer in `pathDefinitions` (a renamed path), `restoreOrStart` reports the error through `onRestoreError` (or `console.warn` when the callback is absent), deletes the record on a best-effort basis, and starts fresh with `restored: false`.
+A saved record that was read but is no use never blocks the app. If it is corrupt, its `version` is unsupported, or it names a path id that can no longer be found (a renamed path, or a sub-path that is not listed), `restoreOrStart` reports the error through `onRestoreError` (or `console.warn` when the callback is absent), deletes the record on a best-effort basis, and starts fresh with `restored: false`.
 
 If the store could not be read at all (a network error, a 503), the user may have saved progress that a new path would replace. `onLoadFailed` decides, and can ask the user first: return `"retry"` to load again, or `"startFresh"` to start a new path, which loses anything saved earlier under that key. Without it, `restoreOrStart` rejects with the error and leaves the store alone.
 

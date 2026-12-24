@@ -339,3 +339,47 @@ describe("PathShell (Svelte) — custom header visibility", () => {
     expect(container.querySelector(".pw-shell__header")).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------------------
+// restoreKey — a sub-path opened inside the nested shell (B-035)
+// ---------------------------------------------------------------------------
+
+import SubPathHost from "./fixtures/SubPathHost.svelte";
+import StoredDetailsStep from "./fixtures/StoredDetailsStep.svelte";
+
+describe("PathShell (Svelte) — restoreKey with a sub-path", () => {
+  it("comes back to an unfinished sub-path, and keeps one finished just before leaving", async () => {
+    render({
+      path: { id: "outer", steps: [{ id: "host" }, { id: "after" }] } satisfies PathDefinition,
+      nextLabel: "OuterNext",
+      backLabel: "OuterBack",
+      steps: { "outer:host": SubPathHost, "outer:after": StoredDetailsStep },
+    });
+    await tick();
+    const click = async (label: string) => {
+      const button = Array.from(container.querySelectorAll("button")).find(
+        (b) => b.textContent?.trim() === label
+      );
+      expect(button, `button "${label}"`).toBeDefined();
+      button!.click();
+      await tick();
+    };
+
+    await click("AddProduct");
+    expect(container.textContent).toContain("Product A1");
+
+    // Left half-way: the outer path reads the nested form's data, without the product.
+    await click("OuterNext");
+    expect(container.textContent).toContain('After {"name":"Ted"}');
+    await click("OuterBack");
+    expect(container.textContent).toContain("Product A1");
+
+    await click("InnerNext");
+    expect(container.textContent).toContain("Details Ted A1");
+    // Left at once, before anything else changes.
+    await click("OuterNext");
+    expect(container.textContent).toContain('After {"name":"Ted","sku":"A1"}');
+    await click("OuterBack");
+    expect(container.textContent).toContain("Details Ted A1");
+  });
+});

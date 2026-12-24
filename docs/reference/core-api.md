@@ -124,6 +124,7 @@ Available as `snapshot.rootProgress` when `nestingLevel > 0`. Always reflects th
 | `id` | `string` | required | Unique identifier for this path. Appears in events, serialized state, and sub-path callbacks. |
 | `title` | `string` | — | Optional display title for the path. Not read by the engine; available to shells and your own UI. |
 | `steps` | `(PathStep<TData> \| StepChoice<TData>)[]` | required | Ordered array of step definitions. A [`StepChoice`](#stepchoice) slot picks one of several inner steps at entry time. |
+| `subPaths` | `readonly PathDefinition[]` | — | The sub-paths this path can open. Needed to reopen one that was unfinished, from a saved draft or in a nested shell with `restoreKey`. It does not limit what `startSubPath()` opens. See [Listing a path's sub-paths](../developer-guide/06-sub-paths.md#listing-a-paths-sub-paths). |
 | `onComplete` | `(data: TData) => void \| Promise<void>` | — | Called when the top-level path completes (user advances past the last step). Can be async — `pending.phase` is `"completing"` while it runs. Not called for sub-paths; see `onSubPathComplete` on the parent step. |
 | `onCancel` | `(data: TData) => void \| Promise<void>` | — | Called when the top-level path is cancelled via `cancel()`. Not called for sub-paths; see `onSubPathCancel` on the parent step. |
 | `confirmCancel` | `string` | — | The question a `PathShell` asks before its Cancel button cancels this path. Without it, Cancel is immediate. A sub-path is asked about only if its own definition has one. The engine does not act on it: `cancel()` never asks. See [`confirmThenCancel`](#confirmthencancelengine-confirm). |
@@ -534,7 +535,7 @@ PathEngine.fromState<TData>(
 ): PathEngine<TData>
 ```
 
-Reconstruct a working engine from serialized state. The engine is already positioned on the correct step — no `start()` call is needed. Throws if `state.version` is unsupported or if a path ID in the state (active path or any stack entry) is missing from `pathDefinitions`. `exportState()` reads committed state only, so a state exported mid-navigation describes the step the user was on, not the one being entered. `"completed"` is kept and `"error"` is dropped (the failed navigation cannot be serialized for retry). States saved by older versions may carry a transient `_status` such as `"entering"`; it comes back as `"idle"`. Pass the same `observers` you would use on a fresh engine:
+Reconstruct a working engine from serialized state. The engine is already positioned on the correct step — no `start()` call is needed. Throws if `state.version` is unsupported or if a path ID in the state (active path or any stack entry) is neither in `pathDefinitions` nor in the `subPaths` of a path that is, at any depth. `exportState()` reads committed state only, so a state exported mid-navigation describes the step the user was on, not the one being entered. `"completed"` is kept and `"error"` is dropped (the failed navigation cannot be serialized for retry). States saved by older versions may carry a transient `_status` such as `"entering"`; it comes back as `"idle"`. Pass the same `observers` you would use on a fresh engine:
 
 ```typescript
 import { persistence } from "@daltonr/pathwrite-store";
@@ -594,10 +595,12 @@ What a nested shell with `restoreKey` stores under `data[restoreKey]` in the out
 
 ```typescript
 interface RestoreKeyValue<TData extends PathData = PathData> {
-  data: TData;                          // the inner path's data, for the outer path to read
+  data: TData;                          // the inner path's own data, for the outer path to read
   serializedState: SerializedPathState; // what the inner shell restores from on remount
 }
 ```
+
+While a sub-path is open in the inner shell, `data` is still the inner path's own. What was entered in the sub-path is in `serializedState`, and reaches `data` through `onSubPathComplete`.
 
 ---
 
@@ -728,6 +731,8 @@ await confirmThenCancel(engine, (message) => window.confirm(message));
 ```
 
 If you are writing a shell, `createCancelPrompt(onChange)` holds the state behind the built-in Keep / Discard panel, and `cancelQuestionApplies(question, snapshot)` says whether to draw it. Both are exported from core.
+
+For `restoreKey`, `nestedShellState(event, engine, path)` gives what to store in the outer path after an event, and `restoreNestedShell(path, stored)` rebuilds the engine from it.
 
 ---
 

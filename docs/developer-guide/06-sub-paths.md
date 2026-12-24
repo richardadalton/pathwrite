@@ -114,6 +114,28 @@ When the sub-path's last step calls `next()`, the sub-path completes, `onSubPath
 
 ---
 
+## Listing a path's sub-paths
+
+List the sub-paths a path can open in its `subPaths`:
+
+```typescript
+const coursePath: PathDefinition<CourseData> = {
+  id: "course",
+  subPaths: [addSubjectPath],
+  steps: [ /* ... */ ],
+};
+```
+
+A sub-path lists its own in turn, so a path leads to every sub-path below it.
+
+This matters when a path is reopened from a saved copy: a draft restored by `restoreOrStart` ([Chapter 9](09-persistence.md#restoreorstart)), or a nested shell with `restoreKey` ([Chapter 12](12-beyond-wizards.md#nesting-a-tabbed-shell-inside-a-wizard-step)). The copy holds the data of every open path, finished or not, but only the *name* of each one. Its steps are code, so they have to be found again, and `subPaths` is where they are found. If one is missing when it is needed, you get a console warning as soon as the sub-path is opened.
+
+If you do neither, the list changes nothing, and `startSubPath()` never requires it. It is still worth writing, so that adding saved drafts later just works.
+
+A path that can open itself lists itself through a getter: `get subPaths() { return [folderPath]; }`.
+
+---
+
 ## `onSubPathComplete` and data merging
 
 `onSubPathComplete` is a hook defined on the parent step. It fires after the sub-path's last step successfully calls `next()`. It receives four arguments:

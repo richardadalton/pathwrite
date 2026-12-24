@@ -78,7 +78,7 @@ The shells have a similar test. It drives a real `PathShell` and checks that the
 A test like this knows only about the things its generator does:
 
 - No generated step changes data as it appears, which is how a gap in React's hook (chapter 10) went unnoticed until this book was written.
-- No generated shell has another shell inside it, so nothing tried `restoreKey` with a sub-path.
+- No generated shell has another shell inside it, so nothing tried `restoreKey` with a sub-path, which lost the user's work until this book was written. The rules for it now have a generated test of their own, without a shell.
 - The web shells run in jsdom, a simulation of a browser. It has no layout, and no screen reader.
 
 The first two were found by reading the code closely enough to explain it. Generated tests are very good at the sequences you wouldn't think of, made from the pieces you did.

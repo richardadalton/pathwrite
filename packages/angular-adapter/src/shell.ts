@@ -26,8 +26,6 @@ import {
   PathData,
   PathDefinition,
   PathEngine,
-  SerializedPathState,
-  RestoreKeyValue,
   PathEvent,
   PathSnapshot,
   ProgressLayout,
@@ -38,6 +36,8 @@ import {
   cancelQuestionApplies,
   confirmThenCancel,
   createCancelPrompt,
+  nestedShellState,
+  restoreNestedShell,
 } from "@daltonr/pathwrite-core";
 import { PathFacade } from "./index.js";
 
@@ -669,14 +669,9 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
       if (event.type === "cancelled" || (event.type === "completed" && !this.facade.snapshot())) {
         this.started = false;
       }
-      if (this.restoreKey && this.outerFacade && event.type === "stateChanged") {
-        const serializedState = this.facade.engine.exportState();
-        if (serializedState) {
-          void this.outerFacade.setData(this.restoreKey, {
-            data: event.snapshot.data,
-            serializedState,
-          } satisfies RestoreKeyValue);
-        }
+      if (this.restoreKey && this.outerFacade) {
+        const state = nestedShellState(event, this.facade.engine, this.path);
+        if (state) void this.outerFacade.setData(this.restoreKey, state);
       }
     });
 
@@ -693,14 +688,9 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
    */
   private restoreFromStoredState(): boolean {
     if (!this.restoreKey || !this.outerFacade || !this.path) return false;
-    const stored = this.outerFacade.snapshot()?.data[this.restoreKey] as
-      { serializedState?: SerializedPathState } | undefined;
-    if (!stored || typeof stored !== "object" || !stored.serializedState) return false;
-    try {
-      this.facade.adoptEngine(PathEngine.fromState(stored.serializedState, { [this.path.id]: this.path }));
-    } catch {
-      return false; // unusable state (e.g. the path definition changed): start fresh
-    }
+    const engine = restoreNestedShell(this.path, this.outerFacade.snapshot()?.data[this.restoreKey]);
+    if (!engine) return false;
+    this.facade.adoptEngine(engine);
     this.started = true;
     return true;
   }

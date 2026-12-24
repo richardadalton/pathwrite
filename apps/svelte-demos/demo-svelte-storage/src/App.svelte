@@ -3,7 +3,7 @@
   import { PathShell } from "@daltonr/pathwrite-svelte";
   import type { PathData, PathEngine } from "@daltonr/pathwrite-svelte";
   import { LocalStorageStore, persistence, restoreOrStart } from "@daltonr/pathwrite-store";
-  import { teamOnboardingPath, memberProfileSubPath, INITIAL_DATA } from "./wizard";
+  import { teamOnboardingPath, INITIAL_DATA } from "./wizard";
   import type { WizardData, Person, MemberProfile } from "./wizard";
   import TeamSetupStep from "./TeamSetupStep.svelte";
   import MemberProfilesStep from "./MemberProfilesStep.svelte";
@@ -130,10 +130,6 @@
       store,
       key,
       path: teamOnboardingPath,
-      pathDefinitions: {
-        [teamOnboardingPath.id]: teamOnboardingPath,
-        [memberProfileSubPath.id]: memberProfileSubPath,
-      },
       initialData: INITIAL_DATA,
       observers: [
         persistence({

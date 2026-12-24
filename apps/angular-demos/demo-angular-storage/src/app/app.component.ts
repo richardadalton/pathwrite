@@ -4,7 +4,7 @@ import { PathData } from "@daltonr/pathwrite-angular";
 import { PathShellComponent, PathStepDirective } from "@daltonr/pathwrite-angular/shell";
 import { PathEngine } from "@daltonr/pathwrite-angular";
 import { LocalStorageStore, persistence, restoreOrStart } from "@daltonr/pathwrite-store";
-import { teamOnboardingPath, memberProfileSubPath, INITIAL_DATA } from "./wizard";
+import { teamOnboardingPath, INITIAL_DATA } from "./wizard";
 import type { WizardData, Person, MemberProfile } from "./wizard";
 import { TeamSetupStepComponent } from "./steps/team-setup-step.component";
 import { MemberProfilesStepComponent } from "./steps/member-profiles-step.component";
@@ -133,10 +133,6 @@ export class AppComponent implements OnInit {
       store: this.store,
       key,
       path: teamOnboardingPath,
-      pathDefinitions: {
-        [teamOnboardingPath.id]: teamOnboardingPath,
-        [memberProfileSubPath.id]: memberProfileSubPath,
-      },
       initialData: INITIAL_DATA,
       observers: [
         persistence({

@@ -3,7 +3,7 @@ import { PathShell } from "@daltonr/pathwrite-react";
 import type { PathData } from "@daltonr/pathwrite-react";
 import { PathEngine } from "@daltonr/pathwrite-core";
 import { LocalStorageStore, persistence, restoreOrStart } from "@daltonr/pathwrite-store";
-import { teamOnboardingPath, memberProfileSubPath, INITIAL_DATA } from "./wizard";
+import { teamOnboardingPath, INITIAL_DATA } from "./wizard";
 import type { WizardData, Person, MemberProfile } from "./wizard";
 import { TeamSetupStep } from "./TeamSetupStep";
 import { MemberProfilesStep } from "./MemberProfilesStep";
@@ -103,10 +103,6 @@ export default function App() {
       store,
       key,
       path: teamOnboardingPath,
-      pathDefinitions: {
-        [teamOnboardingPath.id]: teamOnboardingPath,
-        [memberProfileSubPath.id]: memberProfileSubPath,
-      },
       initialData: INITIAL_DATA,
       observers: [
         persistence({

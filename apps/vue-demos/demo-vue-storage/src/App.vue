@@ -4,7 +4,7 @@ import { PathShell, PathEngine } from "@daltonr/pathwrite-vue";
 import type { PathData } from "@daltonr/pathwrite-vue";
 import { LocalStorageStore, persistence, restoreOrStart } from "@daltonr/pathwrite-store";
 import { ApiStore } from "./ApiStore";
-import { teamOnboardingPath, memberProfileSubPath, INITIAL_DATA } from "./wizard";
+import { teamOnboardingPath, INITIAL_DATA } from "./wizard";
 import type { WizardData, Person, MemberProfile } from "./wizard";
 import TeamSetupStep from "./TeamSetupStep.vue";
 import MemberProfilesStep from "./MemberProfilesStep.vue";
@@ -198,10 +198,6 @@ async function openSession(key: string) {
       store: store.value,
       key,
       path: teamOnboardingPath,
-      pathDefinitions: {
-        [teamOnboardingPath.id]: teamOnboardingPath,
-        [memberProfileSubPath.id]: memberProfileSubPath,
-      },
       initialData: INITIAL_DATA,
       observers: makeObservers(key),
     });
