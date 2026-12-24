@@ -1110,3 +1110,86 @@ describe("PathShell (Solid) — a changed services prop", () => {
     expect(text()).toBe("second");
   });
 });
+
+// ---------------------------------------------------------------------------
+// restoreKey — a sub-path opened inside the nested shell (B-035)
+// ---------------------------------------------------------------------------
+
+describe("PathShell (Solid) — restoreKey with a sub-path", () => {
+  const product: PathDefinition = { id: "product", steps: [{ id: "sku" }] };
+  const details: PathDefinition = {
+    id: "details",
+    steps: [{ id: "form", onSubPathComplete: (_id, data) => ({ sku: data.sku }) }],
+    subPaths: [product],
+  };
+  const outer: PathDefinition = { id: "outer", steps: [{ id: "host" }, { id: "after" }] };
+
+  function Details() {
+    const { snapshot, startSubPath } = usePathContext();
+    return (
+      <div>
+        {`Details ${String(snapshot().data.name)} ${String(snapshot().data.sku)}`}
+        <button onClick={() => void startSubPath(product, { sku: "A1" })}>AddProduct</button>
+      </div>
+    );
+  }
+  function Product() {
+    const { snapshot } = usePathContext();
+    return <div>{`Product ${String(snapshot().data.sku)}`}</div>;
+  }
+  function After() {
+    const { snapshot } = usePathContext();
+    return <div>{`After ${JSON.stringify((snapshot().data.details as RestoreKeyValue).data)}`}</div>;
+  }
+
+  it("comes back to an unfinished sub-path, and keeps one finished just before leaving", async () => {
+    dispose = render(
+      () => (
+        <PathShell
+          path={outer}
+          nextLabel="OuterNext"
+          backLabel="OuterBack"
+          steps={{
+            "outer:host": () => (
+              <PathShell
+                path={details}
+                restoreKey="details"
+                initialData={{ name: "Ted" }}
+                nextLabel="InnerNext"
+                steps={{ "details:form": () => <Details />, "product:sku": () => <Product /> }}
+              />
+            ),
+            "outer:after": () => <After />,
+          }}
+        />
+      ),
+      container
+    );
+    await tick();
+    const click = async (label: string) => {
+      const button = Array.from(container.querySelectorAll("button")).find(
+        (b) => b.textContent?.trim() === label
+      );
+      expect(button, `button "${label}"`).toBeDefined();
+      (button as HTMLButtonElement).click();
+      await tick();
+    };
+
+    await click("AddProduct");
+    expect(container.textContent).toContain("Product A1");
+
+    // Left half-way: the outer path reads the nested form's data, without the product.
+    await click("OuterNext");
+    expect(container.textContent).toContain('After {"name":"Ted"}');
+    await click("OuterBack");
+    expect(container.textContent).toContain("Product A1");
+
+    await click("InnerNext");
+    expect(container.textContent).toContain("Details Ted A1");
+    // Left at once, before anything else changes.
+    await click("OuterNext");
+    expect(container.textContent).toContain('After {"name":"Ted","sku":"A1"}');
+    await click("OuterBack");
+    expect(container.textContent).toContain("Details Ted A1");
+  });
+});

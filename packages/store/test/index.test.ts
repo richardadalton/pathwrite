@@ -841,6 +841,42 @@ describe("restoreOrStart — an unusable record never stops the app starting", (
     warn.mockRestore();
   });
 
+  describe("with a sub-path open", () => {
+    const sub: PathDefinition = { id: "restored-sub", steps: [{ id: "s" }] };
+    const listed: PathDefinition = { ...path, subPaths: [sub] };
+
+    async function draft(store: MemoryStore, root: PathDefinition, extra: Record<string, unknown> = {}) {
+      const observer = persistence({ store, key: "k", strategy: "onEveryChange" });
+      const first = await attempt(store, { path: root, observers: [observer], ...extra });
+      await first.engine.startSubPath(sub, { note: "half" });
+      await observer.flush();
+      return attempt(store, { path: root, ...extra });
+    }
+
+    it("restores it when the path lists it in subPaths, without pathDefinitions", async () => {
+      const r = await draft(new MemoryStore(), listed);
+      expect(r.restored).toBe(true);
+      expect(r.engine.snapshot()).toMatchObject({ pathId: "restored-sub", data: { note: "half" } });
+    });
+
+    it("warns when it is opened if nothing lists it", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      await draft(new MemoryStore(), path);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toMatch(/"p" opened the sub-path "restored-sub"/);
+      warn.mockRestore();
+    });
+
+    it("does not warn when pathDefinitions has it", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const other: PathDefinition = { ...path, id: "other-root" };
+      const r = await draft(new MemoryStore(), other, { pathDefinitions: { [sub.id]: sub } });
+      expect(r.restored).toBe(true);
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
+    });
+  });
+
   describe("when the store cannot be read", () => {
     const outage = new Error("HTTP 503: Service Unavailable");
 

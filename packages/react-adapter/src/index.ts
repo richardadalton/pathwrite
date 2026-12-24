@@ -35,8 +35,6 @@ import {
   PathEngine,
   PathEvent,
   PathSnapshot,
-  SerializedPathState,
-  RestoreKeyValue,
   ProgressLayout,
   RootProgress,
   formatFieldKey,
@@ -45,6 +43,8 @@ import {
   cancelQuestionApplies,
   confirmThenCancel,
   createCancelPrompt,
+  nestedShellState,
+  restoreNestedShell,
 } from "@daltonr/pathwrite-core";
 
 // ---------------------------------------------------------------------------
@@ -693,14 +693,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   // step (which re-ran onEnter/onLeave and lost attempted / visited state).
   const [restoredEngine] = useState<PathEngine | null>(() => {
     if (externalEngine || !restoreKey || !outerCtx) return null;
-    const stored = outerCtx.path.snapshot?.data[restoreKey] as
-      { serializedState?: SerializedPathState } | undefined;
-    if (!stored || typeof stored !== "object" || !stored.serializedState) return null;
-    try {
-      return PathEngine.fromState(stored.serializedState, { [pathDef.id]: pathDef });
-    } catch {
-      return null; // unusable state (e.g. the path definition changed): start fresh below
-    }
+    return restoreNestedShell(pathDef, outerCtx.path.snapshot?.data[restoreKey]);
   });
   // The shell's own engine is created once; an `engine` prop — present at
   // mount or arriving later — always takes precedence and is adopted by usePath.
@@ -714,14 +707,9 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
       if (event.type === "completed") onComplete?.(event.data);
       if (event.type === "cancelled") onCancel?.(event.data);
       // Keep the outer data under restoreKey up to date: { data, serializedState }.
-      if (restoreKey && outerCtx && event.type === "stateChanged") {
-        const serializedState = engine.exportState();
-        if (serializedState) {
-          void outerCtx.path.setData(restoreKey, {
-            data: event.snapshot.data,
-            serializedState,
-          } satisfies RestoreKeyValue);
-        }
+      if (restoreKey && outerCtx) {
+        const state = nestedShellState(event, engine, pathDef);
+        if (state) void outerCtx.path.setData(restoreKey, state);
       }
     },
   });

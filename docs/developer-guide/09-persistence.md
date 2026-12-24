@@ -262,13 +262,13 @@ if (restored) {
 
 Internally, `restoreOrStart` calls `store.load(key)`. When a saved state is found, it calls `PathEngine.fromState(saved, pathDefinitions, { observers })` to reconstruct the engine at the saved step with the saved data. When nothing is found, it creates a fresh `PathEngine` and calls `engine.start(path, initialData)`. Observers are wired before the first event fires in both cases, so no event is missed regardless of which path is taken.
 
-The `pathDefinitions` option is required when the path uses sub-paths, as `fromState` needs to reconstruct the full path stack. For paths without sub-paths it defaults to `{ [path.id]: path }` automatically.
+If the path uses sub-paths, list them in its [`subPaths`](06-sub-paths.md#listing-a-paths-sub-paths), so that a draft saved with one open can be restored. A sub-path that is not listed can be passed in the `pathDefinitions` option instead, as `{ [subPath.id]: subPath }`.
 
 ### When the saved state cannot be loaded
 
 There are two different problems, and they are handled differently.
 
-**The record was read, but is no use.** It is corrupt, its `version` is unsupported, or it references a path id that is no longer in `pathDefinitions` (a renamed path). Nothing will ever make it loadable, so `restoreOrStart` reports the error through the optional `onRestoreError` callback (or `console.warn` when none is given), deletes the record on a best-effort basis, and starts fresh with `restored: false`.
+**The record was read, but is no use.** It is corrupt, its `version` is unsupported, or it references a path id that can no longer be found (a renamed path, or a sub-path that is not listed). Nothing will ever make it loadable, so `restoreOrStart` reports the error through the optional `onRestoreError` callback (or `console.warn` when none is given), deletes the record on a best-effort basis, and starts fresh with `restored: false`.
 
 **The store could not be read.** The network is down, the server answered 503, or a token expired. The user may or may not have saved progress, and a path started now would save over it. So nothing starts until your app decides, through `onLoadFailed`:
 

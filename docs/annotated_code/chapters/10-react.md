@@ -140,20 +140,27 @@ This is a good arrangement: the decisions in one place, with tests, and only the
 A step can contain a whole `PathShell` of its own, for example a set of tabs. When the user moves on, that shell is removed from the page, and its engine goes with it. With `restoreKey`, it leaves its state behind in the outer path's data:
 
 ```source packages/react-adapter/src/index.ts PathShell
-from: if (restoreKey && outerCtx && event.type
-to: satisfies RestoreKeyValue
+from: if (restoreKey && outerCtx) {
+to: if (state) void
 ```
 
-Two things are kept. `data` is for the outer path's rules to read, and `serializedState` is for the next shell to start from:
+What to keep is decided in the core package, once for all six shells:
 
-```source packages/react-adapter/src/index.ts PathShell
-from: const [restoredEngine]
-to: return null; // unusable state
+```source packages/core/src/index.ts nestedShellState
 ```
+
+Two things are kept. `serializedState` is for the next shell to start from. `data` is for the outer path's rules to read, so it's always the nested path's own, even while a sub-path is open over it.
 
 It's saving and restoring from chapter 8, with the outer path as the store.
 
-> **Don't combine `restoreKey` with sub-paths yet.** The restore knows only the shell's own path. If the user leaves while a sub-path is open in the nested shell, the state can't be rebuilt, the error is swallowed, and the nested shell starts empty. The same happens if they leave straight after finishing a sub-path, because its ending is announced as `resumed`, and only `stateChanged` is saved.
+A nested shell can be left in a way that nothing else can. An ordinary sub-path covers its parent, so it has to be finished or cancelled before the parent can move. But the outer Next is still on the page while a sub-path is open in the nested shell, and the user may press it. When they come back, the sub-path has to be reopened as well, and the shell has only its own path's definition. That's what `subPaths` is for. If a sub-path isn't listed there, this is what happens:
+
+```source packages/core/src/index.ts restoreNestedShell
+from: const unlisted = 
+to: return null;
+```
+
+The user goes back to the step that opened it. They lose what they'd entered in the sub-path, and nothing else. The developer is warned too, and not only then: `nestedShellState` checks as soon as the sub-path opens, when they're likely to be watching.
 
 A smaller surprise: the nested path writes to the outer data as soon as it starts. So the outer path's `isDirty` is true before the user has touched anything.
 

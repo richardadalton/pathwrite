@@ -27,8 +27,6 @@ import {
   PathEngine,
   PathEvent,
   PathSnapshot,
-  SerializedPathState,
-  RestoreKeyValue,
   ProgressLayout,
   RootProgress,
   formatFieldKey,
@@ -37,6 +35,8 @@ import {
   cancelQuestionApplies,
   confirmThenCancel,
   createCancelPrompt,
+  nestedShellState,
+  restoreNestedShell,
 } from "@daltonr/pathwrite-core";
 
 // ---------------------------------------------------------------------------
@@ -371,14 +371,7 @@ export const PathShell = defineComponent({
     // step (which re-ran onEnter/onLeave and lost attempted / visited state).
     const restoredEngine: PathEngine | null = (() => {
       if (props.engine || !props.restoreKey || !outerCtx) return null;
-      const stored = outerCtx.path.snapshot.value?.data[props.restoreKey] as
-        { serializedState?: SerializedPathState } | undefined;
-      if (!stored || typeof stored !== "object" || !stored.serializedState) return null;
-      try {
-        return PathEngine.fromState(stored.serializedState, { [props.path.id]: props.path });
-      } catch {
-        return null; // unusable state (e.g. the path definition changed): start fresh below
-      }
+      return restoreNestedShell(props.path, outerCtx.path.snapshot.value?.data[props.restoreKey]);
     })();
     // The shell's own engine is created once; an `engine` prop — present at
     // mount or arriving later — always takes precedence and is adopted by usePath.
@@ -391,14 +384,9 @@ export const PathShell = defineComponent({
         emit("event", event);
         if (event.type === "completed") emit("complete", event.data);
         if (event.type === "cancelled") emit("cancel", event.data);
-        if (props.restoreKey && outerCtx && event.type === "stateChanged") {
-          const serializedState = currentEngine().exportState();
-          if (serializedState) {
-            void outerCtx.path.setData(props.restoreKey, {
-              data: event.snapshot.data,
-              serializedState,
-            } satisfies RestoreKeyValue);
-          }
+        if (props.restoreKey && outerCtx) {
+          const state = nestedShellState(event, currentEngine(), props.path);
+          if (state) void outerCtx.path.setData(props.restoreKey, state);
         }
       },
     });

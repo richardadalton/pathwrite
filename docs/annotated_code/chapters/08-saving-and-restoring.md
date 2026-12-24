@@ -27,7 +27,7 @@ from: if (state.version !== 1)
 to: const clampIndex
 ```
 
-`fromState` takes the state and a map of definitions, since the state has only their ids. An unknown version is refused, and so is a path id that isn't in the map. An index that's out of range is moved inside it, so that a path that has lost a step still opens somewhere sensible.
+`fromState` takes the state and a map of definitions, since the state has only their ids. A path can list the sub-paths it opens, in `subPaths`, and `withSubPaths` adds those to the map, however deep they go. An unknown version is refused, and so is a path id that isn't found. An index that's out of range is moved inside it, so that a path that has lost a step still opens somewhere sensible.
 
 The position is saved as a *number*. If you insert a step before it in a later version, people with saved progress will find themselves one step earlier than they were. Nothing can detect that, so when you change a path's shape, consider giving it a new id.
 

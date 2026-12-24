@@ -104,7 +104,7 @@ The first Next was refused by the outer path's rule. After the job title was typ
 
 Notice that the required fields are listed twice, once in the tabs and once in the outer step. The outer path can see the inner *data*, but it can't ask the inner path whether it's finished. That's the weak point of this arrangement. If you can, share one function between them.
 
-Chapter 10 has two warnings about `restoreKey` that apply here. This demo has no sub-paths in its tabs, so it's safe from the more serious one.
+This demo has no sub-paths in its tabs. If a tab opened one, the inner path would list it in `subPaths`, as chapter 10 explains.
 
 ## What the three have in common
 

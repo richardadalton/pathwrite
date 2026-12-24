@@ -21,8 +21,10 @@
     cancelQuestionApplies,
     confirmThenCancel,
     createCancelPrompt,
+    nestedShellState,
+    restoreNestedShell,
   } from "@daltonr/pathwrite-core";
-  import type { CancelQuestion, RestoreKeyValue, SerializedPathState } from "@daltonr/pathwrite-core";
+  import type { CancelQuestion } from "@daltonr/pathwrite-core";
   import type { Snippet, Component } from "svelte";
 
   interface Props {
@@ -155,14 +157,7 @@
   // svelte-ignore state_referenced_locally — read once at init on purpose: restore happens at mount only
   const restoredEngine: PathEngine | null = (() => {
     if (engineProp || !restoreKey || !outerCtx || !path) return null;
-    const stored = outerCtx.snapshot?.data[restoreKey] as
-      { serializedState?: SerializedPathState } | undefined;
-    if (!stored || typeof stored !== "object" || !stored.serializedState) return null;
-    try {
-      return PathEngineClass.fromState(stored.serializedState, { [path.id]: path });
-    } catch {
-      return null; // unusable state (e.g. the path definition changed): start fresh below
-    }
+    return restoreNestedShell(path, outerCtx.snapshot?.data[restoreKey]);
   })();
   // The shell's own engine is created once; an `engine` prop — present at
   // mount or arriving later — always takes precedence and is adopted by usePath.
@@ -178,14 +173,9 @@
       onevent?.(event);
       if (event.type === "completed") oncomplete?.(event.data);
       if (event.type === "cancelled") oncancel?.(event.data);
-      if (restoreKey && outerCtx && event.type === "stateChanged") {
-        const serializedState = currentEngine().exportState();
-        if (serializedState) {
-          void outerCtx.setData(restoreKey, {
-            data: event.snapshot.data,
-            serializedState,
-          } satisfies RestoreKeyValue);
-        }
+      if (restoreKey && outerCtx) {
+        const state = nestedShellState(event, currentEngine(), path);
+        if (state) void outerCtx.setData(restoreKey, state);
       }
     },
   });

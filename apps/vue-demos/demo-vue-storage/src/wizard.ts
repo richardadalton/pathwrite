@@ -82,6 +82,8 @@ export const memberProfileSubPath: PathDefinition<ProfileSubData> = {
 
 export const teamOnboardingPath: PathDefinition<WizardData> = {
   id: "team-onboarding",
+  // So that a session saved with a profile half-filled can be restored.
+  subPaths: [memberProfileSubPath],
   // Cancelling deletes the saved session, so ask first.
   confirmCancel: "Discard this onboarding? Its saved progress will be deleted.",
   steps: [

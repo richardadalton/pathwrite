@@ -751,3 +751,101 @@ describe("PathShell (Angular) — busy while a navigation is in flight", () => {
     expect(next().classList.contains("pw-shell__btn--loading")).toBe(false);
   });
 });
+
+// ---------------------------------------------------------------------------
+// restoreKey — a sub-path opened inside the nested shell (B-035)
+// ---------------------------------------------------------------------------
+
+describe("PathShell (Angular) — restoreKey with a sub-path", () => {
+  const product: PathDefinition = { id: "product", steps: [{ id: "sku" }] };
+  const details: PathDefinition = {
+    id: "details",
+    steps: [{ id: "form", onSubPathComplete: (_id, data) => ({ sku: data.sku }) }],
+    subPaths: [product],
+  };
+  const outer: PathDefinition = { id: "outer", steps: [{ id: "host" }, { id: "after" }] };
+
+  @Component({
+    standalone: true,
+    selector: "details-step",
+    template: `Details {{ ctx.snapshot()?.data?.["name"] }} {{ ctx.snapshot()?.data?.["sku"] }}
+      <button (click)="ctx.startSubPath(product, { sku: 'A1' })">AddProduct</button>`,
+  })
+  class DetailsStep {
+    protected readonly ctx = usePathContext();
+    protected readonly product = product;
+  }
+
+  @Component({
+    standalone: true,
+    selector: "product-step",
+    template: `Product {{ ctx.snapshot()?.data?.["sku"] }}`,
+  })
+  class ProductStep {
+    protected readonly ctx = usePathContext();
+  }
+
+  @Component({ standalone: true, selector: "after-step", template: `After {{ stored() }}` })
+  class AfterStep {
+    private readonly ctx = usePathContext();
+    protected stored = () =>
+      JSON.stringify((this.ctx.snapshot()?.data["details"] as RestoreKeyValue | undefined)?.data);
+  }
+
+  @Component({
+    standalone: true,
+    imports: [PathShellComponent, PathStepDirective, DetailsStep, ProductStep, AfterStep],
+    template: `
+      <pw-shell [path]="outer" nextLabel="OuterNext" backLabel="OuterBack">
+        <ng-template pwStep="outer:host">
+          <pw-shell [path]="details" restoreKey="details" [initialData]="initial" nextLabel="InnerNext">
+            <ng-template pwStep="details:form"><details-step /></ng-template>
+            <ng-template pwStep="product:sku"><product-step /></ng-template>
+          </pw-shell>
+        </ng-template>
+        <ng-template pwStep="outer:after"><after-step /></ng-template>
+      </pw-shell>
+    `,
+  })
+  class Host {
+    outer = outer;
+    details = details;
+    initial = { name: "Ted" };
+  }
+
+  it("comes back to an unfinished sub-path, and keeps one finished just before leaving", async () => {
+    const fixture = TestBed.createComponent(Host);
+    const settle = async () => {
+      for (let i = 0; i < 4; i++) {
+        fixture.detectChanges();
+        await tick();
+      }
+      fixture.detectChanges();
+    };
+    await settle();
+    const el: HTMLElement = fixture.nativeElement;
+    const click = async (label: string) => {
+      const button = Array.from(el.querySelectorAll("button")).find((b) => b.textContent?.trim() === label);
+      expect(button, `button "${label}"`).toBeDefined();
+      button!.click();
+      await settle();
+    };
+
+    await click("AddProduct");
+    expect(el.textContent).toContain("Product A1");
+
+    // Left half-way: the outer path reads the nested form's data, without the product.
+    await click("OuterNext");
+    expect(el.textContent).toContain('After {"name":"Ted"}');
+    await click("OuterBack");
+    expect(el.textContent).toContain("Product A1");
+
+    await click("InnerNext");
+    expect(el.textContent).toContain("Details Ted A1");
+    // Left at once, before anything else changes.
+    await click("OuterNext");
+    expect(el.textContent).toContain('After {"name":"Ted","sku":"A1"}');
+    await click("OuterBack");
+    expect(el.textContent).toContain("Details Ted A1");
+  });
+});
