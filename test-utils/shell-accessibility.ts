@@ -16,13 +16,14 @@ export function describeShellAccessibility(shell: string, makeDriver: () => Conf
     afterEach(() => drivers.splice(0).forEach((d) => d.unmount()));
 
     async function open(path: PathDefinition, data = {}) {
-      const engine = new PathEngine();
+      const engine = new PathEngine({ hasPersistence: true });
       await engine.start(path, data);
       const driver = makeDriver();
       drivers.push(driver);
       await driver.mount(engine, path, {});
       await driver.flush();
-      const all = (selector: string) => Array.from(driver.root().querySelectorAll<HTMLElement>(selector));
+      const all = <E extends HTMLElement = HTMLElement>(selector: string) =>
+        Array.from(driver.root().querySelectorAll<E>(selector));
       const act = async (action: () => unknown) => {
         await action();
         await driver.flush();
@@ -161,6 +162,40 @@ export function describeShellAccessibility(shell: string, makeDriver: () => Conf
         expect(s.alerts().length).toBe(1);
         expect(s.alerts()[0].textContent).toContain("Server down.");
       }
+    });
+
+    // It used to offer "Save and come back later" too, which saved nothing (B-042).
+    it("the error panel offers only to try again, however often that fails", async () => {
+      const s = await open({
+        id: "app",
+        steps: [{ id: "one" }],
+        onComplete: async () => {
+          throw new Error("Server down.");
+        },
+      });
+      await s.act(() => s.engine.next());
+      for (let retries = 0; retries < 4; retries++) {
+        const buttons = s.all(".pw-shell__error button");
+        expect(buttons.map((b) => b.textContent!.trim())).toEqual(["Try again"]);
+        await s.act(() => buttons[0].click());
+        expect(s.engine.snapshot()?.error?.retryCount).toBe(retries + 1);
+      }
+    });
+
+    it("a refused submission is an alert, with the usual buttons still there", async () => {
+      const s = await open({
+        id: "app",
+        steps: [{ id: "one" }, { id: "two" }],
+        onComplete: async () => ({ allowed: false, reason: "Policy 1234 has expired." }),
+      });
+      await s.act(() => s.engine.next());
+      await s.act(() => s.engine.next());
+      expect(s.alerts().map((e) => e.textContent!.trim())).toEqual(["Policy 1234 has expired."]);
+      expect(s.all(".pw-shell__error")).toEqual([]);
+      const back = s.all<HTMLButtonElement>(".pw-shell__btn--back")[0];
+      expect(back.disabled).toBe(false);
+      await s.act(() => back.click());
+      expect(s.engine.snapshot()?.stepId).toBe("one");
     });
   });
 }

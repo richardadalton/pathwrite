@@ -838,38 +838,14 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
                   {err.message ? ` ${err.message}` : ""}
                 </Text>
                 <View style={styles.errorActions}>
-                  {!escalated && (
-                    <Pressable
-                      style={[styles.btn, styles.btnRetry]}
-                      onPress={retry}
-                      accessibilityRole="button"
-                      accessibilityLabel="Try again"
-                    >
-                      <Text style={styles.btnPrimaryText}>Try again</Text>
-                    </Pressable>
-                  )}
-                  {snapshot.hasPersistence && (
-                    <Pressable
-                      style={[styles.btn, escalated ? styles.btnRetry : styles.btnSuspend]}
-                      onPress={suspend}
-                      accessibilityRole="button"
-                      accessibilityLabel="Save and come back later"
-                    >
-                      <Text style={escalated ? styles.btnPrimaryText : styles.btnCancelText}>
-                        Save and come back later
-                      </Text>
-                    </Pressable>
-                  )}
-                  {escalated && !snapshot.hasPersistence && (
-                    <Pressable
-                      style={[styles.btn, styles.btnRetry]}
-                      onPress={retry}
-                      accessibilityRole="button"
-                      accessibilityLabel="Try again"
-                    >
-                      <Text style={styles.btnPrimaryText}>Try again</Text>
-                    </Pressable>
-                  )}
+                  <Pressable
+                    style={[styles.btn, styles.btnRetry]}
+                    onPress={retry}
+                    accessibilityRole="button"
+                    accessibilityLabel="Try again"
+                  >
+                    <Text style={styles.btnPrimaryText}>Try again</Text>
+                  </Pressable>
                 </View>
               </View>
             );
@@ -1196,9 +1172,6 @@ const styles = StyleSheet.create({
   },
   btnRetry: {
     backgroundColor: "#dc2626",
-  },
-  btnSuspend: {
-    backgroundColor: "transparent",
   },
   errorPanel: {
     backgroundColor: "#fef2f2",

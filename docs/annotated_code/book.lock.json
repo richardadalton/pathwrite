@@ -79,7 +79,7 @@
   "packages/core/src/index.ts PathEngine.clearFailure": "b7fbdfc45547d87d",
   "packages/core/src/index.ts PathEngine.commit case \"completed\": … this.flushSettled();": "2210560405bb33a1",
   "packages/core/src/index.ts PathEngine.commit private async commit … this._blockingError = null;": "a7af05e253caa341",
-  "packages/core/src/index.ts PathEngine.completeOp": "0fba3fb29fc2a95a",
+  "packages/core/src/index.ts PathEngine.completeOp": "00e808b204bcb39f",
   "packages/core/src/index.ts PathEngine.constructor": "419bec90322b5610",
   "packages/core/src/index.ts PathEngine.deliver": "04aadf72b052c67c",
   "packages/core/src/index.ts PathEngine.emit": "0715a65b1db1d3b6",

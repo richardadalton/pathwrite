@@ -159,14 +159,14 @@ The `phase` tells you which operation failed. `errorPhaseMessage(phase)` from `@
 
 Two methods handle recovery:
 
-- **`retry()`** re-issues the navigation that failed (`error.action`) from the start, guard and `onLeave` included. It increments `retryCount` on each call, which lets you escalate from "Try again" to "Come back later" after repeated failures.
-- **`suspend()`** clears the error without retrying. It emits `stateChanged` with the cleared snapshot, so the shell drops its error panel, then a `"suspended"` event, which your application can use to dismiss the wizard UI. Use this for flows where the user can choose to save their progress and return later.
+- **`retry()`** re-issues the navigation that failed (`error.action`) from the start, guard and `onLeave` included. It increments `retryCount` on each call, which lets you change your advice after repeated failures.
+- **`suspend()`** clears the error without retrying. It emits `stateChanged` with the cleared snapshot, so the shell drops its error panel, then a `"suspended"` event, which your application can use to dismiss the wizard UI. Use it for a "Leave" button of your own, for example when the wizard is in a dialog. It does not save anything: a [`persistence()`](09-persistence.md) observer does that as the user goes.
 
 Here is a retry UI pattern you can drop into any headless step:
 
 ```tsx
 function ErrorPanel() {
-  const { snapshot, retry, suspend } = usePathContext();
+  const { snapshot, retry } = usePathContext();
   const err = snapshot!.error;
 
   if (!err) return null;
@@ -182,18 +182,26 @@ function ErrorPanel() {
         <button onClick={() => retry()}>
           {escalated ? "Try once more" : "Try again"}
         </button>
-        {escalated && (
-          <button onClick={() => suspend()} className="secondary">
-            Save and come back later
-          </button>
-        )}
       </div>
     </div>
   );
 }
 ```
 
-The `PathShell` renders its own error panel when `status === "error"`, which follows the same escalation pattern. If you are using the shell, no extra code is needed unless you want to customise the UI.
+The `PathShell` renders its own error panel when `status === "error"`, with a "Try again" button. If you are using the shell, no extra code is needed.
+
+### Telling the user whether their work is safe
+
+After a failure, the user may want to close the page. Whether they can depends on whether a draft was saved, and only your app knows that. `snapshot.hasPersistence` says that saving is set up, not that it is working, and the same lost connection often stops both. Keep track with the two callbacks of `persistence()`, and show your own message beside the shell:
+
+```typescript
+persistence({
+  store,
+  key,
+  onSaveSuccess: () => setDraftSafe(true),
+  onSaveError: () => setDraftSafe(false), // "Your changes are not saved. Keep this page open."
+});
+```
 
 ### Hooks may re-run on retry
 
@@ -250,7 +258,7 @@ A complete example showing all meaningful shapes:
 }
 ```
 
-Note the explicit `throw` for network failures. Returning `{ allowed: false }` leaves the engine `"idle"` on the current step — it is a guard decision, not a crash. Throwing moves the engine to `"error"` status and enables the retry/suspend flow. Use the right one for the situation.
+Note the explicit `throw` for network failures. Returning `{ allowed: false }` leaves the engine `"idle"` on the current step — it is a guard decision, not a crash. Throwing moves the engine to `"error"` status and lets the user try again. Use the right one for the situation.
 
 ---
 

@@ -43,7 +43,11 @@ A sub-path's own `onComplete` and `onCancel` are never called. Those belong to t
 
 ## Completing the whole thing
 
-For a top-level path, the second half of `completeOp` runs `onComplete`, which is usually where the app submits. Then `commit` decides what's left on screen:
+For a top-level path, the second half of `completeOp` runs `onComplete`, which is usually where the app submits.
+
+`onComplete` can answer in three ways. If it returns nothing, the path is complete. If it throws, the submission didn't get through, and trying again may help. And if it returns `{ allowed: false, reason }`, the server has said no, and trying again won't change that. This is treated exactly as a refusal by `canMoveNext`: the draft is dropped, and the user stays on the last step with the reason, free to go back and correct it.
+
+If the path is complete, `commit` decides what's left on screen:
 
 ```source packages/core/src/index.ts PathEngine.commit
 from: case "completed":

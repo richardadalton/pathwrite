@@ -841,6 +841,19 @@ describe("restoreOrStart — an unusable record never stops the app starting", (
     warn.mockRestore();
   });
 
+  it("keeps the draft when the submission is refused, and shows why again next time", async () => {
+    const refusing: PathDefinition = { ...path, onComplete: () => ({ allowed: false, reason: "Expired." }) };
+    const store = new MemoryStore();
+    const observer = persistence({ store, key: "k" });
+    const { engine } = await attempt(store, { path: refusing, observers: [observer] });
+    await engine.next();
+    await engine.next();
+    await observer.flush();
+    expect(store.deletes).toBe(0);
+    const r = await attempt(store, { path: refusing });
+    expect(r.engine.snapshot()).toMatchObject({ stepId: "b", status: "idle", blockingError: "Expired." });
+  });
+
   describe("with a sub-path open", () => {
     const sub: PathDefinition = { id: "restored-sub", steps: [{ id: "s" }] };
     const listed: PathDefinition = { ...path, subPaths: [sub] };

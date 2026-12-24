@@ -769,25 +769,9 @@ function SolidErrorPanel(props: { snapshot: PathSnapshot; actions: PathShellActi
         {error().message ? ` ${error().message}` : ""}
       </div>
       <div class="pw-shell__error-actions">
-        <Show when={!escalated()}>
-          <button type="button" class="pw-shell__btn pw-shell__btn--retry" onClick={props.actions.retry}>
-            Try again
-          </button>
-        </Show>
-        <Show when={props.snapshot.hasPersistence}>
-          <button
-            type="button"
-            class={`pw-shell__btn ${escalated() ? "pw-shell__btn--retry" : "pw-shell__btn--suspend"}`}
-            onClick={props.actions.suspend}
-          >
-            Save and come back later
-          </button>
-        </Show>
-        <Show when={escalated() && !props.snapshot.hasPersistence}>
-          <button type="button" class="pw-shell__btn pw-shell__btn--retry" onClick={props.actions.retry}>
-            Try again
-          </button>
-        </Show>
+        <button type="button" class="pw-shell__btn pw-shell__btn--retry" onClick={props.actions.retry}>
+          Try again
+        </button>
       </div>
     </div>
   );

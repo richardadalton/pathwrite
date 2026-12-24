@@ -40,7 +40,7 @@ interface PathSnapshot<TData = PathData> { ... }
 | `hasAttemptedNext` | `boolean` | `true` once `next()` — or `goToStep` / `goToStepChecked` with `{ validateOnLeave: true }` — has been called on the current step. Tracked **per step id and persistent**: leaving the step and returning later still reports `true`. Scoped to the path instance (a freshly launched sub-path starts clean) and cleared for every step only by `start()` / `restart()`. Use to gate error display until the first submission attempt. |
 | `hasValidated` | `boolean` | `true` after `validate()` has been called on this engine. Unlike `hasAttemptedNext` it is global — it does not vary by step. Cleared by `start()` / `restart()`. The shells do not call `validate()`: under a shell, gate errors on the context's `showErrors`, which also covers the shell's `validateWhen` prop. |
 | `stepEnteredAt` | `number` | `Date.now()` timestamp when the current step was entered. |
-| `hasPersistence` | `boolean` | `true` when the engine was constructed with `PathEngineOptions.hasPersistence: true` (`restoreOrStart` from `@daltonr/pathwrite-store` sets it for you). Shells use it to decide whether to promise the user that progress is saved. |
+| `hasPersistence` | `boolean` | `true` when the engine was constructed with `PathEngineOptions.hasPersistence: true` (`restoreOrStart` from `@daltonr/pathwrite-store` sets it for you). It says that saving is set up, not that it is working: see [Telling the user whether their work is safe](../developer-guide/05-async.md#telling-the-user-whether-their-work-is-safe). |
 | `error` | `{ message: string; action: PendingAction; phase: PendingPhase; retryCount: number } \| null` | Details of the most recent failed navigation. Non-null when `status === "error"`. `action` is the navigation that failed and `phase` is where it failed. `retryCount` starts at `0` and increments on each `retry()`. |
 | `formId` | `string \| undefined` | When the current step is a `StepChoice`, this is the ID of the selected inner step variant. `undefined` for regular steps. Use to decide which form component to render. |
 | `data` | `TData` | A shallow copy of the current path data. Replacing a top-level key has no effect on the engine, but nested objects and arrays are shared with it: mutating one in place changes the engine's data. Use `setData()` with a new object instead. |
@@ -125,7 +125,7 @@ Available as `snapshot.rootProgress` when `nestingLevel > 0`. Always reflects th
 | `title` | `string` | — | Optional display title for the path. Not read by the engine; available to shells and your own UI. |
 | `steps` | `(PathStep<TData> \| StepChoice<TData>)[]` | required | Ordered array of step definitions. A [`StepChoice`](#stepchoice) slot picks one of several inner steps at entry time. |
 | `subPaths` | `readonly PathDefinition[]` | — | The sub-paths this path can open. Needed to reopen one that was unfinished, from a saved draft or in a nested shell with `restoreKey`. It does not limit what `startSubPath()` opens. See [Listing a path's sub-paths](../developer-guide/06-sub-paths.md#listing-a-paths-sub-paths). |
-| `onComplete` | `(data: TData) => void \| Promise<void>` | — | Called when the top-level path completes (user advances past the last step). Can be async — `pending.phase` is `"completing"` while it runs. Not called for sub-paths; see `onSubPathComplete` on the parent step. |
+| `onComplete` | `(data: TData) => void \| GuardResult \| Promise<void \| GuardResult>` | — | Called when the top-level path completes (user advances past the last step). Return `{ allowed: false, reason }` to refuse the submission: the user stays on the last step with `reason` as `blockingError`. Throw if it did not get through: `error` is set and `retry()` submits again. See [When the submission does not succeed](../developer-guide/03-defining-paths.md#when-the-submission-does-not-succeed). Can be async — `pending.phase` is `"completing"` while it runs. Not called for sub-paths; see `onSubPathComplete` on the parent step. |
 | `onCancel` | `(data: TData) => void \| Promise<void>` | — | Called when the top-level path is cancelled via `cancel()`. Not called for sub-paths; see `onSubPathCancel` on the parent step. |
 | `confirmCancel` | `string` | — | The question a `PathShell` asks before its Cancel button cancels this path. Without it, Cancel is immediate. A sub-path is asked about only if its own definition has one. The engine does not act on it: `cancel()` never asks. See [`confirmThenCancel`](#confirmthencancelengine-confirm). |
 | `completionBehaviour` | `"stayOnFinal" \| "dismiss" \| "reset"` | `"stayOnFinal"` | Controls engine state after completion. See below. |
@@ -300,7 +300,7 @@ interface PathEngineOptions<TData = PathData> {
 
 Observers are wired at construction time and cannot be removed. They run for the engine's entire lifetime. Use `engine.subscribe()` for removable one-off listeners.
 
-Set `hasPersistence: true` when a `PathStore` is attached and will save progress. It is exposed as `snapshot.hasPersistence` so shells can honestly tell the user their progress is saved in the "come back later" escalation. `restoreOrStart()` from `@daltonr/pathwrite-store` sets it automatically.
+Set `hasPersistence: true` when a `PathStore` is attached and will save progress. It is exposed as `snapshot.hasPersistence`. `restoreOrStart()` from `@daltonr/pathwrite-store` sets it automatically.
 
 ---
 
@@ -442,7 +442,7 @@ engine.suspend(): Promise<void>
 
 Pause the path with the intent to return later. Only acts when the engine is settled (no navigation pending, and `status` is `"idle"` or `"error"`); otherwise it resolves without doing anything. It clears `snapshot.error` and any pending retry, sets `status` to `"idle"`, emits `stateChanged` with cause `"suspend"` carrying the cleared snapshot, then emits a `suspended` event (`{ type: "suspended", pathId, data }`). All other state and data are left intact — nothing is torn down.
 
-Use it in the "Come back later" escalation once `snapshot.error.retryCount` has crossed your threshold. Listen for `suspended` to dismiss the UI (close the modal, navigate away); a persistence observer keeps the saved state, and `restoreOrStart()` from `@daltonr/pathwrite-store` resumes it when the user returns.
+Use it for a "Leave" button of your own; the shells have none. It does not save anything. Listen for `suspended` to dismiss the UI (close the modal, navigate away); a persistence observer keeps the saved state, and `restoreOrStart()` from `@daltonr/pathwrite-store` resumes it when the user returns.
 
 ---
 

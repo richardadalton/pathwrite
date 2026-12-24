@@ -101,7 +101,7 @@ export interface UsePathReturn<TData extends PathData = PathData> {
   restart: () => Promise<void>;
   /**
    * Re-issues the navigation that set `snapshot.error`, from the start (guards and hooks run again). Increments `snapshot.error.retryCount`
-   * on repeated failure so shells can escalate from "Try again" to "Come back later".
+   * on repeated failure so shells can change their advice.
    * No-op when there is no pending error.
    */
   retry: () => Promise<void>;
@@ -1074,7 +1074,7 @@ function defaultHeader(snapshot: PathSnapshot): ReactElement {
 // ---------------------------------------------------------------------------
 
 function defaultErrorPanel(snapshot: PathSnapshot, actions: PathShellActions): ReactElement {
-  const { error, hasPersistence } = snapshot;
+  const { error } = snapshot;
   if (!error) return createElement("div", null);
   const escalated = error.retryCount >= 2;
   const title = escalated ? "Still having trouble." : "Something went wrong.";
@@ -1093,37 +1093,15 @@ function defaultErrorPanel(snapshot: PathSnapshot, actions: PathShellActions): R
     createElement(
       "div",
       { className: "pw-shell__error-actions" },
-      !escalated &&
-        createElement(
-          "button",
-          {
-            type: "button",
-            className: "pw-shell__btn pw-shell__btn--retry",
-            onClick: actions.retry,
-          },
-          "Try again"
-        ),
-      hasPersistence &&
-        createElement(
-          "button",
-          {
-            type: "button",
-            className: cls("pw-shell__btn", escalated ? "pw-shell__btn--retry" : "pw-shell__btn--suspend"),
-            onClick: actions.suspend,
-          },
-          "Save and come back later"
-        ),
-      escalated &&
-        !hasPersistence &&
-        createElement(
-          "button",
-          {
-            type: "button",
-            className: "pw-shell__btn pw-shell__btn--retry",
-            onClick: actions.retry,
-          },
-          "Try again"
-        )
+      createElement(
+        "button",
+        {
+          type: "button",
+          className: "pw-shell__btn pw-shell__btn--retry",
+          onClick: actions.retry,
+        },
+        "Try again"
+      )
     )
   );
 }

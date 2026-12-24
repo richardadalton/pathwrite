@@ -349,31 +349,7 @@ export class PathShellCompletionDirective {
             {{ errorPhaseMessage(s.error!.phase) }}{{ s.error!.message ? " " + s.error!.message : "" }}
           </div>
           <div class="pw-shell__error-actions">
-            <button
-              *ngIf="s.error!.retryCount < 2"
-              type="button"
-              class="pw-shell__btn pw-shell__btn--retry"
-              (click)="facade.retry()"
-            >
-              Try again
-            </button>
-            <button
-              *ngIf="s.hasPersistence"
-              type="button"
-              [class]="
-                'pw-shell__btn ' +
-                (s.error!.retryCount >= 2 ? 'pw-shell__btn--retry' : 'pw-shell__btn--suspend')
-              "
-              (click)="facade.suspend()"
-            >
-              Save and come back later
-            </button>
-            <button
-              *ngIf="s.error!.retryCount >= 2 && !s.hasPersistence"
-              type="button"
-              class="pw-shell__btn pw-shell__btn--retry"
-              (click)="facade.retry()"
-            >
+            <button type="button" class="pw-shell__btn pw-shell__btn--retry" (click)="facade.retry()">
               Try again
             </button>
           </div>

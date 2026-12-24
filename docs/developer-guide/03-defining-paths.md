@@ -303,6 +303,24 @@ const checkoutPath: PathDefinition<CheckoutData> = {
 };
 ```
 
+### When the submission does not succeed
+
+Two different things can go wrong, and the user needs different help with each:
+
+```typescript
+onComplete: async (data) => {
+  const response = await api.submitClaim(data); // throws if it cannot be reached
+
+  // The server's answer is no: say why, so the user can correct it.
+  if (response.rejected) return { allowed: false, reason: response.message };
+},
+```
+
+- **It was refused:** return `{ allowed: false, reason }`, as from [`canMoveNext`](05-async.md#guard-result-shapes). The user stays on the final step with the reason in `snapshot.blockingError`, and the shell keeps its usual buttons, so they can go back and correct what was wrong. The path has not completed, and a saved draft is kept.
+- **It did not get through:** throw. The shell shows an error panel with "Try again".
+
+Watch for APIs that do not throw when they refuse: `fetch` resolves normally for a 422 or a 500. The error's message, like the reason, is shown to the user, so write it for them: "Policy 1234 has expired", not "HTTP 422".
+
 If `onComplete` throws, the engine sets `snapshot.status` to `"error"` and populates `snapshot.error`, and the user stays on the final step. The shell renders an error state with a retry option. A retry re-issues the whole `next()`: the last step's `canMoveNext` and `onLeave` run again, then `onComplete`. So make `onComplete` safe to repeat, for example by sending an idempotency key with the submission.
 
 ---
@@ -328,7 +346,7 @@ const surveyPath: PathDefinition<SurveyData> = {
 };
 ```
 
-`onComplete` always fires before the behaviour takes effect, so the callback receives the final data regardless of which option is chosen. The engine only transitions after `onComplete` resolves (or immediately, if `onComplete` is synchronous or not defined).
+`onComplete` always fires before the behaviour takes effect, so the callback receives the final data regardless of which option is chosen. The engine only transitions after `onComplete` resolves without refusing (or immediately, if `onComplete` is synchronous or not defined).
 
 ---
 
