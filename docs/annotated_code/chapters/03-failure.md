@@ -39,7 +39,7 @@ This shows it. `onEnter` fails twice, then works:
 
 `onLeave` ran three times. Its `reserved` field appears only at the end, because the first two drafts that contained it were thrown away. After each failure the user is still on `basket`, with exactly the data they had before.
 
-The retry count is there so that a shell can change its advice. After a few failures, "Try again" becomes "Come back later". Only `retry()` keeps the count going. Any fresh action, such as pressing Next again, starts it from zero:
+The retry count is there so that a shell can change its advice. After the second failed retry, the shells say "Still having trouble" instead of "Something went wrong". Only `retry()` keeps the count going. Any fresh action, such as pressing Next again, starts it from zero:
 
 ```source packages/core/src/index.ts PathEngine.clearFailure
 ```

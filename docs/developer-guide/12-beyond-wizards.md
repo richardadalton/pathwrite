@@ -109,8 +109,8 @@ const checkout: PathDefinition<CheckoutData> = {
         : data.billingAddress!,
       paymentToken: data.paymentToken!,
     });
-    // onComplete's return value is ignored — hand the result to your app
-    // directly (navigate, dispatch to a store, show a confirmation).
+    // Hand the result to your app directly (navigate, dispatch to a store,
+    // show a confirmation). Return a value only to refuse the submission.
     router.push(`/orders/${order.id}`);
   },
 };

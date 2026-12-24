@@ -260,8 +260,18 @@ export interface PathDefinition<TData extends PathData = PathData> {
    * reaches the end of the last step). Receives the final path data.
    * Only called for top-level paths — sub-path completion is handled by
    * the parent step's `onSubPathComplete` hook.
+   *
+   * It decides whether the path completes:
+   *
+   * - Return nothing: the path is complete.
+   * - Return `{ allowed: false, reason }`: the submission was **refused**, for
+   *   example because the server found a mistake. As when `canMoveNext`
+   *   refuses, the user stays on the last step with `reason` as
+   *   `snapshot.blockingError`, and can go back and correct it.
+   * - Throw: the submission **did not get through**, for example because the
+   *   network is down. `snapshot.error` is set, and `retry()` submits again.
    */
-  onComplete?(data: TData): void | Promise<void>;
+  onComplete?(data: TData): void | GuardResult | Promise<void | GuardResult>;
   /**
    * Optional callback invoked when this path is cancelled. Receives the
    * path data at the time of cancellation. Only called for top-level paths —
@@ -425,15 +435,16 @@ export interface PathSnapshot<TData extends PathData = PathData> {
    *
    * `phase` identifies which stage failed so shells can adapt the message.
    * `retryCount` counts how many times the user has explicitly called `retry()` — starts at 0 on
-   * first failure, increments on each retry. Use this to escalate from "Try again" to "Come back later".
+   * first failure, increments on each retry. Use this to change the advice after repeated failures.
    *
    * Cleared automatically when navigation succeeds or when `retry()` is called.
    */
   error: { message: string; action: PendingAction; phase: PendingPhase; retryCount: number } | null;
   /**
    * `true` when a `PathStore` is attached via `PathEngineOptions.hasPersistence`.
-   * Shells use this to decide whether to promise the user that progress is saved
-   * when showing the "come back later" escalation message.
+   * It says that saving is set up, not that it is working: a store that fails
+   * reports that to `persistence()`'s `onSaveError`. Do not promise the user
+   * that their progress is safe from this alone.
    */
   hasPersistence: boolean;
   /** Whether the current step's `canMovePrevious` guard allows going back. Async guards default to `true`. */
@@ -647,8 +658,7 @@ export interface PathEngineOptions<TData extends PathData = PathData> {
   observers?: PathObserver<TData>[];
   /**
    * Set to `true` when a `PathStore` is attached and will persist path state.
-   * Exposed as `snapshot.hasPersistence` so shells can honestly tell the user
-   * their progress is saved when showing the "come back later" escalation message.
+   * Exposed as `snapshot.hasPersistence`.
    */
   hasPersistence?: boolean;
 }
@@ -1119,7 +1129,7 @@ export class PathEngine<TData extends PathData = PathData> {
    * Re-issues the navigation that caused the most recent `snapshot.error`,
    * from the start: a failed navigation committed nothing, so its guard and
    * hooks run again. Increments `snapshot.error.retryCount` so shells can
-   * escalate from "Try again" to "Come back later" after repeated failures.
+   * change their advice after repeated failures.
    *
    * No-op if there is no pending error or if a navigation is in progress.
    */
@@ -1155,10 +1165,8 @@ export class PathEngine<TData extends PathData = PathData> {
    * - The engine remains in its current state — call `start()` / `restoreOrStart()`
    *   to resume when the user returns
    *
-   * Use in the "Come back later" escalation path when `snapshot.error.retryCount`
-   * has crossed `retryThreshold`. The `suspended` event signals the app to dismiss
-   * the UI; Pathwrite's persistence layer handles saving progress automatically via
-   * the configured store and observer strategy.
+   * For a "Leave" button of your own, for example in a dialog. It does not save:
+   * a `persistence()` observer does that as the user goes.
    *
    * Only a settled engine can be suspended: no-op while a navigation is in
    * flight or after the path has `completed`. Suspending mid-navigation would
@@ -1795,7 +1803,11 @@ export class PathEngine<TData extends PathData = PathData> {
     // snapshot (and any error) renders a real step.
     finished.currentStepIndex = this.lastVisibleIndex(finished);
     if (finished.definition.onComplete) {
-      await finished.definition.onComplete(finishedData);
+      const result = await finished.definition.onComplete(finishedData);
+      // Only a clear refusal counts. In JavaScript a callback may return
+      // anything, such as the server's response.
+      if (result === false || (result as { allowed?: unknown } | null | undefined)?.allowed === false)
+        return { kind: "blocked", reason: PathEngine.normaliseGuardResult(result as GuardResult).reason };
     }
     return {
       kind: "completed",

@@ -689,7 +689,7 @@ function renderVueHeader(snapshot: PathSnapshot): VNode {
 // ---------------------------------------------------------------------------
 
 function renderVueErrorPanel(snapshot: PathSnapshot, actions: PathShellActions): VNode {
-  const { error, hasPersistence } = snapshot;
+  const { error } = snapshot;
   if (!error) return h("div", null);
   const escalated = error.retryCount >= 2;
   const title = escalated ? "Still having trouble." : "Something went wrong.";
@@ -699,39 +699,11 @@ function renderVueErrorPanel(snapshot: PathSnapshot, actions: PathShellActions):
     h("div", { class: "pw-shell__error-title" }, title),
     h("div", { class: "pw-shell__error-message" }, phaseMsg + (error.message ? ` ${error.message}` : "")),
     h("div", { class: "pw-shell__error-actions" }, [
-      !escalated
-        ? h(
-            "button",
-            {
-              type: "button",
-              class: "pw-shell__btn pw-shell__btn--retry",
-              onClick: actions.retry,
-            },
-            "Try again"
-          )
-        : null,
-      hasPersistence
-        ? h(
-            "button",
-            {
-              type: "button",
-              class: `pw-shell__btn ${escalated ? "pw-shell__btn--retry" : "pw-shell__btn--suspend"}`,
-              onClick: actions.suspend,
-            },
-            "Save and come back later"
-          )
-        : null,
-      escalated && !hasPersistence
-        ? h(
-            "button",
-            {
-              type: "button",
-              class: "pw-shell__btn pw-shell__btn--retry",
-              onClick: actions.retry,
-            },
-            "Try again"
-          )
-        : null,
+      h(
+        "button",
+        { type: "button", class: "pw-shell__btn pw-shell__btn--retry", onClick: actions.retry },
+        "Try again"
+      ),
     ]),
   ]);
 }

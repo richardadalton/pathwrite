@@ -106,14 +106,14 @@ An error comes first, and hides everything else, even a footer of your own. The 
 
 The footer hides Back when `isFirstStep` is true, so the shell never offers the kind of Back that would cancel the path (chapter 5). Every footer button is disabled while `pending` isn't null. That isn't needed for safety, because the engine ignores a second Next anyway. It tells the user that the first one was heard.
 
-The error panel changes its mind about the best advice:
+The error panel changes its tone if trying again doesn't help:
 
 ```source packages/react-adapter/src/index.ts defaultErrorPanel
 from: const escalated
 to: const phaseMsg
 ```
 
-After the second failed retry, and if progress is being saved, it stops offering "Try again" and offers "Save and come back later".
+Its only button is "Try again". It doesn't say whether the user's work is saved, because it can't know. `hasPersistence` means that saving was set up, and a lost connection often stops the saving as well as the submitting.
 
 ## Asking before cancelling
 

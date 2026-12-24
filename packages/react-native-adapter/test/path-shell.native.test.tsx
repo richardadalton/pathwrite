@@ -339,6 +339,41 @@ describe("PathShell on real React Native — accessibility", () => {
   });
 });
 
+describe("PathShell on real React Native — submitting", () => {
+  it("shows why a submission was refused, and keeps the usual buttons", async () => {
+    const refused: PathDefinition = {
+      ...twoSteps,
+      onComplete: async () => ({ allowed: false, reason: "Policy 1234 has expired." }),
+    };
+    render(<PathShell path={refused} steps={contentFor(refused)} />);
+    await userEvent.press(await screen.findByRole("button", { name: /^Next/ }));
+    await userEvent.press(await screen.findByRole("button", { name: /^Complete/ }));
+    expect(await screen.findByText("Policy 1234 has expired.")).toBeTruthy();
+    expect(screen.queryByTestId("pw-error")).toBeNull();
+    expect(screen.getByRole("button", { name: /Previous/ })).toBeTruthy();
+    expect(stringsOutsideText()).toEqual([]);
+  });
+
+  it("offers only to try again when it did not get through, with saving set up", async () => {
+    const failing: PathDefinition = {
+      ...twoSteps,
+      onComplete: async () => {
+        throw new Error("offline");
+      },
+    };
+    const engine = new PathEngine({ hasPersistence: true });
+    await engine.start(failing);
+    await engine.next();
+    render(<PathShell path={failing} engine={engine} steps={contentFor(failing)} />);
+    await userEvent.press(await screen.findByRole("button", { name: /^Complete/ }));
+    for (let retries = 0; retries < 3; retries++) {
+      await screen.findByTestId("pw-error");
+      expect(screen.getAllByRole("button")).toHaveLength(1);
+      await userEvent.press(screen.getByRole("button", { name: "Try again" }));
+    }
+  });
+});
+
 describe("PathShell on real React Native — confirming a cancel", () => {
   const asking: PathDefinition = { ...twoSteps, confirmCancel: "Discard this application?" };
   it("asks in place of the footer; Keep brings the footer back and Discard cancels", async () => {

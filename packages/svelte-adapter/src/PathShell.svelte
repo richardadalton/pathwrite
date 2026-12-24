@@ -483,21 +483,7 @@
           {errorPhaseMessage(err.phase)}{err.message ? ` ${err.message}` : ""}
         </div>
         <div class="pw-shell__error-actions">
-          {#if !escalated}
-            <button type="button" class="pw-shell__btn pw-shell__btn--retry" onclick={retry}>Try again</button
-            >
-          {/if}
-          {#if snap.hasPersistence}
-            <button
-              type="button"
-              class="pw-shell__btn {escalated ? 'pw-shell__btn--retry' : 'pw-shell__btn--suspend'}"
-              onclick={suspend}>Save and come back later</button
-            >
-          {/if}
-          {#if escalated && !snap.hasPersistence}
-            <button type="button" class="pw-shell__btn pw-shell__btn--retry" onclick={retry}>Try again</button
-            >
-          {/if}
+          <button type="button" class="pw-shell__btn pw-shell__btn--retry" onclick={retry}>Try again</button>
         </div>
       </div>
       <!-- Footer: navigation buttons (overridable via footer snippet) -->

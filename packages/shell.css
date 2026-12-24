@@ -549,14 +549,3 @@
 .pw-shell__btn--retry:hover:not(:disabled) {
   opacity: 0.9;
 }
-
-.pw-shell__btn--suspend {
-  color: var(--pw-color-muted);
-  border-color: transparent;
-  background: transparent;
-  font-size: 13px;
-}
-
-.pw-shell__btn--suspend:hover:not(:disabled) {
-  background: var(--pw-color-primary-light);
-}
