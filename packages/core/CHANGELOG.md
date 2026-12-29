@@ -1,5 +1,97 @@
 # @daltonr/pathwrite-core
 
+## 0.19.0
+
+### Minor Changes
+
+- 8892af9: **`isLastStep` is about the active path, like `isFirstStep`, `stepIndex` and `stepCount`.** It was always `false` in a sub-path. **Behaviour change:** a footer of your own that says "Submit" on the last step should now check `nestingLevel === 0` too. The shells do.
+
+  - `startSubPath()` after a failed navigation clears the error and goes ahead, as every other navigation does. It did nothing.
+  - `suspend()` does nothing when there is no path. It emitted `suspended` with an empty `pathId`.
+
+- aa8a622: **Back no longer cancels the path when every earlier step is skipped.** `previous()` used to cancel a top-level path in that case, without asking the path's `confirmCancel` question, and with it went the saved record. Now the user stays on the current step with their data. That step becomes the first one (`snapshot.isFirstStep`), so the shells stop showing Back. As with any Back, the step's `canMovePrevious` and `onLeave` run first. In a sub-path, Back still returns to the parent.
+
+  If you relied on this to close the path, call `cancel()` instead.
+
+- 11470b7: **A `fieldErrors` that throws no longer lets the user past the step.** On a step with no `canMoveNext`, `next()` and a forward `goToStepChecked()` now fail as they do when `canMoveNext` throws: the user stays on the step, `snapshot.status` is `"error"`, and `retry()` checks again. Before, the crash was read as "no errors" and the user moved on, with only a console warning.
+
+  **Behaviour change:** an async `fieldErrors`, which was never supported, now fails Next in the same way instead of being ignored. Make it synchronous, or move the check to `canMoveNext`, which can be async. Snapshots are unchanged: they still report `{}` and warn. The warning about a `fieldWarnings` that throws or is async now names it, instead of blaming `fieldErrors`.
+
+- 175e425: **Two parts of the public types that were never used are gone.** Nothing changes when the code runs.
+
+  - `StateChangeCause` no longer includes `"restart"`, which was never sent: `restart()` reports `"start"`. If you compared `event.cause` with `"restart"`, that check never matched, and TypeScript now reports it as an error. A restart gives the path a new `snapshot.runId`, if you need to notice one.
+  - `SerializedPathState` no longer has a top-level `subPathMeta`, which was never written. The one inside each `pathStack` entry, which holds a sub-path's `meta`, is still saved and restored.
+
+- d57cd6b: **`goToStepChecked()` now throws when the step id does not exist, as `goToStep()` does.** Before, it returned a rejected promise.
+
+  **Behaviour change:** `await` inside `try` / `catch` works as before. If you handled this with `.catch()` on the returned promise, use `try` / `catch`, or check the id first.
+
+- 6fe2924: **A path can list the sub-paths it opens, in the new `subPaths` option.** Saved state holds only the name of an open sub-path, so its definition has to be found again when the path is reopened.
+
+  ```ts
+  const detailsPath = { id: "details", subPaths: [addProductPath], steps: [/* ... */] };
+  ```
+
+  - `restoreOrStart()` and `PathEngine.fromState()` find listed sub-paths at any depth, so `pathDefinitions` is no longer needed for them. It still works.
+  - **An open sub-path that cannot be found no longer costs the whole draft.** `restoreOrStart()` used to delete the record and start fresh. Now the user goes back to the step that opened the sub-path, and loses only what was entered in it. This also covers a sub-path that a release renamed or removed. **Behaviour change:** `onRestoreError` is not called for this; there is a console warning.
+  - `restoreOrStart()` and shells with `restoreKey` warn in the console when a sub-path is opened that could not be reopened later.
+
+  **A nested `PathShell` with `restoreKey` no longer loses everything because of a sub-path.** If the user moved the outer path on while a sub-path was open in the nested shell, or straight after finishing one, the nested shell was empty when they came back.
+
+  - An open sub-path is now reopened as it was left, if it is listed in `subPaths`. If not, the user goes back to the step that opened it, with the rest of the nested form intact.
+  - **Behaviour change:** while a sub-path is open, `data[restoreKey].data` stays the nested path's own data. Before, it was the sub-path's.
+
+- c58307f: **`onComplete` can refuse a submission.** Return `{ allowed: false, reason }`, as from `canMoveNext`, when the server's answer is no. The user stays on the last step, sees the reason, and can go back and correct it. Before, the only way was to throw, which offers "Try again" and no way back. Keep throwing when the submission did not get through.
+
+  TypeScript already rejected other return values. In JavaScript, an `onComplete` that returns `false`, or an object with `allowed: false`, now stops the path from completing.
+
+  **The error panel no longer offers "Save and come back later".** The button saved nothing, and it was offered even when saving was failing, so a user could close the page and lose their work. The panel now always offers "Try again".
+
+  **Behaviour change:** if your app closed its wizard on the `suspended` event from that button, add a button of your own that calls `suspend()`. The CSS class `pw-shell__btn--suspend` is gone. `snapshot.hasPersistence` is unchanged, but says only that saving is set up. To tell the user whether their work is safe, use `persistence()`'s `onSaveSuccess` and `onSaveError`.
+
+- 8892af9: **Answers cached by `defineServices` can expire.** Set `maxAgeMs` on a method to limit how long an answer is used, in memory and in `storage`. `services.clear(method, ...args)` forgets one answer at once. Before, an answer in `storage` was used for ever.
+
+  `clear` is now a reserved name, like `prefetch`. Answers are stored in a new format, so those stored by an earlier version are asked for again.
+
+- 14040ae: **The web shells no longer lose keyboard focus.** The footer's buttons are disabled during every navigation, and a browser takes focus from a disabled button. So after each press of Next, Previous or Try again, focus was nowhere: the next Tab often left the shell, and a screen reader said nothing about the new step.
+
+  - After a move, focus goes to the new step's container, which is labelled with the step's title. The next Tab reaches its first field.
+  - After a refusal, focus goes back to the button that was pressed. After a failure, it goes to "Try again".
+  - A step that focuses a field of its own as it mounts still does. Focus elsewhere on the page is not taken, and nothing moves when the shell first appears.
+
+  **Markup change:** a step's `.pw-shell__body` now has `role="group"`, and an `aria-label` if the step has a title. If you do not use the supplied stylesheet, add `.pw-shell__body:focus { outline: none; }`.
+
+  For a shell of your own on the web, core exports `createFocusKeeper()`.
+
+- 9811f06: **Every text a shell writes itself can now be changed, through one `labels` prop.** Before, only the buttons could be renamed. The empty state, the completion and error panels, the names in the validation summary and what React Native reads out were always in English.
+
+  ```tsx
+  <PathShell path={path} steps={steps} labels={{ next: "Weiter", retry: "Erneut versuchen" }} />
+  ```
+
+  Texts you leave out stay in English. The type is `ShellLabels`, exported by every adapter. Core exports `shellLabels()`, which fills in the defaults, for a shell of your own.
+
+  **Breaking:** `labels` replaces the seven separate props. `backLabel`, `nextLabel`, `completeLabel`, `loadingLabel`, `cancelLabel`, `keepLabel` and `discardLabel` are now `labels.back`, `labels.next`, `labels.complete`, `labels.loading`, `labels.cancel`, `labels.keep` and `labels.discard`.
+
+### Patch Changes
+
+- 37a1f4f: **`snapshot.isDirty` is no longer always true once a field holds `NaN`,** as an empty number input often does.
+- e3606bc: **A nested `PathShell` with `restoreKey` no longer makes the outer path look edited.** The outer `snapshot.isDirty` was `true` as soon as the nested shell appeared, so an app that warns about unsaved changes warned about nothing. It is now `true` only when the nested data has changed, or while a sub-path is open in the nested shell. Moving between tabs does not count.
+
+  `resetStep()` on the outer step now puts back the state the nested shell started with, where it used to remove it.
+
+  Also fixed: what a user typed while a path's _first_ step was still loading was treated as an edit of that step. It now counts as part of what the step was entered with, as it already did for every other step.
+
+- f0ef3b0: **A `StepChoice` whose `select` fails during a restore no longer costs the user their saved progress.** `PathEngine.fromState()` used to throw, for example because `select` read something that had not loaded yet, and `restoreOrStart()` then deleted the record and started fresh. The path is now restored, and the choice is tried again when it is next needed.
+
+  If `select` still fails when the user presses Next, on a forward `goToStepChecked()`, or when a sub-path returns to that step, they stay on the step with `status: "error"`, and `retry()` tries again.
+
+- 482c687: **A `shouldSkip` that fails while a path is starting is now reported like any other failure.** The step it belongs to is shown with `status: "error"` and `snapshot.error`, so `PathShell` shows its error panel, and `retry()` looks for the first step again. Before, that step was shown as if nothing had gone wrong, its `onEnter` never ran and `retry()` did nothing.
+
+  **Behaviour change:** in this case the promise from `start()` or `restart()` now resolves instead of rejecting, as it already did when the first step's `onEnter` failed. If you caught that rejection, check `snapshot.error` instead. `restoreOrStart()` likewise resolves with an engine in the error state.
+
+- c258cde: **`snapshot.stepEnteredAt` is right while a path's first step is being entered.** It was `0` until the first `onEnter` finished, so `Date.now() - snapshot.stepEnteredAt` gave over 50 years.
+
 ## 0.18.0
 
 ### Minor Changes

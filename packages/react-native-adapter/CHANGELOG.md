@@ -1,5 +1,68 @@
 # @daltonr/pathwrite-react-native
 
+## 0.19.0
+
+### Minor Changes
+
+- 6fe2924: **A path can list the sub-paths it opens, in the new `subPaths` option.** Saved state holds only the name of an open sub-path, so its definition has to be found again when the path is reopened.
+
+  ```ts
+  const detailsPath = { id: "details", subPaths: [addProductPath], steps: [/* ... */] };
+  ```
+
+  - `restoreOrStart()` and `PathEngine.fromState()` find listed sub-paths at any depth, so `pathDefinitions` is no longer needed for them. It still works.
+  - **An open sub-path that cannot be found no longer costs the whole draft.** `restoreOrStart()` used to delete the record and start fresh. Now the user goes back to the step that opened the sub-path, and loses only what was entered in it. This also covers a sub-path that a release renamed or removed. **Behaviour change:** `onRestoreError` is not called for this; there is a console warning.
+  - `restoreOrStart()` and shells with `restoreKey` warn in the console when a sub-path is opened that could not be reopened later.
+
+  **A nested `PathShell` with `restoreKey` no longer loses everything because of a sub-path.** If the user moved the outer path on while a sub-path was open in the nested shell, or straight after finishing one, the nested shell was empty when they came back.
+
+  - An open sub-path is now reopened as it was left, if it is listed in `subPaths`. If not, the user goes back to the step that opened it, with the rest of the nested form intact.
+  - **Behaviour change:** while a sub-path is open, `data[restoreKey].data` stays the nested path's own data. Before, it was the sub-path's.
+
+- c58307f: **`onComplete` can refuse a submission.** Return `{ allowed: false, reason }`, as from `canMoveNext`, when the server's answer is no. The user stays on the last step, sees the reason, and can go back and correct it. Before, the only way was to throw, which offers "Try again" and no way back. Keep throwing when the submission did not get through.
+
+  TypeScript already rejected other return values. In JavaScript, an `onComplete` that returns `false`, or an object with `allowed: false`, now stops the path from completing.
+
+  **The error panel no longer offers "Save and come back later".** The button saved nothing, and it was offered even when saving was failing, so a user could close the page and lose their work. The panel now always offers "Try again".
+
+  **Behaviour change:** if your app closed its wizard on the `suspended` event from that button, add a button of your own that calls `suspend()`. The CSS class `pw-shell__btn--suspend` is gone. `snapshot.hasPersistence` is unchanged, but says only that saving is set up. To tell the user whether their work is safe, use `persistence()`'s `onSaveSuccess` and `onSaveError`.
+
+- 9811f06: **Every text a shell writes itself can now be changed, through one `labels` prop.** Before, only the buttons could be renamed. The empty state, the completion and error panels, the names in the validation summary and what React Native reads out were always in English.
+
+  ```tsx
+  <PathShell path={path} steps={steps} labels={{ next: "Weiter", retry: "Erneut versuchen" }} />
+  ```
+
+  Texts you leave out stay in English. The type is `ShellLabels`, exported by every adapter. Core exports `shellLabels()`, which fills in the defaults, for a shell of your own.
+
+  **Breaking:** `labels` replaces the seven separate props. `backLabel`, `nextLabel`, `completeLabel`, `loadingLabel`, `cancelLabel`, `keepLabel` and `discardLabel` are now `labels.back`, `labels.next`, `labels.complete`, `labels.loading`, `labels.cancel`, `labels.keep` and `labels.discard`.
+
+### Patch Changes
+
+- 8892af9: **`isLastStep` is about the active path, like `isFirstStep`, `stepIndex` and `stepCount`.** It was always `false` in a sub-path. **Behaviour change:** a footer of your own that says "Submit" on the last step should now check `nestingLevel === 0` too. The shells do.
+
+  - `startSubPath()` after a failed navigation clears the error and goes ahead, as every other navigation does. It did nothing.
+  - `suspend()` does nothing when there is no path. It emitted `suspended` with an empty `pathId`.
+
+- 2683aab: `PathShell` keeps its buttons above the iOS keyboard when something sits above the shell, such as a title bar. It measures where it is on the screen, so `keyboardVerticalOffset` is rarely needed; before, leaving it out hid the footer behind the keyboard by the height of whatever was above. A shell inside a step of another now leaves the keyboard to the outer one, unless `keyboardVerticalOffset` is set.
+- 87858ce: **A change that a step makes as it mounts is now shown.** A step that called `setData()` in a mount effect, over an engine that was already running (an `engine` prop, or a nested shell restored through `restoreKey`), changed the engine but kept showing the old value until something else happened.
+- Updated dependencies [8892af9]
+- Updated dependencies [aa8a622]
+- Updated dependencies [11470b7]
+- Updated dependencies [175e425]
+- Updated dependencies [d57cd6b]
+- Updated dependencies [37a1f4f]
+- Updated dependencies [6fe2924]
+- Updated dependencies [e3606bc]
+- Updated dependencies [c58307f]
+- Updated dependencies [f0ef3b0]
+- Updated dependencies [8892af9]
+- Updated dependencies [14040ae]
+- Updated dependencies [9811f06]
+- Updated dependencies [482c687]
+- Updated dependencies [c258cde]
+  - @daltonr/pathwrite-core@0.19.0
+
 ## 0.18.0
 
 ### Minor Changes

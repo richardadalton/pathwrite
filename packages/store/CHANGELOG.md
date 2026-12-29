@@ -1,5 +1,59 @@
 # @daltonr/pathwrite-store
 
+## 0.19.0
+
+### Minor Changes
+
+- d706cdf: **A brief outage no longer costs the user their saved progress.** When the store could not be read, `restoreOrStart()` started a new path, which then saved over the record it had failed to load. The new `onLoadFailed` option decides instead, and can ask the user first: return `"retry"` to load again, or `"startFresh"` to start a new path, which loses anything saved earlier under that key.
+
+  **Behaviour change:** without `onLoadFailed`, `restoreOrStart()` now rejects when the store could not be read, and leaves whatever is stored alone. Add the option, or catch the error and show a message. `onRestoreError` is no longer called in this case. It is still called for a record that was read but is unusable, which is deleted as before.
+
+  **A draft saved by a newer version of Pathwrite is no longer deleted**, for example after a release is rolled back. It is handled like a store that could not be read: `onLoadFailed` is called with the new `NewerStateError`, or `restoreOrStart()` rejects with it.
+
+- 6fe2924: **A path can list the sub-paths it opens, in the new `subPaths` option.** Saved state holds only the name of an open sub-path, so its definition has to be found again when the path is reopened.
+
+  ```ts
+  const detailsPath = { id: "details", subPaths: [addProductPath], steps: [/* ... */] };
+  ```
+
+  - `restoreOrStart()` and `PathEngine.fromState()` find listed sub-paths at any depth, so `pathDefinitions` is no longer needed for them. It still works.
+  - **An open sub-path that cannot be found no longer costs the whole draft.** `restoreOrStart()` used to delete the record and start fresh. Now the user goes back to the step that opened the sub-path, and loses only what was entered in it. This also covers a sub-path that a release renamed or removed. **Behaviour change:** `onRestoreError` is not called for this; there is a console warning.
+  - `restoreOrStart()` and shells with `restoreKey` warn in the console when a sub-path is opened that could not be reopened later.
+
+  **A nested `PathShell` with `restoreKey` no longer loses everything because of a sub-path.** If the user moved the outer path on while a sub-path was open in the nested shell, or straight after finishing one, the nested shell was empty when they came back.
+
+  - An open sub-path is now reopened as it was left, if it is listed in `subPaths`. If not, the user goes back to the step that opened it, with the rest of the nested form intact.
+  - **Behaviour change:** while a sub-path is open, `data[restoreKey].data` stays the nested path's own data. Before, it was the sub-path's.
+
+### Patch Changes
+
+- a2b8667: **`flush()` during a restart no longer saves the finished path as resumable.** While a restarted path waited for an async `shouldSkip` on its first step, `flush()` could write back the path that had just been completed. A user who closed the tab then could come back to its last step and submit it a second time.
+- 2c858f6: **`HttpStore`'s `timeoutMs` and `signal` now cover reading the response body.** They stopped applying once the headers arrived, so a server that stalled part way through its reply left `load()`, and so `restoreOrStart()`, waiting for ever.
+- 8892af9: **A save made as the user leaves the page is less likely to be lost.** `HttpStore` sends its writes with `keepalive`, so the browser finishes them after the page has gone. Browsers allow this for up to 64 KB at a time; a larger state is sent as before.
+
+  The guide now recommends calling `flush()` on `visibilitychange`, which also covers switching apps on a phone, where `beforeunload` often never fires.
+
+- f0ef3b0: **A `StepChoice` whose `select` fails during a restore no longer costs the user their saved progress.** `PathEngine.fromState()` used to throw, for example because `select` read something that had not loaded yet, and `restoreOrStart()` then deleted the record and started fresh. The path is now restored, and the choice is tried again when it is next needed.
+
+  If `select` still fails when the user presses Next, on a forward `goToStepChecked()`, or when a sub-path returns to that step, they stay on the step with `status: "error"`, and `retry()` tries again.
+
+- Updated dependencies [8892af9]
+- Updated dependencies [aa8a622]
+- Updated dependencies [11470b7]
+- Updated dependencies [175e425]
+- Updated dependencies [d57cd6b]
+- Updated dependencies [37a1f4f]
+- Updated dependencies [6fe2924]
+- Updated dependencies [e3606bc]
+- Updated dependencies [c58307f]
+- Updated dependencies [f0ef3b0]
+- Updated dependencies [8892af9]
+- Updated dependencies [14040ae]
+- Updated dependencies [9811f06]
+- Updated dependencies [482c687]
+- Updated dependencies [c258cde]
+  - @daltonr/pathwrite-core@0.19.0
+
 ## 0.18.0
 
 ### Patch Changes

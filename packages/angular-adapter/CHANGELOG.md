@@ -1,5 +1,90 @@
 # @daltonr/pathwrite-angular
 
+## 0.19.0
+
+### Minor Changes
+
+- 6fe2924: **A path can list the sub-paths it opens, in the new `subPaths` option.** Saved state holds only the name of an open sub-path, so its definition has to be found again when the path is reopened.
+
+  ```ts
+  const detailsPath = { id: "details", subPaths: [addProductPath], steps: [/* ... */] };
+  ```
+
+  - `restoreOrStart()` and `PathEngine.fromState()` find listed sub-paths at any depth, so `pathDefinitions` is no longer needed for them. It still works.
+  - **An open sub-path that cannot be found no longer costs the whole draft.** `restoreOrStart()` used to delete the record and start fresh. Now the user goes back to the step that opened the sub-path, and loses only what was entered in it. This also covers a sub-path that a release renamed or removed. **Behaviour change:** `onRestoreError` is not called for this; there is a console warning.
+  - `restoreOrStart()` and shells with `restoreKey` warn in the console when a sub-path is opened that could not be reopened later.
+
+  **A nested `PathShell` with `restoreKey` no longer loses everything because of a sub-path.** If the user moved the outer path on while a sub-path was open in the nested shell, or straight after finishing one, the nested shell was empty when they came back.
+
+  - An open sub-path is now reopened as it was left, if it is listed in `subPaths`. If not, the user goes back to the step that opened it, with the rest of the nested form intact.
+  - **Behaviour change:** while a sub-path is open, `data[restoreKey].data` stays the nested path's own data. Before, it was the sub-path's.
+
+- c58307f: **`onComplete` can refuse a submission.** Return `{ allowed: false, reason }`, as from `canMoveNext`, when the server's answer is no. The user stays on the last step, sees the reason, and can go back and correct it. Before, the only way was to throw, which offers "Try again" and no way back. Keep throwing when the submission did not get through.
+
+  TypeScript already rejected other return values. In JavaScript, an `onComplete` that returns `false`, or an object with `allowed: false`, now stops the path from completing.
+
+  **The error panel no longer offers "Save and come back later".** The button saved nothing, and it was offered even when saving was failing, so a user could close the page and lose their work. The panel now always offers "Try again".
+
+  **Behaviour change:** if your app closed its wizard on the `suspended` event from that button, add a button of your own that calls `suspend()`. The CSS class `pw-shell__btn--suspend` is gone. `snapshot.hasPersistence` is unchanged, but says only that saving is set up. To tell the user whether their work is safe, use `persistence()`'s `onSaveSuccess` and `onSaveError`.
+
+- 14040ae: **The web shells no longer lose keyboard focus.** The footer's buttons are disabled during every navigation, and a browser takes focus from a disabled button. So after each press of Next, Previous or Try again, focus was nowhere: the next Tab often left the shell, and a screen reader said nothing about the new step.
+
+  - After a move, focus goes to the new step's container, which is labelled with the step's title. The next Tab reaches its first field.
+  - After a refusal, focus goes back to the button that was pressed. After a failure, it goes to "Try again".
+  - A step that focuses a field of its own as it mounts still does. Focus elsewhere on the page is not taken, and nothing moves when the shell first appears.
+
+  **Markup change:** a step's `.pw-shell__body` now has `role="group"`, and an `aria-label` if the step has a title. If you do not use the supplied stylesheet, add `.pw-shell__body:focus { outline: none; }`.
+
+  For a shell of your own on the web, core exports `createFocusKeeper()`.
+
+- 9811f06: **Every text a shell writes itself can now be changed, through one `labels` prop.** Before, only the buttons could be renamed. The empty state, the completion and error panels, the names in the validation summary and what React Native reads out were always in English.
+
+  ```tsx
+  <PathShell path={path} steps={steps} labels={{ next: "Weiter", retry: "Erneut versuchen" }} />
+  ```
+
+  Texts you leave out stay in English. The type is `ShellLabels`, exported by every adapter. Core exports `shellLabels()`, which fills in the defaults, for a shell of your own.
+
+  **Breaking:** `labels` replaces the seven separate props. `backLabel`, `nextLabel`, `completeLabel`, `loadingLabel`, `cancelLabel`, `keepLabel` and `discardLabel` are now `labels.back`, `labels.next`, `labels.complete`, `labels.loading`, `labels.cancel`, `labels.keep` and `labels.discard`.
+
+- b453c4d: **The web shells' step indicator fits its card, however many steps there are.** Labels never wrapped, so a path of eight or more steps, or of about four on a phone, ran out of the shell and off the screen. Labels now wrap, and steps that do not fit start another row. With eight steps or more, or four or more on a screen up to 480px wide, the indicator is one row of dots with the name of the current step under it. The other names are still read by screen readers.
+
+  The change is in the stylesheet only (`dist/index.css`). `.pw-shell__steps` is now a grid rather than a flex row, so check any CSS of your own that relied on that.
+
+- 94cdb53: **The web shells tell screen readers about errors, warnings and progress.** Before, a message that appeared after pressing Next was only visible.
+
+  - The validation summary, the blocking error and the error panel are announced as they appear (`role="alert"`).
+  - Warnings are announced politely, in a `role="status"` region.
+  - The progress steps are a list, and the current one has `aria-current="step"`.
+
+  A custom header, footer or step is unchanged, and an error message you render yourself is still yours to announce, for example with `role="alert"`.
+
+  **Markup change:** `.pw-shell__validation` and `.pw-shell__warnings` now each sit inside a `<div>`. Nothing looks different with the supplied stylesheet, but a selector such as `.pw-shell > .pw-shell__validation` no longer matches.
+
+### Patch Changes
+
+- 8892af9: **`isLastStep` is about the active path, like `isFirstStep`, `stepIndex` and `stepCount`.** It was always `false` in a sub-path. **Behaviour change:** a footer of your own that says "Submit" on the last step should now check `nestingLevel === 0` too. The shells do.
+
+  - `startSubPath()` after a failed navigation clears the error and goes ahead, as every other navigation does. It did nothing.
+  - `suspend()` does nothing when there is no path. It emitted `suspended` with an empty `pathId`.
+
+- Updated dependencies [8892af9]
+- Updated dependencies [aa8a622]
+- Updated dependencies [11470b7]
+- Updated dependencies [175e425]
+- Updated dependencies [d57cd6b]
+- Updated dependencies [37a1f4f]
+- Updated dependencies [6fe2924]
+- Updated dependencies [e3606bc]
+- Updated dependencies [c58307f]
+- Updated dependencies [f0ef3b0]
+- Updated dependencies [8892af9]
+- Updated dependencies [14040ae]
+- Updated dependencies [9811f06]
+- Updated dependencies [482c687]
+- Updated dependencies [c258cde]
+  - @daltonr/pathwrite-core@0.19.0
+
 ## 0.18.0
 
 ### Minor Changes
