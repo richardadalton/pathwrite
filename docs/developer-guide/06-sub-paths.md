@@ -128,7 +128,7 @@ const coursePath: PathDefinition<CourseData> = {
 
 A sub-path lists its own in turn, so a path leads to every sub-path below it.
 
-This matters when a path is reopened from a saved copy: a draft restored by `restoreOrStart` ([Chapter 9](09-persistence.md#restoreorstart)), or a nested shell with `restoreKey` ([Chapter 12](12-beyond-wizards.md#nesting-a-tabbed-shell-inside-a-wizard-step)). The copy holds the data of every open path, finished or not, but only the *name* of each one. Its steps are code, so they have to be found again, and `subPaths` is where they are found. If one is missing when it is needed, you get a console warning as soon as the sub-path is opened.
+This matters when a path is reopened from a saved copy: a draft restored by `restoreOrStart` ([Chapter 9](09-persistence.md#restoreorstart)), or a nested shell with `restoreKey` ([Chapter 12](12-beyond-wizards.md#nesting-a-tabbed-shell-inside-a-wizard-step)). The copy holds the data of every open path, finished or not, but only the *name* of each one. Its steps are code, so they have to be found again, and `subPaths` is where they are found. If one is missing when it is needed, you get a console warning as soon as the sub-path is opened, and a user who leaves with it open comes back to the step that opened it, without what they had entered in the sub-path.
 
 If you do neither, the list changes nothing, and `startSubPath()` never requires it. It is still worth writing, so that adding saved drafts later just works.
 

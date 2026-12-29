@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { HttpStore, persistence, restoreOrStart } from "../src/index";
+import { HttpStore, NewerStateError, persistence, restoreOrStart } from "../src/index";
 import type { HttpStoreOptions } from "../src/index";
 import type { SerializedPathState, PathDefinition, StateChangeCause } from "@daltonr/pathwrite-core";
 import { PathEngine } from "@daltonr/pathwrite-core";
@@ -803,9 +803,9 @@ describe("restoreOrStart — an unusable record never stops the app starting", (
     expect(store.records.get("k")).toEqual(good);
   });
 
-  it("starts fresh on an unsupported state version", async () => {
+  it("starts fresh on a state version that never existed", async () => {
     const store = new MemoryStore();
-    store.records.set("k", { ...good, version: 2 as any });
+    store.records.set("k", { ...good, version: 0 as any });
     const r = await attempt(store);
     expectFresh(r);
     expect(r.errors).toHaveLength(1);
@@ -874,9 +874,12 @@ describe("restoreOrStart — an unusable record never stops the app starting", (
 
     it("warns when it is opened if nothing lists it", async () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-      await draft(new MemoryStore(), path);
-      expect(warn).toHaveBeenCalledTimes(1);
+      const r = await draft(new MemoryStore(), path);
+      expect(r.restored).toBe(true);
+      expect(r.engine.snapshot()).toMatchObject({ pathId: "p", nestingLevel: 0 });
+      expect(warn).toHaveBeenCalledTimes(2);
       expect(warn.mock.calls[0][0]).toMatch(/"p" opened the sub-path "restored-sub"/);
+      expect(warn.mock.calls[1][0]).toMatch(/"restored-sub" could not be reopened/);
       warn.mockRestore();
     });
 
@@ -887,6 +890,72 @@ describe("restoreOrStart — an unusable record never stops the app starting", (
       expect(r.restored).toBe(true);
       expect(warn).not.toHaveBeenCalled();
       warn.mockRestore();
+    });
+
+    it("goes back to the step that opened it if a later version of the app renamed it", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const store = new MemoryStore();
+      const observer = persistence({ store, key: "k", strategy: "onEveryChange" });
+      const first = await attempt(store, { path: listed, observers: [observer] });
+      await first.engine.setData("name", "Ada");
+      await first.engine.next();
+      await first.engine.startSubPath(sub, { note: "half" });
+      await observer.flush();
+      expect(store.records.get("k")?.pathId).toBe("restored-sub");
+
+      const r = await attempt(store, { path: { ...path, subPaths: [{ ...sub, id: "new-name" }] } });
+      expect(r.restored).toBe(true);
+      expect(r.engine.snapshot()).toMatchObject({
+        pathId: "p",
+        stepId: "b",
+        nestingLevel: 0,
+        data: { name: "Ada" },
+      });
+      expect(r.errors).toHaveLength(0);
+      expect(store.deletes).toBe(0);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toMatch(/"restored-sub" could not be reopened/);
+      warn.mockRestore();
+    });
+
+    it("starts fresh if the root path is the one that was renamed", async () => {
+      const store = new MemoryStore();
+      await draft(store, listed);
+      const r = await attempt(store, { path: { ...listed, id: "new-root" } });
+      expectFresh(r);
+      expect(r.errors).toHaveLength(1);
+    });
+  });
+
+  describe("when a newer version of Pathwrite saved the record", () => {
+    // Nothing but the version can be relied on.
+    const newer = { version: 2, somethingNew: true } as unknown as SerializedPathState;
+    const holding = () => {
+      const store = new MemoryStore();
+      store.records.set("k", newer);
+      return store;
+    };
+
+    it("rejects without onLoadFailed, and keeps the record", async () => {
+      const store = holding();
+      await expect(attempt(store)).rejects.toBeInstanceOf(NewerStateError);
+      expect(store.records.get("k")).toBe(newer);
+      expect(store.deletes).toBe(0);
+    });
+
+    it('asks onLoadFailed, and "startFresh" starts a new path', async () => {
+      const onLoadFailed = vi.fn((_error: Error) => "startFresh" as const);
+      const r = await attempt(holding(), { onLoadFailed });
+      expectFresh(r);
+      expect(onLoadFailed.mock.calls).toEqual([[expect.any(NewerStateError)]]);
+      expect(r.errors).toHaveLength(0);
+    });
+
+    it("does the same when it comes through HttpStore", async () => {
+      const fetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify(newer)));
+      const store = new HttpStore({ baseUrl: "/api", fetch: fetch as any });
+      await expect(restoreOrStart({ store, key: "k", path })).rejects.toBeInstanceOf(NewerStateError);
+      expect(fetch.mock.calls.map(([, init]) => init?.method)).toEqual(["GET"]);
     });
   });
 
@@ -946,7 +1015,7 @@ describe("restoreOrStart — an unusable record never stops the app starting", (
 
     it("does not ask about a record that was read but is unusable", async () => {
       const store = new MemoryStore();
-      store.records.set("k", { ...good, version: 2 as any });
+      store.records.set("k", { ...good, pathId: "old-name" });
       const onLoadFailed = vi.fn();
       expectFresh(await attempt(store, { onLoadFailed }));
       expect(onLoadFailed).not.toHaveBeenCalled();

@@ -264,11 +264,13 @@ Internally, `restoreOrStart` calls `store.load(key)`. When a saved state is foun
 
 If the path uses sub-paths, list them in its [`subPaths`](06-sub-paths.md#listing-a-paths-sub-paths), so that a draft saved with one open can be restored. A sub-path that is not listed can be passed in the `pathDefinitions` option instead, as `{ [subPath.id]: subPath }`.
 
+If an open sub-path cannot be found, because it was never listed or a later release renamed or removed it, the user goes back to the step that opened it. They lose what they had entered in the sub-path, and nothing else. `restored` is still `true`, `onRestoreError` is not called, and a console warning names the sub-path.
+
 ### When the saved state cannot be loaded
 
 There are two different problems, and they are handled differently.
 
-**The record was read, but is no use.** It is corrupt, its `version` is unsupported, or it references a path id that can no longer be found (a renamed path, or a sub-path that is not listed). Nothing will ever make it loadable, so `restoreOrStart` reports the error through the optional `onRestoreError` callback (or `console.warn` when none is given), deletes the record on a best-effort basis, and starts fresh with `restored: false`.
+**The record was read, but is no use.** It is corrupt, or the path itself has been renamed. Nothing will ever make it loadable, so `restoreOrStart` reports the error through the optional `onRestoreError` callback (or `console.warn` when none is given), deletes the record on a best-effort basis, and starts fresh with `restored: false`.
 
 **The store could not be read.** The network is down, the server answered 503, or a token expired. The user may or may not have saved progress, and a path started now would save over it. So nothing starts until your app decides, through `onLoadFailed`:
 
@@ -291,6 +293,8 @@ const { engine } = await restoreOrStart({
 - `"startFresh"` starts a new path and saves as usual, replacing whatever was stored under the key.
 
 Without `onLoadFailed`, `restoreOrStart` rejects with the error and leaves the store alone, so catch it and show a message.
+
+A record saved by a **newer version of Pathwrite** is handled the same way, for example after you roll back a release. It is good, but this version cannot read it. The error is a `NewerStateError`, so you can tell it apart: trying again will not help until the app is updated.
 
 ### Choosing a key
 

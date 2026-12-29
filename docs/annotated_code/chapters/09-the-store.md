@@ -72,7 +72,7 @@ from: let saved: SerializedPathState
 to: if (answer !== "retry") throw err;
 ```
 
-This is where the two kinds of failure are separated. An unusable record is reported and deleted, and the path starts afresh. If the store couldn't be read, there may be a good record in it, and a path started now would save over it. So the function doesn't decide. It asks the app, which can ask the user, and nothing starts until there's an answer.
+This is where the two kinds of failure are separated. An unusable record is reported and deleted, and the path starts afresh. If the store couldn't be read, there may be a good record in it, and a path started now would save over it. So the function doesn't decide. It asks the app, which can ask the user, and nothing starts until there's an answer. A record saved by a newer version of Pathwrite is treated the same way: this version can't read it, but a later one can.
 
 An app that doesn't supply `onLoadFailed` gets the error. That's a deliberate choice of the lesser evil: an error can be seen and tried again, and lost work can't be brought back.
 
@@ -80,6 +80,8 @@ An app that doesn't supply `onLoadFailed` gets the error. That's a deliberate ch
 from: if (saved !== null)
 to: return { engine, restored: false };
 ```
+
+`closeUnlistedSubPaths` is for a draft with a sub-path open that can't be found any more, perhaps because a release renamed it. The user goes back to the step that opened it, instead of losing the whole draft. Chapter 10 shows how.
 
 So a bad record never locks a user out, and an outage never costs them their work without their say.
 
