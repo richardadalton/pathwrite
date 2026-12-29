@@ -1,6 +1,6 @@
-// The home page's live claim, run by the Pathwrite core package.
-// The two paths below are the whole workflow. Everything after them only draws it.
+// The screen for the home page's live claim. It holds no rules: those are in claim-workflow.js.
 import { PathEngine, LocalStorageStore, persistence, restoreOrStart } from "./vendor/pathwrite.js";
+import { createClaimWorkflow, vehicle, blankClaim, blankVehicle } from "./claim-workflow.js";
 
 const euro = (n) => "€" + Number(n).toLocaleString("en-IE");
 
@@ -12,94 +12,27 @@ const policies = {
   },
 };
 
-/* ---- The workflow ---- */
-
-const needs = (field, message) => ({ data }) => ({ [field]: data[field] ? undefined : message });
-
-const vehiclePath = {
-  id: "vehicle",
-  steps: [
-    { id: "owner", title: "Whose car", fieldErrors: needs("owner", "Choose whose car it is.") },
-    {
-      id: "insurer",
-      title: "Their insurer",
-      meta: { when: "Only for the other driver" },
-      shouldSkip: ({ data }) => data.owner !== "theirs",
-      fieldErrors: needs("insurer", "Choose one. It's fine not to know."),
-    },
-    { id: "damage", title: "Damage", fieldErrors: needs("damage", "Choose where it was hit.") },
-  ],
-};
-
-const claimPath = {
-  id: "claim",
-  subPaths: [vehiclePath],
-  steps: [
-    { id: "kind", title: "What happened", fieldErrors: needs("kind", "Choose what happened.") },
-    {
-      id: "police",
-      title: "Crime report",
-      meta: { when: "Only for theft" },
-      shouldSkip: ({ data }) => data.kind !== "theft",
-      fieldErrors: needs("police", "Enter the reference the police gave you. Anything will do here."),
-    },
-    {
-      id: "cars",
-      title: "Vehicles",
-      meta: { when: "Only for a crash" },
-      shouldSkip: ({ data }) => data.kind !== "crash",
-      fieldErrors: ({ data }) => ({ cars: data.cars.length ? undefined : "Add at least one vehicle." }),
-      onSubPathComplete: (id, car, { data }) => ({ cars: [...data.cars, car] }),
-    },
-    {
-      id: "hurt",
-      title: "Injuries",
-      meta: { when: "Only for a crash" },
-      shouldSkip: ({ data }) => data.kind !== "crash",
-      fieldErrors: needs("hurt", "Tell us whether anyone was hurt."),
-    },
-    {
-      id: "care",
-      title: "Medical care",
-      meta: { when: "Only if someone was hurt" },
-      shouldSkip: ({ data }) => data.kind !== "crash" || data.hurt !== "yes",
-      fieldErrors: needs("care", "Choose the closest answer."),
-    },
-    {
-      id: "amount",
-      title: "Repair cost",
-      canMoveNext: async ({ data }) => {
-        const limit = await policies.coverLimit();
-        if (Number(data.amount) <= limit) return true;
-        return { allowed: false, reason: `Your policy covers up to ${euro(limit)}.` };
-      },
-    },
-    {
-      id: "visit",
-      title: "Assessor visit",
-      meta: { when: "Only over €10,000" },
-      shouldSkip: ({ data }) => Number(data.amount) <= 10000,
-      fieldErrors: needs("visit", "Choose a day."),
-    },
-    { id: "review", title: "Check and send" },
-  ],
-};
-
-const initialData = { kind: "", police: "", cars: [], hurt: "", care: "", amount: "1500", visit: "" };
+const claim = createClaimWorkflow(policies);
 
 /* ---- The screen ---- */
 
 const FORMS = {
   kind: { ask: "What happened to your car?", options: { crash: "Crash", theft: "Theft", glass: "Broken glass" } },
   police: { ask: "What is your crime reference?" },
-  cars: { ask: "Which vehicles were involved?" },
+  vehicles: { ask: "Which vehicles were involved?" },
   hurt: { ask: "Was anyone hurt?", options: { yes: "Yes", no: "No" } },
-  care: { ask: "What care did they need?", options: { none: "None yet", doctor: "Saw a doctor", hospital: "Went to hospital" } },
+  care: {
+    ask: "What care did they need?",
+    options: { none: "None yet", doctor: "Saw a doctor", hospital: "Went to hospital" },
+  },
   amount: { ask: "What will the repair cost?" },
   visit: { ask: "When can our assessor call?", options: { mon: "Monday", tue: "Tuesday", wed: "Wednesday" } },
   review: { ask: "Check your claim" },
   owner: { ask: "Whose car is it?", options: { mine: "Mine", theirs: "Another driver's" } },
-  insurer: { ask: "Who insures the other driver?", options: { us: "Harbour too", other: "Someone else", unknown: "I don't know" } },
+  insurer: {
+    ask: "Who insures the other driver?",
+    options: { us: "Harbour too", other: "Someone else", unknown: "I don't know" },
+  },
   damage: { ask: "Where was it hit?", options: { front: "Front", side: "Side", rear: "Rear" } },
 };
 
@@ -127,7 +60,8 @@ const picture = (id) => {
 
 const carName = (car) => `${FORMS.owner.options[car.owner]}, ${FORMS.damage.options[car.damage].toLowerCase()}`;
 const answer = (id, data) => {
-  if (id === "cars") return data.cars.length === 1 ? carName(data.cars[0]) : `${data.cars.length} vehicles`;
+  if (id === "vehicles")
+    return data.vehicles.length === 1 ? carName(data.vehicles[0]) : `${data.vehicles.length} vehicles`;
   if (id === "amount") return euro(data.amount);
   return FORMS[id].options?.[data[id]] ?? data[id] ?? "";
 };
@@ -145,7 +79,15 @@ function run(engine) {
   function routeStep(step, summary, data, current) {
     const skipped = step.shouldSkip?.({ data }) ?? false;
     // Before the first answer nothing is ruled out, so nothing is crossed out.
-    const state = skipped ? (data.kind === "" ? "maybe" : "skipped") : current ? "current" : summary?.status === "completed" ? "done" : "coming";
+    const state = skipped
+      ? data.kind === ""
+        ? "maybe"
+        : "skipped"
+      : current
+        ? "current"
+        : summary?.status === "completed"
+          ? "done"
+          : "coming";
     const note = skipped ? step.meta.when : state === "done" && step.id !== "review" ? answer(step.id, data) : "";
     const said = { skipped: "Not needed: ", maybe: "", current: "Current: ", done: "Done: ", coming: "" }[state];
     return el(
@@ -153,7 +95,7 @@ function run(engine) {
       { className: state },
       el("span", { className: "mark", "aria-hidden": "true" }, state === "done" ? "✓" : ""),
       el("span", { className: "name" }, el("span", { className: "sr" }, said), step.title),
-      note ? el("span", { className: "note" }, note) : null
+      note ? el("span", { className: "note" }, note) : null,
     );
   }
 
@@ -161,18 +103,18 @@ function run(engine) {
     const nested = snap.nestingLevel > 0;
     const root = nested ? snap.rootProgress : snap;
     const find = (list, id) => list.find((s) => s.id === id);
-    const rows = claimPath.steps.map((step) => {
+    const rows = claim.steps.map((step) => {
       const here = !done && root.steps[root.stepIndex]?.id === step.id;
       const row = routeStep(step, find(root.steps, step.id), data, here);
       if (here && nested) {
-        const inner = vehiclePath.steps.map((s) => routeStep(s, find(snap.steps, s.id), snap.data, s.id === snap.stepId));
+        const inner = vehicle.steps.map((s) => routeStep(s, find(snap.steps, s.id), snap.data, s.id === snap.stepId));
         row.append(el("ol", {}, ...inner));
       }
       return row;
     });
     $("route-steps").replaceChildren(...rows);
-    const count = claimPath.steps.filter((s) => !s.shouldSkip?.({ data })).length;
-    const text = data.kind ? `${count} of ${claimPath.steps.length} steps needed` : "Depends on your answers";
+    const count = claim.steps.filter((s) => !s.shouldSkip?.({ data })).length;
+    const text = data.kind ? `${count} of ${claim.steps.length} steps needed` : "Depends on your answers";
     if ($("route-count").textContent !== text) $("route-count").textContent = text;
   }
 
@@ -183,50 +125,83 @@ function run(engine) {
       const rows = snap.steps.filter((s) => s.id !== "review");
       return [el("dl", {}, ...rows.map((s) => el("div", {}, el("dt", {}, s.title), el("dd", {}, answer(s.id, data)))))];
     }
-    if (id === "cars") {
-      const add = () => engine.startSubPath(vehiclePath, { owner: "", insurer: "", damage: "" });
+    if (id === "vehicles") {
+      const add = () => engine.startSubPath(vehicle, { ...blankVehicle });
       return [
-        data.cars.length ? el("ul", { className: "cars" }, ...data.cars.map((car) => el("li", {}, carName(car)))) : null,
-        el("button", { type: "button", className: "add", onclick: add }, data.cars.length ? "Add another vehicle" : "Add a vehicle"),
+        data.vehicles.length
+          ? el("ul", { className: "cars" }, ...data.vehicles.map((car) => el("li", {}, carName(car))))
+          : null,
+        el(
+          "button",
+          { type: "button", className: "add", onclick: add },
+          data.vehicles.length ? "Add another vehicle" : "Add a vehicle",
+        ),
         el("p", { className: "hint" }, "Each vehicle opens a short form of its own."),
       ];
     }
     if (id === "police") {
       const oninput = (e) => void engine.setData("police", e.target.value);
-      return [el("input", { type: "text", id: "claim-field", value: data.police, autocomplete: "off", oninput, ...labelled })];
+      return [
+        el("input", { type: "text", id: "claim-field", value: data.police, autocomplete: "off", oninput, ...labelled }),
+      ];
     }
     if (id === "amount") {
       const shown = el("output", { htmlFor: "claim-field" }, euro(data.amount));
-      const slider = el("input", { type: "range", id: "claim-field", min: 500, max: 40000, step: 500, value: data.amount, "aria-valuetext": euro(data.amount), ...labelled });
+      const slider = el("input", {
+        type: "range",
+        id: "claim-field",
+        min: 500,
+        max: 40000,
+        step: 500,
+        value: data.amount,
+        "aria-valuetext": euro(data.amount),
+        ...labelled,
+      });
       slider.oninput = () => {
         shown.textContent = euro(slider.value);
         slider.setAttribute("aria-valuetext", euro(slider.value));
         void engine.setData("amount", slider.value);
       };
-      return [shown, slider, el("p", { className: "hint" }, "Go over €10,000 to add a visit, or over €25,000 to be refused.")];
+      return [
+        shown,
+        slider,
+        el("p", { className: "hint" }, "Go over €10,000 to add a visit, or over €25,000 to be refused."),
+      ];
     }
     const choices = Object.entries(FORMS[id].options).map(([value, label]) =>
       el(
         "button",
-        { type: "button", value, "aria-pressed": String(data[id] === value), onclick: () => void engine.setData(id, value) },
+        {
+          type: "button",
+          value,
+          "aria-pressed": String(data[id] === value),
+          onclick: () => void engine.setData(id, value),
+        },
         PICTURES[value] ? picture(value) : null,
-        label
-      )
+        label,
+      ),
     );
     return [el("div", { className: "choices", role: "group", "aria-labelledby": "claim-question" }, ...choices)];
   }
 
   function drawForm(snap, done) {
     const nested = snap.nestingLevel > 0;
-    const title = el("h2", { id: "claim-question", tabIndex: -1 }, done ? "Your claim is on its way" : FORMS[snap.stepId].ask);
+    const title = el(
+      "h2",
+      { id: "claim-question", tabIndex: -1 },
+      done ? "Your claim is on its way" : FORMS[snap.stepId].ask,
+    );
     const content = done
-      ? [el("p", {}, "A real app would now send it to your own server. This one sends nothing."), el("p", {}, "Start again and choose something else to see a different route.")]
+      ? [
+          el("p", {}, "A real app would now send it to your own server. This one sends nothing."),
+          el("p", {}, "Start again and choose something else to see a different route."),
+        ]
       : fields(snap);
     $("claim-body").replaceChildren(
       ...(nested ? [el("p", { className: "inside" }, "Vehicles: adding one")] : []),
       title,
       ...content.filter(Boolean),
-      el("p", { id: "claim-error", className: "error", role: "alert" }, done ? "" : (problem(snap) ?? ""))
+      el("p", { id: "claim-error", className: "error", role: "alert" }, done ? "" : (problem(snap) ?? "")),
     );
     const back = $("claim-back");
     const next = $("claim-next");
@@ -278,17 +253,17 @@ function run(engine) {
   draw();
 }
 
-const KEY = "pathwrite-claim-demo-3";
+const KEY = "pathwrite-claim-demo-4";
 async function boot() {
   try {
     const store = new LocalStorageStore();
     const observers = [persistence({ store, key: KEY, strategy: "onEveryChange" })];
-    const { engine } = await restoreOrStart({ store, key: KEY, path: claimPath, initialData, observers });
+    const { engine } = await restoreOrStart({ store, key: KEY, path: claim, initialData: blankClaim, observers });
     run(engine);
   } catch {
     // Storage is blocked: run without saving.
     const engine = new PathEngine();
-    await engine.start(claimPath, initialData);
+    await engine.start(claim, blankClaim);
     run(engine);
   }
 }
