@@ -1,76 +1,115 @@
-// The home page's live claim: one Pathwrite engine, drawn as the form at the top
-// of the page and as the chat on the phone further down.
-// The path below is the whole workflow. The form and the chat hold no rules.
+// The home page's live claim, run by the Pathwrite core package.
+// The two paths below are the whole workflow. Everything after them only draws it.
 import { PathEngine, LocalStorageStore, persistence, restoreOrStart } from "./vendor/pathwrite.js";
 
-const KEY = "pathwrite-claim-demo-2";
-const KINDS = { car: "Car", home: "Home", travel: "Travel" };
-const YES_NO = { yes: "Yes", no: "No" };
 const euro = (n) => "€" + Number(n).toLocaleString("en-IE");
 
 // Stands in for a call to the insurer's own system.
 const policies = {
-  coverLimit: async (kind) => {
-    await new Promise((done) => setTimeout(done, 600));
-    return { car: 20000, home: 50000, travel: 5000 }[kind];
+  coverLimit: async () => {
+    await new Promise((done) => setTimeout(done, 700));
+    return 25000;
   },
 };
 
-const amountError = (data) =>
-  Number(data.amount) > 0 ? undefined : "Tell us roughly how much, such as 1200.";
+/* ---- The workflow ---- */
+
+const needs = (field, message) => ({ data }) => ({ [field]: data[field] ? undefined : message });
+
+const vehiclePath = {
+  id: "vehicle",
+  steps: [
+    { id: "owner", title: "Whose car", fieldErrors: needs("owner", "Choose whose car it is.") },
+    {
+      id: "insurer",
+      title: "Their insurer",
+      meta: { when: "Only for the other driver" },
+      shouldSkip: ({ data }) => data.owner !== "theirs",
+      fieldErrors: needs("insurer", "Choose one. It's fine not to know."),
+    },
+    { id: "damage", title: "Damage", fieldErrors: needs("damage", "Choose where it was hit.") },
+  ],
+};
 
 const claimPath = {
   id: "claim",
+  subPaths: [vehiclePath],
   steps: [
+    { id: "kind", title: "What happened", fieldErrors: needs("kind", "Choose what happened.") },
     {
-      id: "kind",
-      title: "What happened",
-      fieldErrors: ({ data }) => ({
-        kind: data.kind ? undefined : "Choose what the claim is for.",
-      }),
+      id: "police",
+      title: "Crime report",
+      meta: { when: "Only for theft" },
+      shouldSkip: ({ data }) => data.kind !== "theft",
+      fieldErrors: needs("police", "Enter the reference the police gave you. Anything will do here."),
     },
     {
-      id: "injury",
+      id: "cars",
+      title: "Vehicles",
+      meta: { when: "Only for a crash" },
+      shouldSkip: ({ data }) => data.kind !== "crash",
+      fieldErrors: ({ data }) => ({ cars: data.cars.length ? undefined : "Add at least one vehicle." }),
+      onSubPathComplete: (id, car, { data }) => ({ cars: [...data.cars, car] }),
+    },
+    {
+      id: "hurt",
       title: "Injuries",
-      shouldSkip: ({ data }) => data.kind !== "car",
-      fieldErrors: ({ data }) => ({
-        injury: data.injury ? undefined : "Tell us whether anyone was hurt.",
-      }),
+      meta: { when: "Only for a crash" },
+      shouldSkip: ({ data }) => data.kind !== "crash",
+      fieldErrors: needs("hurt", "Tell us whether anyone was hurt."),
+    },
+    {
+      id: "care",
+      title: "Medical care",
+      meta: { when: "Only if someone was hurt" },
+      shouldSkip: ({ data }) => data.kind !== "crash" || data.hurt !== "yes",
+      fieldErrors: needs("care", "Choose the closest answer."),
     },
     {
       id: "amount",
-      title: "Cost",
-      fieldErrors: ({ data }) => ({ amount: amountError(data) }),
+      title: "Repair cost",
       canMoveNext: async ({ data }) => {
-        if (amountError(data)) return false;
-        const limit = await policies.coverLimit(data.kind);
+        const limit = await policies.coverLimit();
         if (Number(data.amount) <= limit) return true;
-        return { allowed: false, reason: `Your ${KINDS[data.kind].toLowerCase()} policy covers up to ${euro(limit)}.` };
+        return { allowed: false, reason: `Your policy covers up to ${euro(limit)}.` };
       },
+    },
+    {
+      id: "visit",
+      title: "Assessor visit",
+      meta: { when: "Only over €10,000" },
+      shouldSkip: ({ data }) => Number(data.amount) <= 10000,
+      fieldErrors: needs("visit", "Choose a day."),
     },
     { id: "review", title: "Check and send" },
   ],
 };
 
-// What each step asks. Any screen can use this; none of it is a rule.
-const QUESTIONS = {
-  kind: { ask: "What are you claiming for?", options: KINDS },
-  injury: { ask: "Was anyone hurt?", options: YES_NO },
-  amount: { ask: "How much will it cost?" },
-  review: { ask: "Ready to send?" },
+const initialData = { kind: "", police: "", cars: [], hurt: "", care: "", amount: "1500", visit: "" };
+
+/* ---- The screen ---- */
+
+const FORMS = {
+  kind: { ask: "What happened to your car?", options: { crash: "Crash", theft: "Theft", glass: "Broken glass" } },
+  police: { ask: "What is your crime reference?" },
+  cars: { ask: "Which vehicles were involved?" },
+  hurt: { ask: "Was anyone hurt?", options: { yes: "Yes", no: "No" } },
+  care: { ask: "What care did they need?", options: { none: "None yet", doctor: "Saw a doctor", hospital: "Went to hospital" } },
+  amount: { ask: "What will the repair cost?" },
+  visit: { ask: "When can our assessor call?", options: { mon: "Monday", tue: "Tuesday", wed: "Wednesday" } },
+  review: { ask: "Check your claim" },
+  owner: { ask: "Whose car is it?", options: { mine: "Mine", theirs: "Another driver's" } },
+  insurer: { ask: "Who insures the other driver?", options: { us: "Harbour too", other: "Someone else", unknown: "I don't know" } },
+  damage: { ask: "Where was it hit?", options: { front: "Front", side: "Side", rear: "Rear" } },
 };
-const answerText = (id, data) =>
-  id === "amount" ? euro(data.amount) : (QUESTIONS[id].options?.[data[id]] ?? "");
 
 const PICTURES = {
-  car: '<path class="fill" d="M9 33h46v11H9z"/><path d="M8 44V34l5-3 6-12h25l8 12 5 3v10z"/><path d="M17 31h31M32 19v12"/><circle cx="19" cy="44" r="5.5"/><circle cx="46" cy="44" r="5.5"/>',
-  home: '<path class="fill" d="M26 36h12v16H26z"/><path d="M8 30 32 10l24 20M14 26v26h36V26M26 52V36h12v16"/>',
-  travel: '<path class="fill" d="M10 32h44v9H10z"/><rect x="10" y="20" width="44" height="32" rx="4"/><path d="M24 20v-6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v6M10 32h44M10 41h44"/>',
-};
-const picture = (id) => {
-  const span = document.createElement("span");
-  span.innerHTML = `<svg viewBox="0 0 64 60" aria-hidden="true">${PICTURES[id]}</svg>`; // fixed text from above
-  return span.firstChild;
+  crash:
+    '<path class="fill" d="M5 35h34v9H5z"/><path d="M4 44V35l4-3 5-10h16l7 10 4 3v9z"/><path d="M12 32h21"/><circle cx="13" cy="44" r="4.5"/><circle cx="32" cy="44" r="4.5"/><path d="m47 19 3 7 8-3-4 8 7 4-8 2 1 8-6-5"/>',
+  theft:
+    '<rect class="fill" x="14" y="28" width="36" height="24" rx="4"/><rect x="14" y="28" width="36" height="24" rx="4"/><path d="M22 28v-8a10 10 0 0 1 19-4M32 38v5"/>',
+  glass:
+    '<path class="fill" d="M8 46 17 16h30l9 30z"/><path d="M8 46 17 16h30l9 30z"/><path d="m33 16-4 12 7 5-6 13M29 28l-9 4M36 33l9-3"/>',
 };
 
 const $ = (id) => document.getElementById(id);
@@ -79,6 +118,18 @@ const el = (tag, props = {}, ...children) => {
   for (const [k, v] of Object.entries(props)) k in node ? (node[k] = v) : node.setAttribute(k, v);
   node.append(...children.filter((c) => c != null));
   return node;
+};
+const picture = (id) => {
+  const holder = document.createElement("span");
+  holder.innerHTML = `<svg viewBox="0 0 64 60" aria-hidden="true">${PICTURES[id]}</svg>`; // fixed text from above
+  return holder.firstChild;
+};
+
+const carName = (car) => `${FORMS.owner.options[car.owner]}, ${FORMS.damage.options[car.damage].toLowerCase()}`;
+const answer = (id, data) => {
+  if (id === "cars") return data.cars.length === 1 ? carName(data.cars[0]) : `${data.cars.length} vehicles`;
+  if (id === "amount") return euro(data.amount);
+  return FORMS[id].options?.[data[id]] ?? data[id] ?? "";
 };
 
 /** What stops the user, once they have tried to go on. */
@@ -89,123 +140,134 @@ const problem = (snap) =>
 
 function run(engine) {
   let drawn = "";
-  let lastUsed; // the screen the last answer came from
-  const answer = async (id, value) => {
-    await engine.setData(id, value);
-    await engine.next();
-  };
 
-  function drawForm(snap, done) {
-    const { stepId: id, data } = snap;
-    const heading = (text) => el("h2", { tabIndex: -1 }, text);
-    const error = problem(snap);
-    let content;
-    if (done) {
-      content = [
-        el("p", { className: "tick", "aria-hidden": "true" }, "\u2713"),
-        heading("Your claim is on its way"),
-        el("p", {}, "A real app would now hand it to your own system. This one sends nothing."),
-      ];
-    } else if (id === "review") {
-      const rows = snap.steps.filter((s) => s.id !== "review");
-      content = [
-        heading("Check your claim"),
-        el("dl", {}, ...rows.map((s) => el("div", {}, el("dt", {}, s.title), el("dd", {}, answerText(s.id, data))))),
-      ];
-    } else if (id === "amount") {
-      const shown = el("output", { htmlFor: "claim-amount" }, euro(data.amount || 0));
-      const slider = el("input", {
-        id: "claim-amount",
-        type: "range",
-        min: 0,
-        max: 60000,
-        step: 500,
-        value: data.amount || 0,
-        "aria-labelledby": "claim-question",
-        "aria-describedby": "claim-error",
-        "aria-valuetext": euro(data.amount || 0),
-        oninput: () => {
-          shown.textContent = euro(slider.value);
-          slider.setAttribute("aria-valuetext", euro(slider.value));
-          void engine.setData("amount", slider.value);
-        },
-      });
-      const h = heading(QUESTIONS.amount.ask);
-      h.id = "claim-question";
-      content = [h, shown, slider];
-    } else {
-      const h = heading(QUESTIONS[id].ask);
-      h.id = "claim-question";
-      const choice = ([value, label]) =>
-        el(
-          "button",
-          { type: "button", "aria-pressed": String(data[id] === value), onclick: () => answer(id, value) },
-          PICTURES[value] ? picture(value) : null,
-          label
-        );
-      content = [h, el("div", { className: `choices ${id}`, role: "group", "aria-labelledby": "claim-question" }, ...Object.entries(QUESTIONS[id].options).map(choice))];
-    }
-    $("claim-body").replaceChildren(...content, el("p", { id: "claim-error", className: "error", role: "alert" }, done ? "" : (error ?? "")));
-    $("claim-bar").style.width = `${done ? 100 : 8 + snap.progress * 84}%`;
-    $("claim-step").textContent = done ? "Sent" : `Step ${snap.stepIndex + 1} of ${snap.stepCount}`;
-
-    const back = $("claim-back");
-    const next = $("claim-next");
-    back.hidden = done || snap.isFirstStep;
-    // Choosing an answer moves on by itself, unless the user has come back to change one.
-    next.hidden = !done && !!QUESTIONS[id].options && !data[id];
-    back.disabled = next.disabled = snap.pending !== null;
-    next.textContent = done ? "Start again" : snap.pending ? "Checking your policy\u2026" : snap.isLastStep ? "Send claim" : "Continue";
+  /** One line of the route: done, current, still to come, or not needed. */
+  function routeStep(step, summary, data, current) {
+    const skipped = step.shouldSkip?.({ data }) ?? false;
+    // Before the first answer nothing is ruled out, so nothing is crossed out.
+    const state = skipped ? (data.kind === "" ? "maybe" : "skipped") : current ? "current" : summary?.status === "completed" ? "done" : "coming";
+    const note = skipped ? step.meta.when : state === "done" && step.id !== "review" ? answer(step.id, data) : "";
+    const said = { skipped: "Not needed: ", maybe: "", current: "Current: ", done: "Done: ", coming: "" }[state];
+    return el(
+      "li",
+      { className: state },
+      el("span", { className: "mark", "aria-hidden": "true" }, state === "done" ? "✓" : ""),
+      el("span", { className: "name" }, el("span", { className: "sr" }, said), step.title),
+      note ? el("span", { className: "note" }, note) : null
+    );
   }
 
-  function drawChat(snap, done) {
-    const says = (who, text) => el("li", { className: who }, text);
-    const log = [says("them", "Hi, it\u2019s Harbour. Let\u2019s get your claim started.")];
-    for (const s of snap.steps) {
-      if (s.status === "upcoming") continue;
-      log.push(says("them", QUESTIONS[s.id].ask));
-      if (s.status === "completed" || done) log.push(says("me", s.id === "review" ? "Send it" : answerText(s.id, snap.data)));
-    }
-    if (done) log.push(says("them", "Done. Your claim is on its way."));
-    else if (snap.pending && snap.stepId === "amount") log.push(says("them", "One moment, checking your policy\u2026"));
-    else if (problem(snap)) log.push(says("them", problem(snap)));
-    const list = $("chat-log");
-    list.replaceChildren(...log);
-    list.scrollTop = list.scrollHeight;
+  function drawRoute(snap, data, done) {
+    const nested = snap.nestingLevel > 0;
+    const root = nested ? snap.rootProgress : snap;
+    const find = (list, id) => list.find((s) => s.id === id);
+    const rows = claimPath.steps.map((step) => {
+      const here = !done && root.steps[root.stepIndex]?.id === step.id;
+      const row = routeStep(step, find(root.steps, step.id), data, here);
+      if (here && nested) {
+        const inner = vehiclePath.steps.map((s) => routeStep(s, find(snap.steps, s.id), snap.data, s.id === snap.stepId));
+        row.append(el("ol", {}, ...inner));
+      }
+      return row;
+    });
+    $("route-steps").replaceChildren(...rows);
+    const count = claimPath.steps.filter((s) => !s.shouldSkip?.({ data })).length;
+    const text = data.kind ? `${count} of ${claimPath.steps.length} steps needed` : "Depends on your answers";
+    if ($("route-count").textContent !== text) $("route-count").textContent = text;
+  }
 
-    const reply = $("chat-reply");
-    const busy = snap.pending !== null;
-    const quick = (label, onclick) => el("button", { type: "button", onclick, disabled: busy }, label);
-    const options = QUESTIONS[snap.stepId].options;
-    if (done) reply.replaceChildren(quick("Start again", () => engine.restart()));
-    else if (snap.stepId === "review") reply.replaceChildren(quick("Send it", () => engine.next()));
-    else if (options) reply.replaceChildren(...Object.entries(options).map(([value, label]) => quick(label, () => answer(snap.stepId, value))));
-    else {
-      const box = el("input", { type: "text", inputMode: "numeric", autocomplete: "off", placeholder: "Amount in euro", "aria-label": "Amount in euro", disabled: busy });
-      const send = (e) => (e.preventDefault(), void answer("amount", box.value.replace(/[^\d.]/g, "")));
-      reply.replaceChildren(el("form", { onsubmit: send }, box, el("button", { type: "submit", disabled: busy }, "Send")));
+  function fields(snap) {
+    const { stepId: id, data } = snap;
+    const labelled = { "aria-labelledby": "claim-question", "aria-describedby": "claim-error" };
+    if (id === "review") {
+      const rows = snap.steps.filter((s) => s.id !== "review");
+      return [el("dl", {}, ...rows.map((s) => el("div", {}, el("dt", {}, s.title), el("dd", {}, answer(s.id, data)))))];
     }
+    if (id === "cars") {
+      const add = () => engine.startSubPath(vehiclePath, { owner: "", insurer: "", damage: "" });
+      return [
+        data.cars.length ? el("ul", { className: "cars" }, ...data.cars.map((car) => el("li", {}, carName(car)))) : null,
+        el("button", { type: "button", className: "add", onclick: add }, data.cars.length ? "Add another vehicle" : "Add a vehicle"),
+        el("p", { className: "hint" }, "Each vehicle opens a short form of its own."),
+      ];
+    }
+    if (id === "police") {
+      const oninput = (e) => void engine.setData("police", e.target.value);
+      return [el("input", { type: "text", id: "claim-field", value: data.police, autocomplete: "off", oninput, ...labelled })];
+    }
+    if (id === "amount") {
+      const shown = el("output", { htmlFor: "claim-field" }, euro(data.amount));
+      const slider = el("input", { type: "range", id: "claim-field", min: 500, max: 40000, step: 500, value: data.amount, "aria-valuetext": euro(data.amount), ...labelled });
+      slider.oninput = () => {
+        shown.textContent = euro(slider.value);
+        slider.setAttribute("aria-valuetext", euro(slider.value));
+        void engine.setData("amount", slider.value);
+      };
+      return [shown, slider, el("p", { className: "hint" }, "Go over €10,000 to add a visit, or over €25,000 to be refused.")];
+    }
+    const choices = Object.entries(FORMS[id].options).map(([value, label]) =>
+      el(
+        "button",
+        { type: "button", value, "aria-pressed": String(data[id] === value), onclick: () => void engine.setData(id, value) },
+        PICTURES[value] ? picture(value) : null,
+        label
+      )
+    );
+    return [el("div", { className: "choices", role: "group", "aria-labelledby": "claim-question" }, ...choices)];
+  }
+
+  function drawForm(snap, done) {
+    const nested = snap.nestingLevel > 0;
+    const title = el("h2", { id: "claim-question", tabIndex: -1 }, done ? "Your claim is on its way" : FORMS[snap.stepId].ask);
+    const content = done
+      ? [el("p", {}, "A real app would now send it to your own server. This one sends nothing."), el("p", {}, "Start again and choose something else to see a different route.")]
+      : fields(snap);
+    $("claim-body").replaceChildren(
+      ...(nested ? [el("p", { className: "inside" }, "Vehicles: adding one")] : []),
+      title,
+      ...content.filter(Boolean),
+      el("p", { id: "claim-error", className: "error", role: "alert" }, done ? "" : (problem(snap) ?? ""))
+    );
+    const back = $("claim-back");
+    const next = $("claim-next");
+    back.hidden = done || (snap.isFirstStep && !nested);
+    back.disabled = next.disabled = snap.pending !== null;
+    if (done) next.textContent = "Start again";
+    else if (snap.pending && snap.stepId === "amount") next.textContent = "Checking your policy…";
+    else if (snap.isLastStep) next.textContent = nested ? "Add this vehicle" : "Send claim";
+    else next.textContent = "Continue";
   }
 
   function draw() {
     const snap = engine.snapshot();
     if (!snap) return;
     const done = snap.status === "completed";
-    // Moving the slider changes data only. Redrawing then would take it away mid-drag.
-    const now = JSON.stringify([snap.stepId, snap.status, snap.pending, problem(snap), snap.runId]);
+    const saved = engine.exportState();
+    drawRoute(snap, saved.pathStack[0]?.data ?? saved.data, done);
+
+    // Typing and dragging change data only. Redrawing the form then would take the field away mid-use.
+    const typed = snap.stepId === "amount" || snap.stepId === "police";
+    const place = JSON.stringify([snap.runId, snap.stepId, snap.status]);
+    const now = JSON.stringify([place, snap.pending, problem(snap), typed || snap.data]);
     if (now === drawn) return;
     const first = drawn === "";
-    const used = ["claim-form", "chat"].find((id) => $(id).contains(document.activeElement)) ?? lastUsed;
-    if (!first) lastUsed = used;
+    const moved = !first && JSON.parse(drawn)[0] !== place;
+    const active = document.activeElement;
+    const used = $("claim-form").contains(active);
+    const value = active?.value;
     drawn = now;
     drawForm(snap, done);
-    drawChat(snap, done);
-    if (first || snap.pending) return;
+    if (first || snap.pending || !used) {
+      if (!first && snap.pending) focusLost = used || focusLost;
+      if (first || snap.pending || !focusLost) return;
+    }
+    focusLost = false;
     // The control that was used has been redrawn, so put focus on what replaced it.
-    const inForm = problem(snap) && snap.stepId === "amount" ? $("claim-amount") : $("claim-body").querySelector("h2");
-    if (used === "claim-form") inForm.focus({ preventScroll: true });
-    if (used === "chat") $("chat-reply").querySelector("input, button")?.focus({ preventScroll: true });
+    const again = value && [...$("claim-body").querySelectorAll("button[value]")].find((b) => b.value === value);
+    const field = $("claim-body").querySelector("#claim-field, .choices button, .add");
+    (moved ? $("claim-question") : (again ?? field ?? $("claim-question")))?.focus({ preventScroll: true });
   }
+  let focusLost = false; // the button in use was disabled while a check ran
 
   $("claim-form").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -216,7 +278,7 @@ function run(engine) {
   draw();
 }
 
-const initialData = { kind: "", injury: "", amount: "1500" };
+const KEY = "pathwrite-claim-demo-3";
 async function boot() {
   try {
     const store = new LocalStorageStore();
