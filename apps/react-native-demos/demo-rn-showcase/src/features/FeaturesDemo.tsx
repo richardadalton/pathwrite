@@ -1,5 +1,6 @@
 import React, { useRef } from "react";
-import { SafeAreaView, StyleSheet, View, Text, TouchableOpacity } from "react-native";
+import { StyleSheet, View, Text, TouchableOpacity } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { PathShell } from "@daltonr/pathwrite-react-native";
 import type { PathShellHandle } from "@daltonr/pathwrite-react-native";
 import { mainPath, INITIAL_DATA } from "./demo-path";
