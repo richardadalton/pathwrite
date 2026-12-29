@@ -849,7 +849,7 @@ function SolidFooter(props: {
   const submitLabel = () =>
     isLoading() && props.loadingLabel
       ? props.loadingLabel
-      : props.snapshot.isLastStep
+      : props.snapshot.isLastStep && props.snapshot.nestingLevel === 0
         ? props.completeLabel
         : props.nextLabel;
 

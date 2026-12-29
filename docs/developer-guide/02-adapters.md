@@ -235,7 +235,7 @@ The `renderFooter` prop replaces the entire navigation footer. It receives both 
         onClick={actions.next}
         disabled={snapshot.pending !== null}
       >
-        {snapshot.isLastStep ? "Submit" : "Continue →"}
+        {snapshot.isLastStep && snapshot.nestingLevel === 0 ? "Submit" : "Continue →"}
       </button>
     </div>
   )}
@@ -410,7 +410,7 @@ function MyWizard() {
       {/* render your step content */}
       <button onClick={previous} disabled={snapshot.isFirstStep}>Back</button>
       <button onClick={next}>
-        {snapshot.isLastStep ? "Submit" : "Next"}
+        {snapshot.isLastStep && snapshot.nestingLevel === 0 ? "Submit" : "Next"}
       </button>
     </div>
   );

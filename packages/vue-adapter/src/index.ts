@@ -855,7 +855,7 @@ function renderVueFooter(
         },
         snapshot.pending !== null && props.loadingLabel
           ? props.loadingLabel
-          : snapshot.isLastStep
+          : snapshot.isLastStep && snapshot.nestingLevel === 0
             ? props.completeLabel
             : props.nextLabel
       ),

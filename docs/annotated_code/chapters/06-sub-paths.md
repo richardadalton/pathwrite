@@ -16,8 +16,6 @@ This is a better start than chapter 4's. Here there *is* something to fall back 
 
 `meta` is a note from the parent to itself. A list of drivers opens the same sub-path for every row, and needs to know which row to update afterwards. The engine keeps the note with the *parent* and hands it back at the end.
 
-One thing to watch for: while an error is showing, `startSubPath()` does nothing. Other moves clear the error and go ahead.
-
 ## Finishing
 
 When any path runs off its last step, it ends up here:

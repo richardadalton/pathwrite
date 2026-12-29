@@ -557,7 +557,7 @@
           >
             {snap.pending !== null && loadingLabel
               ? loadingLabel
-              : snap.isLastStep
+              : snap.isLastStep && snap.nestingLevel === 0
                 ? completeLabel
                 : nextLabel}
           </button>

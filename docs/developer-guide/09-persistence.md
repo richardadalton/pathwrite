@@ -335,17 +335,21 @@ Cancelling a sub-path returns to its parent and never deletes anything. Under `"
 
 ### Flushing and disposing
 
-`persistence()` returns the observer with two extra methods. `flush()` saves right now — cancelling any pending debounce window — and resolves once every queued store operation has landed; call it from a `beforeunload` or `visibilitychange` handler, or before the host component unmounts, so a debounced save is never lost. A save that failed is not counted as saved, so the next `flush()` writes that state again; and once the path has completed, `flush()` writes nothing, so it never brings back the record of a finished path. Under `"onComplete"`, `flush()` writes nothing mid-path; it only waits for the audit record to land. `dispose()` cancels a pending debounce window and makes the observer ignore every later event, so a timer never outlives the component that created it.
+`persistence()` returns the observer with two extra methods. `flush()` saves right now — cancelling any pending debounce window — and resolves once every queued store operation has landed; call it when the page is hidden, or before the host component unmounts, so a debounced save is never lost. A save that failed is not counted as saved, so the next `flush()` writes that state again; and once the path has completed, `flush()` writes nothing, so it never brings back the record of a finished path. Under `"onComplete"`, `flush()` writes nothing mid-path; it only waits for the audit record to land. `dispose()` cancels a pending debounce window and makes the observer ignore every later event, so a timer never outlives the component that created it.
 
 ```typescript
 const saver = persistence({ store, key, strategy: "onEveryChange", debounceMs: 500 });
 const engine = new PathEngine({ observers: [saver] });
 
-window.addEventListener("beforeunload", () => { void saver.flush(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") void saver.flush();
+});
 // on unmount:
 await saver.flush();
 saver.dispose();
 ```
+
+`visibilitychange` covers closing the tab, moving to another page, and switching apps on a phone, where `beforeunload` often never fires. `HttpStore` sends its writes with `keepalive`, so the browser finishes them after the page has gone. Browsers allow that for up to 64 KB at a time. A larger state is sent as an ordinary request, which may be lost if the user leaves before it is on its way.
 
 `HttpStore.load()` treats a `204 No Content` or an empty body as "no saved state" and returns `null`; a body that is not JSON, or JSON that is not a `SerializedPathState`, is reported through `onError` and rejected — `restoreOrStart` then starts fresh. Any other failure is rejected too, and `restoreOrStart` asks `onLoadFailed` ([see above](#when-the-saved-state-cannot-be-loaded)).
 

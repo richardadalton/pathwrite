@@ -169,7 +169,7 @@ Use `pwShellHeader` and `pwShellFooter` templates (`PathShellHeaderDirective`, `
   </ng-template>
   <ng-template pwShellFooter let-s let-actions="actions">
     <button (click)="actions.previous()" [disabled]="s.isFirstStep || s.pending !== null">Back</button>
-    <button (click)="actions.next()" [disabled]="s.pending !== null">{{ s.isLastStep ? 'Submit' : 'Continue' }}</button>
+    <button (click)="actions.next()" [disabled]="s.pending !== null">{{ s.isLastStep && s.nestingLevel === 0 ? 'Submit' : 'Continue' }}</button>
   </ng-template>
   <ng-template pwStep="job-application:details"><app-details-step /></ng-template>
 </pw-shell>

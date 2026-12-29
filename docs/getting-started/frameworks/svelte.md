@@ -175,7 +175,7 @@ You can also replace the header, footer and completion panel with custom snippet
       Back
     </button>
     <button onclick={actions.next} disabled={snap.pending !== null}>
-      {snap.isLastStep ? "Submit" : "Continue"}
+      {snap.isLastStep && snap.nestingLevel === 0 ? "Submit" : "Continue"}
     </button>
   {/snippet}
 </PathShell>

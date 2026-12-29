@@ -434,7 +434,11 @@ export class PathShellCompletionDirective {
               (click)="facade.next()"
             >
               {{
-                s.pending !== null && loadingLabel ? loadingLabel : s.isLastStep ? completeLabel : nextLabel
+                s.pending !== null && loadingLabel
+                  ? loadingLabel
+                  : s.isLastStep && s.nestingLevel === 0
+                    ? completeLabel
+                    : nextLabel
               }}
             </button>
           </div>

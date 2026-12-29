@@ -401,7 +401,13 @@ export interface PathSnapshot<TData extends PathData = PathData> {
   stepCount: number;
   progress: number;
   steps: StepSummary[];
+  /** Whether this is the first step of the active path. In a sub-path, that is the sub-path: Back from here returns to its parent. */
   isFirstStep: boolean;
+  /**
+   * Whether this is the last step of the active path. In a sub-path, that is the
+   * sub-path: Next from here returns to its parent. For a button that says
+   * "Submit", check `nestingLevel === 0` too.
+   */
   isLastStep: boolean;
   nestingLevel: number;
   /**
@@ -1043,7 +1049,8 @@ export class PathEngine<TData extends PathData = PathData> {
 
   /**
    * Starts a sub-path on top of the currently active path. Throws if no path
-   * is running. The parent step stays on screen, with `snapshot.pending` set,
+   * is running. No-op while a navigation is in flight or once the path has
+   * completed. The parent step stays on screen, with `snapshot.pending` set,
    * until the sub-path's first step has been entered.
    *
    * @param path        The sub-path definition to start.
@@ -1059,9 +1066,7 @@ export class PathEngine<TData extends PathData = PathData> {
     initialData: PathData = {},
     meta?: Record<string, unknown>
   ): Promise<void> {
-    if (this._status === "completed") return Promise.resolve();
     this.requireActivePath();
-    if (this._status === "error") return Promise.resolve();
     return this._navigate("startSubPath", "entering", "start", (d) =>
       this.startSubPathOp(d, path, initialData, meta)
     );
@@ -1168,16 +1173,14 @@ export class PathEngine<TData extends PathData = PathData> {
    * For a "Leave" button of your own, for example in a dialog. It does not save:
    * a `persistence()` observer does that as the user goes.
    *
-   * Only a settled engine can be suspended: no-op while a navigation is in
-   * flight or after the path has `completed`. Suspending mid-navigation would
+   * Only a settled engine can be suspended: no-op while there is no path, a
+   * navigation is in flight, or after the path has `completed`. Suspending mid-navigation would
    * let the navigation commit onto a supposedly suspended engine; suspending a
    * completed path would let a later `next()` run `onComplete` again.
    */
   public suspend(): Promise<void> {
-    if (this._busy || this._status === "completed") return Promise.resolve();
     const active = this.activePath;
-    const pathId = active?.definition.id ?? "";
-    const data = active ? { ...active.data } : {};
+    if (!active || this._busy || this._status === "completed") return Promise.resolve();
     this._error = null;
     this._failed = null;
     this._status = "idle";
@@ -1185,16 +1188,20 @@ export class PathEngine<TData extends PathData = PathData> {
     // change before signalling the app to dismiss the UI. `suspended` carries
     // no snapshot, and an adapter that refreshed only on stateChanged kept
     // showing the error.
-    const suspended = { type: "suspended" as const, pathId, data };
-    if (active) this.emit(this.stateChanged("suspend"), suspended);
-    else this.emit(suspended);
+    this.emit(this.stateChanged("suspend"), {
+      type: "suspended",
+      pathId: active.definition.id,
+      data: { ...active.data },
+    });
     return Promise.resolve();
   }
 
   /** Cancel is synchronous for top-level paths (no hooks). Sub-path cancellation
    *  is a navigation when an `onSubPathCancel` hook is present: the sub-path
-   *  stays on screen until the hook succeeds. Returns a Promise for API
-   *  consistency. */
+   *  stays on screen until the hook succeeds.
+   *
+   *  Rejects if a top-level path's `onCancel` throws. The path is gone by then,
+   *  so there is no `snapshot.error` to report it in. */
   public async cancel(): Promise<void> {
     const active = this.requireActivePath();
     if (this._busy || this._status === "completed") return;
@@ -1340,9 +1347,7 @@ export class PathEngine<TData extends PathData = PathData> {
       formId: isStepChoice(item) ? effectiveStep.id : undefined,
       ...progress,
       isFirstStep: isCompleted ? false : progress.stepIndex === 0,
-      isLastStep: isCompleted
-        ? true
-        : progress.stepIndex === progress.stepCount - 1 && this.pathStack.length === 0,
+      isLastStep: isCompleted || progress.stepIndex === progress.stepCount - 1,
       nestingLevel: this.pathStack.length,
       rootProgress: root && { pathId: root.definition.id, ...PathEngine.progressOf(root) },
       status: this._status,

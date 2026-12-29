@@ -374,7 +374,7 @@ import {
           Back
         </button>
         <button (click)="actions.next()" [disabled]="s.pending !== null">
-          {{ s.isLastStep ? 'Submit' : 'Continue' }}
+          {{ s.isLastStep && s.nestingLevel === 0 ? 'Submit' : 'Continue' }}
         </button>
       </ng-template>
 

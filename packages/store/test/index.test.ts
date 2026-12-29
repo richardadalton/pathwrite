@@ -1819,6 +1819,53 @@ describe("persistence — flush() while a finished path restarts", () => {
 
 // A real server, because what matters is how fetch() behaves once the headers
 // have arrived and the body has not (B-031).
+describe("HttpStore — keepalive", () => {
+  /** A store whose requests stay open until `finish()`, and whether each used keepalive. */
+  function openRequests() {
+    const used: Record<string, boolean> = {};
+    const waiting: (() => void)[] = [];
+    const fetch = vi.fn((url: string, init: RequestInit) => {
+      used[`${init.method} ${url}`] = init.keepalive === true;
+      return new Promise((resolve) => waiting.push(() => resolve(new Response("{}"))));
+    });
+    const store = new HttpStore({ baseUrl: "", saveUrl: (k) => k, deleteUrl: (k) => k, fetch: fetch as any });
+    const sent = (n: number) => vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(n));
+    return { store, used, sent, finish: () => waiting.splice(0).forEach((done) => done()) };
+  }
+  // Three bytes a character, so a limit counted in characters would let it through.
+  const holding = (kilobytes: number) => ({
+    ...mockState,
+    data: { note: "€".repeat((kilobytes * 1024) / 3) },
+  });
+
+  it("is used for writes, so that one made as the user leaves arrives, but not for loading", async () => {
+    const { store, used, sent, finish } = openRequests();
+    const all = [store.save("a", mockState), store.delete("b"), store.load("c").catch(() => {})];
+    await sent(3);
+    finish();
+    await Promise.all(all);
+    expect(used).toEqual({ "PUT a": true, "DELETE b": true, "GET /state/c": false });
+  });
+
+  it("is not used where a browser would refuse it: over 64 KB in all requests that are open", async () => {
+    const { store, used, sent, finish } = openRequests();
+    const first = [
+      store.save("too big", holding(70)),
+      store.save("a", holding(40)),
+      store.save("b", holding(40)),
+    ];
+    await sent(3);
+    expect(used).toEqual({ "PUT too big": false, "PUT a": true, "PUT b": false });
+    finish();
+    await Promise.all(first);
+    const next = store.save("c", holding(40));
+    await sent(4);
+    expect(used["PUT c"]).toBe(true);
+    finish();
+    await next;
+  });
+});
+
 describe("HttpStore — a response that stalls part way through its body", () => {
   let server: Server;
   let baseUrl: string;

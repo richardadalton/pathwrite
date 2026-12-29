@@ -29,6 +29,12 @@ type AnyFn = (...args: any[]) => Promise<any>;
 export interface ServiceMethodConfig<F extends AnyFn> {
   fn: F;
   cache: CachePolicy;
+  /**
+   * How long a cached answer is used for, in milliseconds. After that the
+   * function is called again. Without it, an answer in `storage` is kept until
+   * `clear()` removes it. No effect with `cache: "none"`.
+   */
+  maxAgeMs?: number;
   retry?: number;
 }
 
@@ -61,18 +67,30 @@ export type PrefetchManifest<T extends Record<string, AnyFn>> = {
 
 export type DefinedServices<T extends Record<string, AnyFn>> = T & {
   prefetch(manifest?: PrefetchManifest<T>): Promise<void>;
+  /**
+   * Forgets the cached answer to one call, in memory and in `storage`, so the
+   * next such call runs the function. The arguments pick the answer:
+   * `services.clear("getUser", 7)` leaves `getUser(8)` alone. A call already
+   * under way still answers whoever made it, but is not cached. Rejects if
+   * `storage` could not remove it.
+   */
+  clear<K extends keyof T>(method: K, ...args: Parameters<T[K]>): Promise<void>;
 };
 
-function _svcStorageGet(storage: ServiceCacheStorage, key: string): Promise<string | null> {
-  const result = storage.getItem(key);
-  if (result instanceof Promise) return result;
-  return Promise.resolve(result);
+/** A cached answer, in memory and, as JSON, in storage. */
+interface CacheEntry {
+  savedAt: number;
+  value: unknown;
 }
 
-function _svcStorageSet(storage: ServiceCacheStorage, key: string, value: string): Promise<void> {
-  const result = storage.setItem(key, value);
-  if (result instanceof Promise) return result;
-  return Promise.resolve();
+/** The answer stored under `key`, or `null` if there is none that can be used. */
+async function _svcReadEntry(storage: ServiceCacheStorage, key: string): Promise<CacheEntry | null> {
+  try {
+    const entry = JSON.parse((await storage.getItem(key)) ?? "null") as CacheEntry | null;
+    return typeof entry?.savedAt === "number" ? entry : null;
+  } catch {
+    return null; // storage unavailable, or a corrupt entry
+  }
 }
 
 function _svcSerializeArgs(args: unknown[]): string {
@@ -121,44 +139,14 @@ export function defineServices<T extends Record<string, AnyFn>>(
   options: DefineServicesOptions = {}
 ): DefinedServices<T> {
   const { storage, keyPrefix = "pw-svc:" } = options;
-  const memCache = new Map<string, unknown>();
+  const memCache = new Map<string, CacheEntry>();
   const inFlight = new Map<string, Promise<unknown>>();
 
-  if ("prefetch" in config) {
-    throw new Error(
-      'defineServices: "prefetch" is reserved for the prefetch() helper on the returned object; rename the method.'
-    );
-  }
-
-  // Pre-hydrate the no-argument cache entries. A synchronous storage fills the
-  // memory cache before the first call; an asynchronous one fills it when its
-  // reads resolve (and a failing read is ignored, never an unhandled rejection).
-  if (storage) {
-    const hydrate = (key: string, raw: string | null): void => {
-      if (raw === null) return;
-      try {
-        memCache.set(key, JSON.parse(raw));
-      } catch {
-        /* corrupt entry — ignore */
-      }
-    };
-    for (const [methodName, methodConfig] of Object.entries(config)) {
-      if (methodConfig.cache !== "auto") continue;
-      const baseKey = `${keyPrefix}${methodName}`;
-      try {
-        const result = storage.getItem(baseKey);
-        if (result instanceof Promise) {
-          result
-            .then((raw) => hydrate(baseKey, raw))
-            .catch(() => {
-              /* storage unavailable */
-            });
-        } else {
-          hydrate(baseKey, result);
-        }
-      } catch {
-        /* storage unavailable */
-      }
+  for (const reserved of ["prefetch", "clear"]) {
+    if (reserved in config) {
+      throw new Error(
+        `defineServices: "${reserved}" is reserved for the ${reserved}() helper on the returned object; rename the method.`
+      );
     }
   }
 
@@ -178,49 +166,38 @@ export function defineServices<T extends Record<string, AnyFn>>(
     }
 
     const key = cacheKey(methodName, args);
-    if (memCache.has(key)) return memCache.get(key);
+    const { maxAgeMs = Infinity } = methodConfig;
+    const isFresh = (entry: CacheEntry) => Date.now() - entry.savedAt < maxAgeMs;
 
-    if (storage) {
-      let existing: string | null = null;
-      try {
-        existing = await _svcStorageGet(storage, key);
-      } catch {
-        /* cache storage unavailable — treat as a miss */
-      }
-      if (existing !== null) {
-        try {
-          const parsed = JSON.parse(existing);
-          memCache.set(key, parsed);
-          return parsed;
-        } catch {
-          /* corrupt — fall through */
-        }
-      }
-    }
-
+    const known = memCache.get(key);
+    if (known && isFresh(known)) return known.value;
     if (inFlight.has(key)) return inFlight.get(key);
 
-    const promise = _svcWithRetry(() => methodConfig.fn(...args), methodConfig.retry ?? 0, methodName)
-      .then(async (value) => {
-        memCache.set(key, value);
-        inFlight.delete(key);
-        // `undefined` has no JSON form (JSON.stringify returns undefined and a
-        // web storage would coerce it to the string "undefined", which then
-        // fails to parse on every load). Keep it in memory only.
-        if (storage && value !== undefined) {
-          try {
-            await _svcStorageSet(storage, key, JSON.stringify(value));
-          } catch {
-            /* non-fatal */
-          }
+    const answer = async (): Promise<unknown> => {
+      // clear() removes the call from `inFlight`. Its answer must not be kept then.
+      const isWanted = () => inFlight.get(key) === promise;
+      const stored = storage ? await _svcReadEntry(storage, key) : null;
+      if (stored && isFresh(stored)) {
+        if (isWanted()) memCache.set(key, stored);
+        return stored.value;
+      }
+      const value = await _svcWithRetry(() => methodConfig.fn(...args), methodConfig.retry ?? 0, methodName);
+      if (!isWanted()) return value;
+      const entry: CacheEntry = { savedAt: Date.now(), value };
+      memCache.set(key, entry);
+      // `undefined` has no JSON form, so it is kept in memory only.
+      if (storage && value !== undefined) {
+        try {
+          await storage.setItem(key, JSON.stringify(entry));
+        } catch {
+          /* non-fatal */
         }
-        return value;
-      })
-      .catch((err) => {
-        inFlight.delete(key);
-        throw err;
-      });
-
+      }
+      return value;
+    };
+    const promise: Promise<unknown> = answer().finally(() => {
+      if (inFlight.get(key) === promise) inFlight.delete(key);
+    });
     inFlight.set(key, promise);
     return promise;
   }
@@ -259,6 +236,13 @@ export function defineServices<T extends Record<string, AnyFn>>(
       }
     }
     await Promise.allSettled(tasks);
+  };
+
+  wrapped.clear = async (method: string, ...args: unknown[]): Promise<void> => {
+    const key = cacheKey(method, args);
+    memCache.delete(key);
+    inFlight.delete(key);
+    await storage?.removeItem(key);
   };
 
   return wrapped as DefinedServices<T>;

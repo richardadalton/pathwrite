@@ -1262,7 +1262,7 @@ function defaultFooter(
         },
         snapshot.pending !== null && labels.loadingLabel
           ? labels.loadingLabel
-          : snapshot.isLastStep
+          : snapshot.isLastStep && snapshot.nestingLevel === 0
             ? labels.completeLabel
             : labels.nextLabel
       )

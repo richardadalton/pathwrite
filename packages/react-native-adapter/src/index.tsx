@@ -943,7 +943,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
                   accessibilityLabel={
                     snapshot.pending !== null
                       ? (loadingLabel ?? "Working, please wait")
-                      : snapshot.isLastStep
+                      : snapshot.isLastStep && snapshot.nestingLevel === 0
                         ? completeLabel
                         : nextLabel
                   }
@@ -958,7 +958,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
                     <ActivityIndicator size="small" color="#ffffff" />
                   ) : (
                     <Text style={styles.btnPrimaryText}>
-                      {snapshot.isLastStep ? completeLabel : `${nextLabel} →`}
+                      {snapshot.isLastStep && snapshot.nestingLevel === 0 ? completeLabel : `${nextLabel} →`}
                     </Text>
                   )}
                 </Pressable>

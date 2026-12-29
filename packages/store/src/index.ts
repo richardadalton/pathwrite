@@ -67,6 +67,13 @@ export interface HttpStoreOptions {
   timeoutMs?: number;
 }
 
+/**
+ * A browser finishes a `keepalive` request after its page has closed, but it
+ * rejects one that takes the bodies in flight, over all of them, past 64 KB.
+ */
+const KEEPALIVE_LIMIT = 64 * 1024;
+let keepaliveBytes = 0;
+
 export class HttpStore implements PathStore {
   private options: Required<
     Omit<HttpStoreOptions, "headers" | "onError" | "credentials" | "signal" | "timeoutMs">
@@ -121,16 +128,22 @@ export class HttpStore implements PathStore {
    * `handle` deals with the response, and the request has not settled until it
    * has. `fetch()` resolves when the headers arrive, so a body read after this
    * returned would have no time limit, and a stalled server would hang it.
+   *
+   * A write is made with `keepalive` if it is small enough, so that one made as
+   * the user leaves still arrives.
    */
   private async request<T>(
     url: string,
-    init: RequestInit,
+    init: RequestInit & { body?: string },
     handle: (response: Response) => T | Promise<T>
   ): Promise<T> {
     const { credentials, signal, timeoutMs } = this.options;
     let controller: AbortController | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let detach: (() => void) | null = null;
+    const bytes = init.body ? new TextEncoder().encode(init.body).length : 0;
+    const keepalive = init.method !== "GET" && keepaliveBytes + bytes <= KEEPALIVE_LIMIT;
+    if (keepalive) keepaliveBytes += bytes;
     if (signal || timeoutMs) {
       controller = new AbortController();
       if (signal) {
@@ -155,11 +168,13 @@ export class HttpStore implements PathStore {
         throw controller.signal.reason ?? new Error("HttpStore: request aborted");
       const response = await this.options.fetch(url, {
         ...init,
+        ...(keepalive ? { keepalive } : {}),
         ...(credentials ? { credentials } : {}),
         ...(controller ? { signal: controller.signal } : {}),
       });
       return await handle(response);
     } finally {
+      if (keepalive) keepaliveBytes -= bytes;
       if (timer) clearTimeout(timer);
       detach?.();
     }
@@ -282,9 +297,8 @@ export interface PersistenceObserver extends PathObserver {
    * `"manual"`), and resolves once every queued store operation has landed.
    * Under `"onComplete"` it writes nothing: that strategy keeps an audit
    * record of the finished path, not a resumable one.
-   * Call it from `beforeunload` / `visibilitychange` handlers or before a
-   * host component unmounts. Resolves immediately when no engine has been
-   * seen yet.
+   * Call it when the page is hidden (`visibilitychange`) or before a host
+   * component unmounts. Resolves immediately when no engine has been seen yet.
    */
   flush(): Promise<void>;
   /**

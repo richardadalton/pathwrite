@@ -159,7 +159,7 @@ The package README ([packages/solid-adapter/README.md](../../../packages/solid-a
   renderFooter={(snap, actions) => (
     <div>
       <button onClick={actions.previous} disabled={snap.isFirstStep}>Back</button>
-      <button onClick={actions.next}>{snap.isLastStep ? "Submit" : "Continue"}</button>
+      <button onClick={actions.next}>{snap.isLastStep && snap.nestingLevel === 0 ? "Submit" : "Continue"}</button>
     </div>
   )}
 />
