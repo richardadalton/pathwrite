@@ -1,0 +1,16 @@
+/* Added to every built demo, with the header, by theme-demos.py. */
+@font-face{font-family:Newsreader;src:url(fonts/newsreader-latin.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:Geist;src:url(fonts/geist-latin.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--pw-shell-radius:14px;--pw-btn-radius:22px;--pw-btn-padding:9px 20px}
+body,body .pw-shell,body button,body input,body select,body textarea{font-family:Geist,system-ui,sans-serif!important}
+body h1{font-family:Newsreader,Georgia,serif!important;font-weight:450!important;font-size:clamp(2rem,5vw,2.7rem)!important;letter-spacing:-.025em;line-height:1.08}
+.site-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 26px;padding:12px max(22px,4vw);background:#fff;border-bottom:1px solid #d9e2dd;font:500 .98rem Geist,system-ui,sans-serif}
+.site-bar a{display:inline-flex;align-items:center;min-height:44px;color:#12261f;text-decoration:none}.site-bar a:hover{text-decoration:underline}
+.site-bar .site-logo{gap:8px;font:550 1.4rem Newsreader,Georgia,serif;letter-spacing:-.02em;margin-right:auto}.site-logo svg{width:22px;height:22px}
+.site-bar nav{display:flex;flex-wrap:wrap;gap:0 20px}.site-bar nav a{color:#4f625b;border-block:2px solid transparent}.site-bar nav a[aria-current]{color:#12261f;border-bottom-color:#f0b94d}
+.site-bar .site-all{color:#0f5c45;text-decoration:underline;text-underline-offset:.22em;margin-left:14px}
+.site-bar :focus-visible{outline:3px solid #0f5c45;outline-offset:2px;border-radius:6px}
+@media(max-width:700px){.site-bar{gap:0 16px;padding-block:6px}.site-bar nav{order:3;width:100%;gap:0 18px}.site-bar .site-all{margin-left:0}}
+/* The React Native showcase fills the window, so it shares the height with the header. */
+html:has(#expo-reset) body{display:flex;flex-direction:column}html:has(#expo-reset) #root{height:auto;min-height:0}
+body .pw-shell__btn{border-radius:22px;padding-inline:20px}
