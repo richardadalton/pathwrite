@@ -24,7 +24,7 @@
   <div class="intro">
     <h1>Build, test and ship complex workflows</h1>
     <div><p class="lead">Your most important processes shouldn't be buried in screens. With Pathwrite, a workflow is its own piece of software: written in one place, tested on its own, and released as a versioned package.</p>
-    <div class="actions"><a class="button" href="https://github.com/richardadalton/pathwrite/blob/main/docs/getting-started/installation.md">Get started</a><a class="text-link" href="#trust">Is it right for your team?</a></div>
+    <div class="actions"><a class="button" href="https://github.com/richardadalton/pathwrite/blob/main/docs/getting-started/installation.md">Get started</a><a class="text-link" href="demos.html">Try the demos</a></div>
     <p class="frameworks">For React, Vue, Angular, Svelte, Solid and React Native. Open source.</p></div>
   </div>
   <figure id="demo">
@@ -363,19 +363,6 @@ const claim = createClaimWorkflow(policies);
     <article class="card"><div class="scene gold"><div class="slip"><b>Welcome back, Ada</b><br><small>You left off at step 3 of 5</small><div class="meter" aria-hidden="true"><i></i></div><b style="color:var(--green)">Carry on</b></div></div><div><h3>Onboarding</h3><p>Let people stop halfway and come back to the same place, with everything they entered.</p><a href="apps/react-demos/demo-react-storage/dist/">Leave one and come back</a></div></article>
     <article class="card"><div class="scene mint"><div class="slip"><div class="row "><span class="dot ">&#10003;</span>Draft<small>Maria</small></div><div class="row "><span class="dot wait"></span>Review<small>Waiting for Finance</small></div><div class="row "><span class="dot open"></span>Published<small></small></div></div></div><div><h3>Approvals</h3><p>Hold a document until the right person agrees. The same engine runs on your server.</p><a href="https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/12-beyond-wizards.md#document-and-approval-lifecycles">See how it's built</a></div></article>
   </div>
-</div></section>
-
-<section class="trust" id="trust"><div class="wrap">
-  <div><h2>Before you depend on it</h2><p class="lead">Straight answers for whoever has to approve it.</p></div>
-  <div><details open><summary>How mature is it?</summary><p>It is young. The first release was in March 2026, and this is 0.19. Until 1.0, a new minor version can change how something works. Each change is in the <a href="https://github.com/richardadalton/pathwrite/blob/main/packages/core/CHANGELOG.md">changelog</a>, with what to do about it.</p></details>
-<details><summary>Where does our data go?</summary><p>Only where you send it. The engine runs inside your app, with no account, no hosted service and no tracking. Saving is off until you turn it on, and goes to the browser, the device or an address of yours.</p></details>
-<details><summary>What does it bring into our supply chain?</summary><p>Nothing from anyone else. The core has no dependencies. The other packages depend only on the core, and expect the framework you already use.</p></details>
-<details><summary>How is it tested?</summary><p>Every change runs the full suite. That includes generated sequences of moves, which check that each framework package shows exactly what the engine says. Each package is also packed, installed and loaded as you would install it. <a href="https://github.com/richardadalton/pathwrite/actions">See the runs</a></p></details>
-<details><summary>Which versions does it support?</summary><p>React 18 and later, Vue 3.3 and later, Angular 17 to 22, Svelte 5 and later, Solid 1.8 and later in 1.x, and React Native 0.72 and later.</p></details>
-<details><summary>Is it accessible?</summary><p>The ready-made web screens work from the keyboard, move focus to each new step, and announce errors and progress to screen readers. The project has not had an independent accessibility audit, and your own step content needs its own checks.</p></details>
-<details><summary>Who is behind it, and what if they stop?</summary><p>Devjoy Ltd, with one maintainer. The licence is MIT, so you can fork it and carry on, and your workflows are plain TypeScript in your own repository. The <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/annotated_code/README.md">code book</a> explains how the engine works. Questions and bugs go to <a href="https://github.com/richardadalton/pathwrite/issues">GitHub issues</a>.</p></details>
-<details><summary>What is missing?</summary><p>There is no written security policy, no private route for reporting a vulnerability, and no published date for 1.0. If your approval depends on one of these, <a href="https://github.com/richardadalton/pathwrite/issues">say so in an issue</a>.</p></details>
-</div>
 </div></section>
 
 <section class="start" id="docs"><div class="wrap">
