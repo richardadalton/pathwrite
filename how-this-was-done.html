@@ -25,8 +25,8 @@
 <p><a href="assets/claim-workflow.test.js">claim-workflow.test.js</a> imports the same file and runs the engine with no screen. The button on the home page runs it in your browser with a very small test runner. In a project, you would use Vitest or Jest.</p>
 <h2>The form</h2>
 <p>The page listens with <code>engine.subscribe()</code> and draws whatever step the snapshot says is current. An answer calls <code>engine.setData()</code>, and Continue calls <code>engine.next()</code>. If a rule refuses, the engine stays where it is, and the snapshot says why: <code>fieldErrors</code> for a missing answer, or <code>blockingError</code> for the policy limit. The policy service here is a function that waits a moment and returns a limit.</p>
-<h2>The route</h2>
-<p>What is done and what is current comes from the snapshot. The engine works out which steps to skip as the user moves, so to show the effect of an answer straight away, the list calls each step's own <code>shouldSkip</code> with the latest answers. The rules are still written once.</p>
+<h2>The notes beside the form</h2>
+<p>These are for the demo, and would not appear on a real claims page. What is done and what is current comes from the snapshot. The engine works out which steps to skip as the user moves, so to show the effect of an answer straight away, the list calls each step's own <code>shouldSkip</code> with the latest answers. The rules are still written once.</p>
 <h2>Saving</h2>
 <p>A <code>persistence()</code> observer saves each change to <code>localStorage</code>, and <code>restoreOrStart()</code> reads it back when the page loads. Reload halfway through adding a vehicle, and you return to the same question. An app would use <code>HttpStore</code> in the same place, to save to its own server.</p>
 <h2>The source</h2>

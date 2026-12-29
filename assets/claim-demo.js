@@ -114,7 +114,7 @@ function run(engine) {
     });
     $("route-steps").replaceChildren(...rows);
     const count = claim.steps.filter((s) => !s.shouldSkip?.({ data })).length;
-    const text = data.kind ? `${count} of ${claim.steps.length} steps needed` : "Depends on your answers";
+    const text = data.kind ? `${count} of ${claim.steps.length} steps needed` : "The steps depend on the answers";
     if ($("route-count").textContent !== text) $("route-count").textContent = text;
   }
 
