@@ -11,7 +11,7 @@ Key facts that apply to every library:
 
 ## Docs (markdown, written for machine consumption)
 
-- [Pathwrite](https://pathwrite.io/pathwrite.md): headless multi-step path/wizard/stepper engine — steps, guards, validation, sub-paths, persistence. Packages: `@daltonr/pathwrite-core` plus react/vue/angular/svelte/solid/react-native adapters and `@daltonr/pathwrite-store`.
+- [Pathwrite](https://pathwrite.io/pathwrite.md): headless multi-step path/wizard/stepper engine — steps, guards, validation, sub-paths, persistence. Version 0.19.0. Packages: `@daltonr/pathwrite-core` plus react/vue/angular/svelte/solid/react-native adapters and `@daltonr/pathwrite-store`.
 - [notifywrite](https://pathwrite.io/notifywrite.md): headless notification/toast engine — add/update/dismiss/clear, pause-and-resume auto-dismiss timers, bounded stacks, dismiss reasons, and server-driven notifications over SSE/WebSocket/polling. Packages: `@daltonr/notifywrite` plus react/vue/angular/svelte/solid/react-native adapters.
 - [Authwrite](https://pathwrite.io/authwrite.md): authorization engine where every decision returns the rule that matched and why — policies as plain TypeScript, priorities, field-level filtering, observers, enforcer modes. Package: `@daltonr/authwrite-core`.
 - [rulewrite](https://pathwrite.io/rulewrite.md): Specification-Pattern business rules — named, typed predicates composed with and/or/not/implies/prevents, evaluated with an explainable result tree. Package: `@daltonr/rulewrite`.

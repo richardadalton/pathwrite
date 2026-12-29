@@ -1,504 +1,111 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pathwrite — The Multi-Step Engine for Every Framework</title>
-  <meta name="description" content="Define your multi-step flow once in pure TypeScript. Pathwrite's engine interprets it, every framework adapter renders it. React, Vue, Angular, Svelte, SolidJS, React Native." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
-  <link rel="icon" href="/favicon.ico" sizes="32x32" />
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <link rel="alternate" type="text/markdown" href="pathwrite.md" title="Pathwrite docs (markdown)" />
-  <style>
-    /* ── Index2-specific styles ── */
-
-    /* Insight section */
-    .insight {
-      padding: 5rem 0;
-      background: var(--color-bg);
-    }
-    .insight__intro {
-      max-width: 680px;
-      margin: 0 auto 3.5rem;
-      text-align: center;
-    }
-    .insight__intro h2 {
-      font-size: clamp(1.75rem, 3vw, 2.5rem);
-      font-weight: 800;
-      line-height: 1.2;
-      margin-bottom: 1rem;
-    }
-    .insight__intro p {
-      font-size: 1.1rem;
-      color: var(--color-text-muted);
-      line-height: 1.7;
-    }
-    .analogy-table {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 1.5px;
-      background: var(--color-border);
-      border-radius: 12px;
-      overflow: hidden;
-      max-width: 900px;
-      margin: 0 auto;
-    }
-    @media (max-width: 720px) {
-      .analogy-table { grid-template-columns: 1fr 1fr; }
-    }
-    @media (max-width: 420px) {
-      .analogy-table { grid-template-columns: 1fr; }
-    }
-    .analogy-cell {
-      background: var(--color-surface);
-      padding: 1.75rem 1.5rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-    .analogy-cell__arrow {
-      font-size: 1.4rem;
-      color: var(--color-primary);
-      margin-bottom: 0.25rem;
-    }
-    .analogy-cell__pw {
-      font-size: 0.75rem;
-      font-weight: 600;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      color: var(--color-primary);
-      font-family: var(--font-mono);
-    }
-    .analogy-cell__name {
-      font-size: 1.1rem;
-      font-weight: 700;
-      color: var(--color-text);
-    }
-    .analogy-cell__analogy {
-      font-size: 0.9rem;
-      color: var(--color-text-muted);
-      line-height: 1.5;
-    }
-    .analogy-divider {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--color-primary);
-      font-size: 1.1rem;
-      margin: 1rem 0;
-      gap: 0.5rem;
-      font-weight: 600;
-    }
-    .analogy-divider::before,
-    .analogy-divider::after {
-      content: '';
-      flex: 1;
-      height: 1px;
-      background: var(--color-border);
-    }
-
-    /* Proof section (comparison — brought forward) */
-    .proof {
-      padding: 5rem 0;
-      background: var(--color-surface);
-    }
-
-    /* Artifact section */
-    .artifact {
-      padding: 5rem 0;
-      background: var(--color-bg);
-    }
-
-    .tabs__tab--sep {
-      margin-left: 1.5rem;
-      position: relative;
-    }
-    .tabs__tab--sep::before {
-      content: '';
-      position: absolute;
-      left: -0.875rem;
-      top: 25%;
-      height: 50%;
-      width: 1px;
-      background: var(--color-border);
-    }
-
-    /* Mobile demo section */
-    .mobile-demo {
-      padding: 5rem 0;
-      background: var(--color-surface);
-    }
-    .mobile-demo__layout {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 4rem;
-      align-items: center;
-    }
-    @media (max-width: 768px) {
-      .mobile-demo__layout { grid-template-columns: 1fr; }
-    }
-    .mobile-demo__text h2 {
-      font-size: clamp(1.5rem, 2.5vw, 2rem);
-      font-weight: 800;
-      margin-bottom: 1rem;
-    }
-    .mobile-demo__text p {
-      color: var(--color-text-muted);
-      line-height: 1.7;
-      margin-bottom: 1rem;
-    }
-    .mobile-demo__highlight {
-      display: inline-block;
-      background: color-mix(in srgb, var(--color-primary) 10%, transparent);
-      border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
-      border-radius: 6px;
-      padding: 0.2rem 0.6rem;
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--color-primary);
-      font-family: var(--font-mono);
-      margin-bottom: 0.5rem;
-    }
-    .mobile-demo__phone {
-      display: flex;
-      justify-content: center;
-    }
-
-    /* Hero v2 — tighter, insight-led */
-    .hero2 {
-      padding: 5rem 0 3rem;
-      background: var(--color-bg);
-      border-bottom: 1px solid var(--color-border);
-    }
-    .hero2__inner {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 4rem;
-      align-items: start;
-    }
-    @media (max-width: 900px) {
-      .hero2__inner { grid-template-columns: 1fr; }
-    }
-    .hero2__eyebrow {
-      display: inline-block;
-      background: color-mix(in srgb, var(--color-primary) 10%, transparent);
-      border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
-      border-radius: 100px;
-      padding: 0.25rem 0.85rem;
-      font-size: 0.8rem;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      color: var(--color-primary);
-      margin-bottom: 1.25rem;
-    }
-    .hero2__title {
-      font-size: clamp(2rem, 4.5vw, 3.25rem);
-      font-weight: 800;
-      line-height: 1.15;
-      letter-spacing: -0.02em;
-      margin-bottom: 1.25rem;
-    }
-    .hero2__title em {
-      font-style: normal;
-      color: var(--color-primary);
-    }
-    .hero2__subtitle {
-      font-size: 1.1rem;
-      color: var(--color-text-muted);
-      line-height: 1.7;
-      margin-bottom: 2rem;
-    }
-    .hero2__actions {
-      display: flex;
-      gap: 1rem;
-      flex-wrap: wrap;
-      margin-bottom: 1.5rem;
-    }
-    .hero2__install {
-      display: inline-block;
-      background: var(--color-surface);
-      border: 1px solid var(--color-border);
-      border-radius: 8px;
-      padding: 0.6rem 1rem;
-      font-family: var(--font-mono);
-      font-size: 0.9rem;
-      color: var(--color-text-muted);
-    }
-
-    /* Other interfaces */
-    .interfaces__grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 1.25rem;
-    }
-    .pillar.interfaces__card { padding: 1.5rem; }
-    .interfaces__link { display: inline-block; margin-top: 0.75rem; font-size: 0.9rem; color: var(--color-primary-light); }
-
-    /* Three pillars */
-    .pillars {
-      padding: 4rem 0;
-      background: var(--color-bg);
-    }
-    .pillars__grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 2rem;
-    }
-    @media (max-width: 720px) {
-      .pillars__grid { grid-template-columns: 1fr; }
-    }
-    .pillar {
-      padding: 2rem;
-      background: var(--color-surface);
-      border-radius: 12px;
-      border: 1px solid var(--color-border);
-    }
-    .pillar__num {
-      font-size: 2.5rem;
-      font-weight: 800;
-      color: var(--color-primary);
-      line-height: 1;
-      margin-bottom: 0.75rem;
-      font-variant-numeric: tabular-nums;
-    }
-    .pillar h3 {
-      font-size: 1.05rem;
-      font-weight: 700;
-      margin-bottom: 0.5rem;
-    }
-    .pillar p {
-      font-size: 0.9rem;
-      color: var(--color-text-muted);
-      line-height: 1.6;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pathwrite: build a complex workflow once, run it in every app</title>
+<meta name="description" content="Pathwrite keeps the steps, rules and saved progress of a multi-step workflow in one TypeScript package. Use it from React, Vue, Angular, Svelte, Solid and React Native. MIT licensed.">
+<link rel="canonical" href="https://pathwrite.io/">
+<meta property="og:type" content="website"><meta property="og:url" content="https://pathwrite.io/"><meta property="og:site_name" content="Pathwrite">
+<meta property="og:title" content="Build a complex workflow once. Run it in every app.">
+<meta property="og:description" content="One TypeScript package holds the steps, the rules and the saved progress. Every team uses it from its own framework.">
+<meta property="og:image" content="https://pathwrite.io/assets/share.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="An insurance claim shown as a web form and as a chat, both run by one workflow">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="home.css">
+<link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" type="text/markdown" href="pathwrite.md" title="Pathwrite docs (markdown)">
+<script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5 25.5 16 16 28.5 6.5 16Z" fill="none" stroke="#5a2fd9" stroke-width="5" stroke-linejoin="round"/></svg>Pathwrite</a>
+  <button class="menu" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+  <nav id="site-nav" aria-label="Main"><a href="#insight">Why Pathwrite</a><a href="#uses">Uses</a><a href="#developers">Developers</a><a href="#demos">Demos</a><a href="#trust">Evaluate it</a><a href="#docs">Docs</a><a href="https://github.com/richardadalton/pathwrite">GitHub</a></nav>
+</div></header>
+<main id="main">
 
-<!-- ===== NAV ===== -->
-<nav class="nav">
-  <div class="container nav__inner">
-    <a href="#" class="nav__logo">
-      <span class="nav__logo-icon">&loz;</span> Pathwrite
-    </a>
-    <div class="nav__links">
-      <a href="#insight">How it works</a>
-      <a href="#compare">Compare</a>
-      <a href="#interfaces">Interfaces</a>
-      <a href="#demos">Demos</a>
-      <a href="#docs">Docs</a>
-      <a href="https://github.com/richardadalton/pathwrite" class="btn btn--sm btn--outline" target="_blank" rel="noopener">GitHub</a>
-      <a href="https://www.npmjs.com/package/@daltonr/pathwrite-core" class="btn btn--sm btn--primary" target="_blank" rel="noopener">npm</a>
-    </div>
-    <button class="nav__toggle" aria-label="Toggle navigation" onclick="document.querySelector('.nav__links').classList.toggle('nav__links--open')">&#9776;</button>
+<section class="hero"><div class="wrap">
+  <div class="pitch">
+    <h1>Build a complex workflow once. Run it in every app.</h1>
+    <p class="lead">Claims, onboarding, applications, approvals. Pathwrite keeps the steps, the rules and the saved progress in one TypeScript package that all your teams can use, whichever framework they work in.</p>
+    <div class="actions"><a class="button" href="https://github.com/richardadalton/pathwrite/blob/main/docs/getting-started/installation.md">Get started</a><a class="button plain" href="#trust">Evaluate it for your team</a></div>
+    <p class="small">For React, Vue, Angular, Svelte, Solid and React Native. Open source, under the MIT licence.</p>
   </div>
-</nav>
-
-<!-- ===== HERO ===== -->
-<header class="hero2">
-  <div class="container hero2__inner">
-    <div class="hero2__left">
-<h1 class="hero2__title">
-        Your flow logic,<br />
-        <em>independent of everything.</em>
-      </h1>
-      <p class="hero2__subtitle">
-        Most wizard libraries bury your business logic inside UI components. Pathwrite separates them: your flow is a plain TypeScript object you can develop, test, version, and share &mdash; completely independently of any framework.
-      </p>
-      <div class="hero2__actions">
-        <a href="#insight" class="btn btn--lg btn--primary">See how it works</a>
-        <a href="#compare" class="btn btn--lg btn--ghost">Why Pathwrite?</a>
+  <div class="stage" id="demo">
+    <p class="stage-title">One workflow, two screens. Answer on either, and watch the other keep up.</p>
+    <div class="screens">
+      <div class="screen">
+        <header>Claim form on a website</header>
+        <form id="claim-form" novalidate>
+          <ol id="claim-progress"></ol>
+          <div id="claim-body"><noscript><p>This demo runs the Pathwrite engine in your browser, so it needs JavaScript.</p></noscript></div>
+          <div class="claim-actions"><button class="button plain" type="button" id="claim-back" hidden>Back</button><button class="button" type="submit" id="claim-next">Next</button></div>
+        </form>
       </div>
-      <div class="hero2__install">
-        npm install @daltonr/pathwrite-core
+      <div class="screen" id="chat">
+        <header>The same claim in a chat</header>
+        <ol id="chat-log" tabindex="0" aria-label="Chat messages"></ol>
+        <div id="chat-reply"></div>
       </div>
     </div>
-    <div class="hero2__right">
-      <div id="pw-restored-banner" class="pw-demo__restored" style="display:none"></div>
-      <div id="pw-demo" class="pw-demo">
-        <div class="pw-demo__header">
-          <span>&loz;</span>
-          <span class="pw-demo__header-title">Live Pathwrite Engine &mdash; Not a Mockup</span>
-          <span class="pw-demo__header-tag" id="pw-tag">steps</span>
-        </div>
-        <div class="pw-demo__stepper" id="pw-stepper"></div>
-        <div class="pw-demo__step-label" id="pw-step-label">Loading&hellip;</div>
-        <div class="pw-demo__body" id="pw-body"></div>
-        <div class="pw-demo__nav">
-          <button class="pw-demo__btn" id="pw-prev" disabled>&larr; Back</button>
-          <div style="flex:1"></div>
-          <button class="pw-demo__btn pw-demo__btn--primary" id="pw-next">Next &rarr;</button>
-        </div>
-      </div>
-      <div style="text-align:center;margin-top:10px;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap">
-        <span style="font-size:0.78rem;color:var(--color-text-muted)">Real engine from npm &mdash; reload the browser at any time, your progress restores.</span>
-        <a href="/how-this-was-done.html" style="font-size:0.78rem;color:var(--color-text-muted)">How? &rarr;</a>
-      </div>
-    </div>
+    <div class="rule"><p>The rule for this step. Neither screen has a copy of it.</p><pre tabindex="0"><code id="rule-code"></code></pre></div>
+    <p class="note"><span id="claim-restored" hidden>Picked up where you left off. </span>This is the published engine, and nothing you type leaves this browser. Reload and your answers are still here. <a href="how-this-was-done.html">How the demo works</a></p>
   </div>
-</header>
+</div></section>
 
-<!-- ===== THREE PILLARS ===== -->
-<section class="pillars">
-  <div class="container">
-    <div class="pillars__grid">
-      <div class="pillar">
-        <div class="pillar__num">1,309</div>
-        <h3>Tests — and zero framework dependencies</h3>
-        <p>Every guard, hook, and navigation path is tested in pure Node. The engine runs identically in a browser, a test runner, and React Native.</p>
-      </div>
-      <div class="pillar">
-        <div class="pillar__num">6</div>
-        <h3>First-class framework adapters</h3>
-        <p>React, Vue, Angular, Svelte, SolidJS, and React Native. Each adapter provides an idiomatic hook, composable, or injectable — plus an optional <code>PathShell</code> UI.</p>
-      </div>
-      <div class="pillar">
-        <div class="pillar__num">1</div>
-        <h3>Flow logic that belongs to no framework</h3>
-        <p>Your <code>PathDefinition</code> is a plain TypeScript object. Package it as an npm module, version it independently, and import it into every app &mdash; web and mobile.</p>
-      </div>
-    </div>
+<section id="insight"><div class="wrap">
+  <h2>The rules of a process belong in one place</h2>
+  <p class="lead">Most multi-step forms keep their rules inside the screens. A second app then needs a second copy, and the copies drift apart. With Pathwrite the process is a package of its own, and each app only draws it.</p>
+  <div class="compare">
+    <div><h3>Rules inside each app</h3><svg viewBox="0 0 440 190" role="img" aria-label="Three apps, each with its own copy of the rules"><rect x="0" y="8" width="200" height="44" rx="8" fill="#fff" stroke="#8b84a3" stroke-width="1.5"/><text x="100.0" y="35" text-anchor="middle" style="fill:#17122b">Customer website</text><path d="M200 30H250" stroke="#8b84a3" stroke-width="1.5"/><rect x="250" y="8" width="190" height="44" rx="8" fill="#f7e9ed" stroke="#a3123a" stroke-width="1.5"/><text x="345.0" y="35" text-anchor="middle" style="fill:#7d0b2b">Its own rules</text><rect x="0" y="70" width="200" height="44" rx="8" fill="#fff" stroke="#8b84a3" stroke-width="1.5"/><text x="100.0" y="97" text-anchor="middle" style="fill:#17122b">Staff desktop app</text><path d="M200 92H250" stroke="#8b84a3" stroke-width="1.5"/><rect x="250" y="70" width="190" height="44" rx="8" fill="#f7e9ed" stroke="#a3123a" stroke-width="1.5"/><text x="345.0" y="97" text-anchor="middle" style="fill:#7d0b2b">Its own rules</text><rect x="0" y="132" width="200" height="44" rx="8" fill="#fff" stroke="#8b84a3" stroke-width="1.5"/><text x="100.0" y="159" text-anchor="middle" style="fill:#17122b">Phone app</text><path d="M200 154H250" stroke="#8b84a3" stroke-width="1.5"/><rect x="250" y="132" width="190" height="44" rx="8" fill="#f7e9ed" stroke="#a3123a" stroke-width="1.5"/><text x="345.0" y="159" text-anchor="middle" style="fill:#7d0b2b">Its own rules</text></svg><p>A change to one rule means three changes, three rounds of testing, and a time when the apps disagree.</p></div>
+    <div><h3>Rules in one package</h3><svg viewBox="0 0 440 190" role="img" aria-label="Three apps sharing one workflow package"><rect x="0" y="8" width="200" height="44" rx="8" fill="#fff" stroke="#8b84a3" stroke-width="1.5"/><text x="100.0" y="35" text-anchor="middle" style="fill:#17122b">Customer website</text><path d="M200 30C230 30 222 92 252 92" fill="none" stroke="#5a2fd9" stroke-width="2"/><rect x="0" y="70" width="200" height="44" rx="8" fill="#fff" stroke="#8b84a3" stroke-width="1.5"/><text x="100.0" y="97" text-anchor="middle" style="fill:#17122b">Staff desktop app</text><path d="M200 92C230 92 222 92 252 92" fill="none" stroke="#5a2fd9" stroke-width="2"/><rect x="0" y="132" width="200" height="44" rx="8" fill="#fff" stroke="#8b84a3" stroke-width="1.5"/><text x="100.0" y="159" text-anchor="middle" style="fill:#17122b">Phone app</text><path d="M200 154C230 154 222 92 252 92" fill="none" stroke="#5a2fd9" stroke-width="2"/><rect x="252" y="70" width="188" height="44" rx="8" fill="#5a2fd9" stroke="#5a2fd9" stroke-width="1.5"/><text x="346.0" y="97" text-anchor="middle" style="fill:#fff">claim-workflow 2.1</text></svg><p>The rule changes once and is tested once. Each app takes the new version when its team is ready.</p></div>
   </div>
-</section>
-
-<!-- ===== THE INSIGHT ===== -->
-<section class="insight" id="insight">
-  <div class="container">
-    <div class="insight__intro">
-      <h2>A flow that stands on its own</h2>
-      <p>
-        A <code>PathDefinition</code> is a plain TypeScript object &mdash; no framework imports, no component coupling, no DOM.
-        Because it has no dependencies, you get four things that are impossible when logic lives inside components.
-      </p>
-    </div>
-
-    <div class="analogy-table">
-      <div class="analogy-cell">
-        <div class="analogy-cell__arrow">&#x2609;</div>
-        <div class="analogy-cell__name">Develop independently</div>
-        <div class="analogy-cell__analogy">Your guards, conditional steps, and lifecycle hooks live in their own package. UI engineers and flow engineers work without stepping on each other.</div>
-      </div>
-      <div class="analogy-cell">
-        <div class="analogy-cell__arrow">&#x2713;</div>
-        <div class="analogy-cell__name">Test without a browser</div>
-        <div class="analogy-cell__analogy">Every navigation path, guard, and validation rule is testable with <code>new PathEngine()</code>. No DOM. No component mounting. No Playwright.</div>
-      </div>
-      <div class="analogy-cell">
-        <div class="analogy-cell__arrow">&#x2191;</div>
-        <div class="analogy-cell__name">Version independently</div>
-        <div class="analogy-cell__analogy">Ship your flow as an npm package with its own semver. Business logic changes don't force UI releases. Consumers upgrade on their schedule.</div>
-      </div>
-      <div class="analogy-cell">
-        <div class="analogy-cell__arrow">&#x2192;</div>
-        <div class="analogy-cell__name">Use in any framework</div>
-        <div class="analogy-cell__analogy">The same package imports into React, Vue, Angular, Svelte, SolidJS, and React Native. One source of truth for your checkout, onboarding, or application flow.</div>
-      </div>
-    </div>
+  <div class="gains">
+    <div><h3>Teams stop waiting for each other</h3><p>One group works on the process, another on the screens. They meet at a typed package, not in the same component.</p></div>
+    <div><h3>Rules are tested before there is a screen</h3><p>Every route through the process can be tested in Node in milliseconds, and the tests stay valid when the design changes.</p></div>
+    <div><h3>People don't lose their work</h3><p>Progress can be saved to your own server or to the device, and picked up at the same step with the same answers.</p></div>
+    <div><h3>You keep your framework choices</h3><p>A team can move from Angular to React, or add a phone app, and keep the process as it is.</p></div>
   </div>
-</section>
+</div></section>
 
-<!-- ===== COMPARISON ===== -->
-<section class="proof section" id="compare">
-  <div class="container">
-    <h2 class="section__title">How Pathwrite compares</h2>
-    <p class="section__subtitle">Each of these is good at something. Only Pathwrite does everything listed here.</p>
-
-    <div class="table-wrap">
-      <table class="compare-table">
-        <thead>
-          <tr>
-            <th></th>
-            <th class="compare-table__pw">Pathwrite</th>
-            <th>Stepperize</th>
-            <th>SurveyJS</th>
-            <th>XState</th>
-            <th>Formik / RHF</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td>Framework-agnostic core</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="n">&cross;</td></tr>
-          <tr><td>React, Vue, Angular, Svelte and Solid packages</td><td class="y">&check;</td><td class="y">&check;</td><td class="p">3 of 5</td><td class="p">4 of 5</td><td class="n">React only</td></tr>
-          <tr><td>React Native (iOS &amp; Android)</td><td class="y">Yes, with UI</td><td class="p">Logic only</td><td class="p">Third-party only</td><td class="p">Logic only</td><td class="y">&check;</td></tr>
-          <tr><td>Saving and resuming</td><td class="y">Stores included</td><td class="p">You store it</td><td class="p">You store it</td><td class="p">You store it</td><td class="n">&cross;</td></tr>
-          <tr><td>Navigation guards</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="n">&cross;</td></tr>
-          <tr><td>Field-level validation</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="n">&cross;</td><td class="y">&check;</td></tr>
-          <tr><td>Conditional steps</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="n">&cross;</td></tr>
-          <tr><td>Sub-flows that return to their parent</td><td class="y">&check;</td><td class="n">&cross;</td><td class="n">&cross;</td><td class="y">&check;</td><td class="n">&cross;</td></tr>
-          <tr><td>Ready-made UI</td><td class="y">Optional shell</td><td class="p">Unstyled parts</td><td class="y">&check;</td><td class="n">&cross;</td><td class="n">&cross;</td></tr>
-          <tr><td>Steps are your own components</td><td class="y">&check;</td><td class="y">&check;</td><td class="p">JSON questions</td><td class="y">&check;</td><td class="y">&check;</td></tr>
-          <tr><td>Testable without UI</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="p">RHF only</td></tr>
-          <tr><td>Wizard-specific API</td><td class="y">&check;</td><td class="y">&check;</td><td class="y">&check;</td><td class="n">&cross;</td><td class="n">&cross;</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="compare-note">Checked in December 2026 against Stepperize 9, SurveyJS 3, XState 5, Formik 2 and React Hook Form (RHF) 7. &ldquo;You store it&rdquo; means the library gives you the state to save, and you write the storage code.</p>
+<section class="tint" id="uses"><div class="wrap">
+  <h2>Made for processes with rules in them</h2>
+  <p class="lead">A three-field form doesn't need Pathwrite. These are the kinds of process it is designed for.</p>
+  <div class="jobs">
+    <article><h3>Insurance claims</h3><p class="need">What you ask next depends on what happened.</p><p class="how">Steps appear only when they apply, and a claim can open a smaller flow for each vehicle or injured person. <a href="https://github.com/richardadalton/pathwrite/blob/main/apps/shared-workflows/demo-workflow-insurance-claim/src/claim-path.ts">Read the rules of a full car claim</a>, or <a href="apps/vue-demos/demo-vue-insurance/dist/">fill one in</a></p></article>
+    <article><h3>Applications</h3><p class="need">Your own systems decide who is eligible.</p><p class="how">A step can wait for a service before it lets anyone past, and say why when the answer is no. <a href="apps/react-demos/demo-react-async/dist/">Try the job application</a></p></article>
+    <article><h3>Onboarding</h3><p class="need">People stop halfway and come back tomorrow.</p><p class="how">Save after each step or each change, then restore the exact place, half-finished smaller flows included. <a href="apps/react-demos/demo-react-storage/dist/">Try saved sessions</a></p></article>
+    <article><h3>Approvals and compliance</h3><p class="need">Nothing moves on until the right person agrees.</p><p class="how">The same engine runs on a server, where a guard can hold a document until it is approved and give the reason. <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/12-beyond-wizards.md#document-and-approval-lifecycles">See an approval flow</a></p></article>
   </div>
-</section>
+</div></section>
 
-<!-- ===== REACT NATIVE ===== -->
-<section class="mobile-demo section section--dark" id="mobile">
-  <div class="container">
-    <div class="mobile-demo__layout">
-      <div class="mobile-demo__text">
-        <div class="mobile-demo__highlight">@daltonr/pathwrite-react-native</div>
-        <h2>The same engine. iOS and Android.</h2>
-        <p>
-          Pathwrite has a first-class React Native adapter. The same <code>PathDefinition</code>
-          that powers your web checkout runs on iOS and Android too — guards, sub-paths,
-          persistence, and all.
-        </p>
-        <p>
-          <code>PathShell</code> adapts to native layout automatically. Or go headless with
-          <code>usePath()</code> and build your own native UI.
-        </p>
-        <p>
-          The demo to the right is a real React Native app compiled to web via Expo.
-          It runs the same engine that powers all the web demos.
-        </p>
-        <a href="/how-rn-web-works.html" style="font-size:0.9rem;color:var(--color-primary)">How this works &rarr;</a>
-      </div>
-      <div class="mobile-demo__phone">
-        <div class="phone-frame">
-          <div class="phone-frame__screen">
-            <iframe src="apps/react-native-demos/demo-rn-showcase/dist/" title="React Native showcase"></iframe>
-          </div>
-        </div>
-      </div>
-    </div>
+<section id="interfaces"><div class="wrap">
+  <h2>It doesn't have to be a web page</h2>
+  <p class="lead">The engine takes answers and reports where the process is. Anything that can do both can be the front end, so a new channel doesn't mean new rules.</p>
+  <div class="ways">
+    <div><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="13" y="4" width="22" height="40" rx="4"/><path d="M21 38h6"/></svg><h3>Phone apps</h3><p>A React Native package for iOS and Android, with a ready-made shell. <a href="apps/react-native-demos/demo-rn-showcase/dist/">Open the showcase</a></p></div>
+    <div><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h36v24H22l-9 8v-8H6z"/><path d="M14 17h20M14 24h12"/></svg><h3>Chat and text messages</h3><p>Each step becomes a question. When a rule refuses an answer, its reason is the reply. <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/12-beyond-wizards.md#conversational-and-chatbot-flows">Read the guide</a></p></div>
+    <div><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="6"/><path d="M24 4v10M24 34v10M4 24h10M34 24h10M10 10l7 7M31 31l7 7M38 10l-7 7M17 31l-7 7"/></svg><h3>AI assistants</h3><p>The assistant does the talking, and the workflow decides what is needed and allowed. An experiment so far. <a href="https://github.com/richardadalton/pathwrite/tree/main/apps/claude-connector">See the MCP connector</a></p></div>
+    <div><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="40" height="32" rx="4"/><path d="m12 18 6 6-6 6M24 30h11"/></svg><h3>Servers and consoles</h3><p>The core needs no browser, so a process can run behind an API or in a terminal. <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/12-beyond-wizards.md#server-side-orchestration">Read the guide</a></p></div>
   </div>
-</section>
+</div></section>
 
-<!-- ===== DEFINE / TEST / USE ===== -->
-<section class="section section--dark" id="artifact">
-  <div class="container">
-    <h2 class="section__title">Define once. Test without a browser. Ship to every framework.</h2>
-    <p class="section__subtitle">The same job-application flow &mdash; from pure TypeScript to headless tests to React, Vue, Angular, Svelte, SolidJS, and React Native.</p>
-
-    <div class="tabs" id="combo-tabs">
-      <div class="tabs__bar">
-        <button class="tabs__tab tabs__tab--active" data-tab="define" onclick="switchComboTab('define')">Define</button>
-        <button class="tabs__tab" data-tab="test" onclick="switchComboTab('test')">Test</button>
-        <button class="tabs__tab tabs__tab--sep" data-tab="react" onclick="switchComboTab('react')">React</button>
-        <button class="tabs__tab" data-tab="vue" onclick="switchComboTab('vue')">Vue</button>
-        <button class="tabs__tab" data-tab="angular" onclick="switchComboTab('angular')">Angular</button>
-        <button class="tabs__tab" data-tab="svelte" onclick="switchComboTab('svelte')">Svelte</button>
-        <button class="tabs__tab" data-tab="solid" onclick="switchComboTab('solid')">Solid</button>
-        <button class="tabs__tab" data-tab="rn" onclick="switchComboTab('rn')">React Native</button>
-      </div>
-
-      <!-- Define -->
-      <div class="tabs__panel tabs__panel--active" id="combo-panel-define">
-        <div class="code-block">
-          <div class="code-block__header">
-            <span class="code-block__dot code-block__dot--red"></span>
-            <span class="code-block__dot code-block__dot--yellow"></span>
-            <span class="code-block__dot code-block__dot--green"></span>
-            <span class="code-block__filename">my-app-workflows/src/job-application.ts</span>
-          </div>
-<pre><code><span class="cm">// Pure TypeScript — no React, no Vue, no Angular.</span>
+<section class="dark" id="developers"><div class="wrap">
+  <h2>What it's like to work with</h2>
+  <p class="lead">You write the steps as a typed object. The engine handles moving, checking, saving, retrying and nesting, and your components show the result.</p>
+  <div class="dev">
+    <ul>
+      <li><h3>No wizard state to manage</h3><p>Read one snapshot, and call <code>next()</code>. Errors, progress, unsaved changes and work in flight are all in it.</p></li>
+      <li><h3>Your components stay yours</h3><p>Use the ready-made <code>PathShell</code> with CSS variables, or take the hook, composable or store and draw everything yourself.</p></li>
+      <li><h3>Failure is handled</h3><p>If a service call throws, the user stays where they were with their data, and <code>retry()</code> runs that move again. If your server turns a submission down, they see the reason and can correct it.</p></li>
+      <li><h3>Small, with nothing behind it</h3><p>The core is 8.9 kB minified and gzipped. It has no dependencies.</p></li>
+      <li><h3>Works with your AI tools</h3><p>The docs are also <a href="pathwrite.md">one markdown file</a>, with an <a href="llms.txt">llms.txt</a>, for a coding assistant to read.</p></li>
+    </ul>
+    <div><div role="tablist" aria-label="One workflow in each framework"><button role="tab" id="tab-define" aria-controls="panel-define" aria-selected="true">Workflow</button><button role="tab" id="tab-test" aria-controls="panel-test" aria-selected="false" tabindex=-1>Test</button><button role="tab" id="tab-react" aria-controls="panel-react" aria-selected="false" tabindex=-1>React</button><button role="tab" id="tab-vue" aria-controls="panel-vue" aria-selected="false" tabindex=-1>Vue</button><button role="tab" id="tab-angular" aria-controls="panel-angular" aria-selected="false" tabindex=-1>Angular</button><button role="tab" id="tab-svelte" aria-controls="panel-svelte" aria-selected="false" tabindex=-1>Svelte</button><button role="tab" id="tab-solid" aria-controls="panel-solid" aria-selected="false" tabindex=-1>Solid</button><button role="tab" id="tab-rn" aria-controls="panel-rn" aria-selected="false" tabindex=-1>React Native</button></div>
+<div role="tabpanel" id="panel-define" aria-labelledby="tab-define"><p class="file">my-app-workflows/src/job-application.ts</p>
+<pre tabindex="0"><code><span class="cm">// Pure TypeScript — no React, no Vue, no Angular.</span>
 <span class="cm">// This file is the entire workflow. Ship it as its own npm package.</span>
 <span class="kw">import type</span> { PathDefinition } <span class="kw">from</span> <span class="str">"@daltonr/pathwrite-core"</span>;
 
@@ -528,20 +135,9 @@
     ],
   } <span class="kw">satisfies</span> PathDefinition&lt;<span class="type">ApplicationData</span>&gt;;
 }</code></pre>
-        </div>
-        <p class="code-caption">Guards, async conditions, and lifecycle hooks &mdash; all plain TypeScript. Zero UI coupling.</p>
-      </div>
-
-      <!-- Test -->
-      <div class="tabs__panel" id="combo-panel-test">
-        <div class="code-block">
-          <div class="code-block__header">
-            <span class="code-block__dot code-block__dot--red"></span>
-            <span class="code-block__dot code-block__dot--yellow"></span>
-            <span class="code-block__dot code-block__dot--green"></span>
-            <span class="code-block__filename">my-app-workflows/test/job-application.test.ts</span>
-          </div>
-<pre><code><span class="cm">// No framework. No DOM. No component mounting.</span>
+<p class="caption">The whole workflow, in plain TypeScript. The services are passed in, so tests can use fakes and each app its own.</p></div>
+<div role="tabpanel" id="panel-test" aria-labelledby="tab-test" hidden><p class="file">my-app-workflows/test/job-application.test.ts</p>
+<pre tabindex="0"><code><span class="cm">// No framework. No DOM. No component mounting.</span>
 <span class="cm">// Every guard, route, and conditional step is testable as pure logic.</span>
 <span class="kw">import</span> { PathEngine } <span class="kw">from</span> <span class="str">"@daltonr/pathwrite-core"</span>;
 <span class="cm">// relative import — these tests live inside the my-app-workflows package itself</span>
@@ -568,20 +164,9 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
   <span class="kw">await</span> engine.next(); <span class="kw">await</span> engine.next(); <span class="kw">await</span> engine.next();
   expect(engine.snapshot()?.stepId).toBe(<span class="str">"review"</span>); <span class="cm">// cover-letter was skipped</span>
 });</code></pre>
-        </div>
-        <p class="code-caption">CI runs these in milliseconds. No browser, no Playwright, no mounted components.</p>
-      </div>
-
-      <!-- React -->
-      <div class="tabs__panel" id="combo-panel-react">
-        <div class="code-block">
-          <div class="code-block__header">
-            <span class="code-block__dot code-block__dot--red"></span>
-            <span class="code-block__dot code-block__dot--yellow"></span>
-            <span class="code-block__dot code-block__dot--green"></span>
-            <span class="code-block__filename">my-react-app/JobApplication.tsx</span>
-          </div>
-<pre><code><span class="kw">import</span> { PathShell } <span class="kw">from</span> <span class="str">"@daltonr/pathwrite-react"</span>;
+<p class="caption">These run in Node, with no browser and no mounted components.</p></div>
+<div role="tabpanel" id="panel-react" aria-labelledby="tab-react" hidden><p class="file">my-react-app/JobApplication.tsx</p>
+<pre tabindex="0"><code><span class="kw">import</span> { PathShell } <span class="kw">from</span> <span class="str">"@daltonr/pathwrite-react"</span>;
 <span class="kw">import</span> { createApplicationPath } <span class="kw">from</span> <span class="str">"my-app-workflows"</span>; <span class="cm">// &#x2190; shared package</span>
 <span class="kw">import</span> { apiServices } <span class="kw">from</span> <span class="str">"./services"</span>;
 
@@ -601,20 +186,9 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
     /&gt;
   );
 }</code></pre>
-        </div>
-        <p class="code-caption">The workflow logic stays in <code>my-app-workflows</code>. This file is UI only.</p>
-      </div>
-
-      <!-- Vue -->
-      <div class="tabs__panel" id="combo-panel-vue">
-        <div class="code-block">
-          <div class="code-block__header">
-            <span class="code-block__dot code-block__dot--red"></span>
-            <span class="code-block__dot code-block__dot--yellow"></span>
-            <span class="code-block__dot code-block__dot--green"></span>
-            <span class="code-block__filename">my-vue-app/JobApplication.vue</span>
-          </div>
-<pre><code>&lt;<span class="tag">script setup</span>&gt;
+<p class="caption">The workflow logic stays in <code>my-app-workflows</code>. This file is UI only.</p></div>
+<div role="tabpanel" id="panel-vue" aria-labelledby="tab-vue" hidden><p class="file">my-vue-app/JobApplication.vue</p>
+<pre tabindex="0"><code>&lt;<span class="tag">script setup</span>&gt;
 <span class="kw">import</span> { PathShell } <span class="kw">from</span> <span class="str">"@daltonr/pathwrite-vue"</span>;
 <span class="kw">import</span> { createApplicationPath } <span class="kw">from</span> <span class="str">"my-app-workflows"</span>; <span class="cm">// &#x2190; shared package</span>
 <span class="kw">import</span> { apiServices } <span class="kw">from</span> <span class="str">"./services"</span>;
@@ -631,20 +205,9 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
     &lt;<span class="tag">template</span> <span class="attr">#job-application:review</span>&gt;&lt;<span class="tag">ReviewStep</span> /&gt;&lt;/<span class="tag">template</span>&gt;
   &lt;/<span class="tag">PathShell</span>&gt;
 &lt;/<span class="tag">template</span>&gt;</code></pre>
-        </div>
-        <p class="code-caption">Same workflow package import. Vue-idiomatic slot syntax replaces JSX &mdash; the business logic is unchanged.</p>
-      </div>
-
-      <!-- Angular -->
-      <div class="tabs__panel" id="combo-panel-angular">
-        <div class="code-block">
-          <div class="code-block__header">
-            <span class="code-block__dot code-block__dot--red"></span>
-            <span class="code-block__dot code-block__dot--yellow"></span>
-            <span class="code-block__dot code-block__dot--green"></span>
-            <span class="code-block__filename">my-ng-app/job-application.component.ts + .html</span>
-          </div>
-<pre><code><span class="cm">// job-application.component.ts</span>
+<p class="caption">Same workflow package import. Vue-idiomatic slot syntax replaces JSX &mdash; the business logic is unchanged.</p></div>
+<div role="tabpanel" id="panel-angular" aria-labelledby="tab-angular" hidden><p class="file">my-ng-app/job-application.component.ts + .html</p>
+<pre tabindex="0"><code><span class="cm">// job-application.component.ts</span>
 <span class="kw">import</span> { createApplicationPath } <span class="kw">from</span> <span class="str">"my-app-workflows"</span>; <span class="cm">// &#x2190; shared package</span>
 <span class="kw">import</span> { ApiServices } <span class="kw">from</span> <span class="str">"./api.service"</span>;
 
@@ -661,20 +224,9 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
   &lt;<span class="tag">ng-template</span> <span class="attr">pwStep</span>="job-application:cover-letter"&gt;&lt;<span class="tag">app-cover-letter-step</span> /&gt;&lt;/<span class="tag">ng-template</span>&gt;
   &lt;<span class="tag">ng-template</span> <span class="attr">pwStep</span>="job-application:review"&gt;&lt;<span class="tag">app-review-step</span> /&gt;&lt;/<span class="tag">ng-template</span>&gt;
 &lt;/<span class="tag">pw-shell</span>&gt;</code></pre>
-        </div>
-        <p class="code-caption">Angular DI injects real services at runtime. The workflow package never imports Angular.</p>
-      </div>
-
-      <!-- Svelte -->
-      <div class="tabs__panel" id="combo-panel-svelte">
-        <div class="code-block">
-          <div class="code-block__header">
-            <span class="code-block__dot code-block__dot--red"></span>
-            <span class="code-block__dot code-block__dot--yellow"></span>
-            <span class="code-block__dot code-block__dot--green"></span>
-            <span class="code-block__filename">my-svelte-app/JobApplication.svelte</span>
-          </div>
-<pre><code>&lt;<span class="tag">script</span>&gt;
+<p class="caption">Angular DI injects real services at runtime. The workflow package never imports Angular.</p></div>
+<div role="tabpanel" id="panel-svelte" aria-labelledby="tab-svelte" hidden><p class="file">my-svelte-app/JobApplication.svelte</p>
+<pre tabindex="0"><code>&lt;<span class="tag">script</span>&gt;
   <span class="kw">import</span> { PathShell } <span class="kw">from</span> <span class="str">"@daltonr/pathwrite-svelte"</span>;
   <span class="kw">import</span> { createApplicationPath } <span class="kw">from</span> <span class="str">"my-app-workflows"</span>; <span class="cm">// &#x2190; shared package</span>
   <span class="kw">import</span> { apiServices } <span class="kw">from</span> <span class="str">"./services"</span>;
@@ -693,20 +245,9 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
     <span class="str">"job-application:review"</span>:       ReviewStep,
   }}
 /&gt;</code></pre>
-        </div>
-        <p class="code-caption">Step components are passed as a <code>steps</code> record, exactly as in React and Solid. The workflow import is identical to every other framework.</p>
-      </div>
-
-      <!-- Solid -->
-      <div class="tabs__panel" id="combo-panel-solid">
-        <div class="code-block">
-          <div class="code-block__header">
-            <span class="code-block__dot code-block__dot--red"></span>
-            <span class="code-block__dot code-block__dot--yellow"></span>
-            <span class="code-block__dot code-block__dot--green"></span>
-            <span class="code-block__filename">my-solid-app/JobApplication.tsx</span>
-          </div>
-<pre><code><span class="kw">import</span> { PathShell } <span class="kw">from</span> <span class="str">"@daltonr/pathwrite-solid"</span>;
+<p class="caption">Step components are passed as a <code>steps</code> record, exactly as in React and Solid. The workflow import is identical to every other framework.</p></div>
+<div role="tabpanel" id="panel-solid" aria-labelledby="tab-solid" hidden><p class="file">my-solid-app/JobApplication.tsx</p>
+<pre tabindex="0"><code><span class="kw">import</span> { PathShell } <span class="kw">from</span> <span class="str">"@daltonr/pathwrite-solid"</span>;
 <span class="kw">import</span> { createApplicationPath } <span class="kw">from</span> <span class="str">"my-app-workflows"</span>; <span class="cm">// &#x2190; shared package</span>
 <span class="kw">import</span> { apiServices } <span class="kw">from</span> <span class="str">"./services"</span>;
 
@@ -726,20 +267,9 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
     /&gt;
   );
 }</code></pre>
-        </div>
-        <p class="code-caption">Same workflow package import. Steps take render functions &mdash; Solid's fine-grained reactivity handles updates without re-rendering the whole component.</p>
-      </div>
-
-      <!-- React Native -->
-      <div class="tabs__panel" id="combo-panel-rn">
-        <div class="code-block">
-          <div class="code-block__header">
-            <span class="code-block__dot code-block__dot--red"></span>
-            <span class="code-block__dot code-block__dot--yellow"></span>
-            <span class="code-block__dot code-block__dot--green"></span>
-            <span class="code-block__filename">my-rn-app/JobApplication.tsx</span>
-          </div>
-<pre><code><span class="cm">// The only difference from the React web version is this import.</span>
+<p class="caption">Same workflow package import. Steps take render functions &mdash; Solid's fine-grained reactivity handles updates without re-rendering the whole component.</p></div>
+<div role="tabpanel" id="panel-rn" aria-labelledby="tab-rn" hidden><p class="file">my-rn-app/JobApplication.tsx</p>
+<pre tabindex="0"><code><span class="cm">// The shell comes from the React Native package. The step components are native.</span>
 <span class="kw">import</span> { PathShell } <span class="kw">from</span> <span class="str">"@daltonr/pathwrite-react-native"</span>;
 <span class="kw">import</span> { createApplicationPath } <span class="kw">from</span> <span class="str">"my-app-workflows"</span>; <span class="cm">// &#x2190; same shared package</span>
 <span class="kw">import</span> { apiServices } <span class="kw">from</span> <span class="str">"./services"</span>;
@@ -760,544 +290,114 @@ it(<span class="str">"skips cover letter for non-engineering roles"</span>, <spa
     /&gt;
   );
 }</code></pre>
-        </div>
-        <p class="code-caption">Same workflow, same tests, iOS and Android. See it running live below.</p>
-      </div>
-
-    </div>
+<p class="caption">The same workflow package, on iOS and Android.</p></div>
+</div>
   </div>
-</section>
+</div></section>
 
-<!-- ===== OTHER INTERFACES ===== -->
-<section class="section" id="interfaces">
-  <div class="container">
-    <h2 class="section__title">It doesn't have to be a web page.</h2>
-    <p class="section__subtitle">The engine is headless: it takes answers and reports where the flow is. Anything that can do both can be the interface, and the rules stay in your <code>PathDefinition</code>.</p>
+<section id="demos"><div class="wrap">
+  <h2>Try it in your framework</h2>
+  <p class="lead">Eight demos, each built with every web package. They all run in the browser. For phones, open the <a href="apps/react-native-demos/demo-rn-showcase/dist/">React Native showcase</a>, shown here <a href="how-rn-web-works.html">through react-native-web</a>.</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="Demos by framework"><table><thead><tr><th scope="col">Demo</th><th scope="col" colspan="5">Open it in</th></tr></thead><tbody>
+<tr><th scope="row">Employee onboarding wizard<small>Validation on each field, and a review step</small></th><td><a href="apps/react-demos/demo-react-wizard/dist/" aria-label="Employee onboarding wizard, in React">React</a></td><td><a href="apps/vue-demos/demo-vue-wizard/dist/" aria-label="Employee onboarding wizard, in Vue">Vue</a></td><td><a href="apps/angular-demos/demo-angular-wizard/dist/" aria-label="Employee onboarding wizard, in Angular">Angular</a></td><td><a href="apps/svelte-demos/demo-svelte-wizard/dist/" aria-label="Employee onboarding wizard, in Svelte">Svelte</a></td><td><a href="apps/solid-demos/demo-solid-wizard/dist/" aria-label="Employee onboarding wizard, in Solid">Solid</a></td></tr>
+<tr><th scope="row">Job application<small>One workflow package in every app, with eligibility checked by a service</small></th><td><a href="apps/react-demos/demo-react-async/dist/" aria-label="Job application, in React">React</a></td><td><a href="apps/vue-demos/demo-vue-async/dist/" aria-label="Job application, in Vue">Vue</a></td><td><a href="apps/angular-demos/demo-angular-async/dist/" aria-label="Job application, in Angular">Angular</a></td><td><a href="apps/svelte-demos/demo-svelte-async/dist/" aria-label="Job application, in Svelte">Svelte</a></td><td><a href="apps/solid-demos/demo-solid-async/dist/" aria-label="Job application, in Solid">Solid</a></td></tr>
+<tr><th scope="row">Steps that depend on an answer<small>A different form for each choice</small></th><td><a href="apps/react-demos/demo-react-stepchoice/dist/" aria-label="Steps that depend on an answer, in React">React</a></td><td><a href="apps/vue-demos/demo-vue-stepchoice/dist/" aria-label="Steps that depend on an answer, in Vue">Vue</a></td><td><a href="apps/angular-demos/demo-angular-stepchoice/dist/" aria-label="Steps that depend on an answer, in Angular">Angular</a></td><td><a href="apps/svelte-demos/demo-svelte-stepchoice/dist/" aria-label="Steps that depend on an answer, in Svelte">Svelte</a></td><td><a href="apps/solid-demos/demo-solid-stepchoice/dist/" aria-label="Steps that depend on an answer, in Solid">Solid</a></td></tr>
+<tr><th scope="row">Steps that are skipped<small>Progress follows the steps that apply</small></th><td><a href="apps/react-demos/demo-react-skip/dist/" aria-label="Steps that are skipped, in React">React</a></td><td><a href="apps/vue-demos/demo-vue-skip/dist/" aria-label="Steps that are skipped, in Vue">Vue</a></td><td><a href="apps/angular-demos/demo-angular-skip/dist/" aria-label="Steps that are skipped, in Angular">Angular</a></td><td><a href="apps/svelte-demos/demo-svelte-skip/dist/" aria-label="Steps that are skipped, in Svelte">Svelte</a></td><td><a href="apps/solid-demos/demo-solid-skip/dist/" aria-label="Steps that are skipped, in Solid">Solid</a></td></tr>
+<tr><th scope="row">A flow inside a flow<small>It finishes, and the parent carries on</small></th><td><a href="apps/react-demos/demo-react-subwizard/dist/" aria-label="A flow inside a flow, in React">React</a></td><td><a href="apps/vue-demos/demo-vue-subwizard/dist/" aria-label="A flow inside a flow, in Vue">Vue</a></td><td><a href="apps/angular-demos/demo-angular-subwizard/dist/" aria-label="A flow inside a flow, in Angular">Angular</a></td><td><a href="apps/svelte-demos/demo-svelte-subwizard/dist/" aria-label="A flow inside a flow, in Svelte">Svelte</a></td><td><a href="apps/solid-demos/demo-solid-subwizard/dist/" aria-label="A flow inside a flow, in Solid">Solid</a></td></tr>
+<tr><th scope="row">Saved sessions<small>Save, resume, and ask before discarding</small></th><td><a href="apps/react-demos/demo-react-storage/dist/" aria-label="Saved sessions, in React">React</a></td><td><a href="apps/vue-demos/demo-vue-storage/dist/" aria-label="Saved sessions, in Vue">Vue</a></td><td><a href="apps/angular-demos/demo-angular-storage/dist/" aria-label="Saved sessions, in Angular">Angular</a></td><td><a href="apps/svelte-demos/demo-svelte-storage/dist/" aria-label="Saved sessions, in Svelte">Svelte</a></td><td><a href="apps/solid-demos/demo-solid-storage/dist/" aria-label="Saved sessions, in Solid">Solid</a></td></tr>
+<tr><th scope="row">Tabs inside a wizard<small>A tabbed form as one step of a longer flow</small></th><td><a href="apps/react-demos/demo-react-nested/dist/" aria-label="Tabs inside a wizard, in React">React</a></td><td><a href="apps/vue-demos/demo-vue-nested/dist/" aria-label="Tabs inside a wizard, in Vue">Vue</a></td><td><a href="apps/angular-demos/demo-angular-nested/dist/" aria-label="Tabs inside a wizard, in Angular">Angular</a></td><td><a href="apps/svelte-demos/demo-svelte-nested/dist/" aria-label="Tabs inside a wizard, in Svelte">Svelte</a></td><td><a href="apps/solid-demos/demo-solid-nested/dist/" aria-label="Tabs inside a wizard, in Solid">Solid</a></td></tr>
+<tr><th scope="row">A single form<small>The same rules and error handling, without steps</small></th><td><a href="apps/react-demos/demo-react-form/dist/" aria-label="A single form, in React">React</a></td><td><a href="apps/vue-demos/demo-vue-form/dist/" aria-label="A single form, in Vue">Vue</a></td><td><a href="apps/angular-demos/demo-angular-form/dist/" aria-label="A single form, in Angular">Angular</a></td><td><a href="apps/svelte-demos/demo-svelte-form/dist/" aria-label="A single form, in Svelte">Svelte</a></td><td><a href="apps/solid-demos/demo-solid-form/dist/" aria-label="A single form, in Solid">Solid</a></td></tr>
+</tbody></table></div>
+</div></section>
 
-    <div class="interfaces__grid">
-      <div class="pillar interfaces__card" style="--accent:#34d399">
-        <svg class="flow flow--small" viewBox="0 0 200 110" aria-hidden="true"><rect x="12" y="3" width="176" height="104" rx="7" fill="#000" stroke="#4a4a60"/><path d="M12 19V10a7 7 0 0 1 7-7H181a7 7 0 0 1 7 7V19Z" fill="#2a2a3a"/><circle cx="22" cy="11" r="2.8" fill="#ef4444"/><circle cx="31" cy="11" r="2.8" fill="#eab308"/><circle cx="40" cy="11" r="2.8" fill="#22c55e"/><g class="flow__console"><text x="20" y="37">Email: <tspan fill="#e4e4ed">ada</tspan></text><text x="20" y="53" fill="#f87171">! Enter a valid email address.</text><text x="20" y="75">Email: <tspan fill="#e4e4ed">ada@example.com</tspan></text><text x="20" y="91">Plan (free or team):</text></g><rect class="flow__cursor" x="125" y="83" width="5.5" height="10"/></svg>
-        <h3>Console</h3>
-        <p>Ask for each step's fields in a terminal, and print whatever the path refuses. It takes only a few lines of code and the core package.</p>
-      </div>
-      <div class="pillar interfaces__card" style="--accent:#fbbf24">
-        <svg class="flow flow--small" viewBox="0 0 200 110" aria-hidden="true"><path class="flow__card" d="M40 8H112a9 9 0 0 1 9 9V29a9 9 0 0 1-9 9H46l-11 8V17a9 9 0 0 1 9-9Z"/><path class="flow__text" d="M49 23h56"/><path class="flow__bubble" d="M98 44H156a9 9 0 0 1 9 9V77l-11-7H98a9 9 0 0 1-9-9V53a9 9 0 0 1 9-9Z"/><path d="M104 57h44" stroke="var(--color-code-bg)" stroke-width="4"/><path class="flow__card" d="M44 74H88a9 9 0 0 1 9 9V89a9 9 0 0 1-9 9H46l-11 8V83a9 9 0 0 1 9-9Z"/><g class="flow__dot"><circle cx="54" cy="86" r="3"/><circle cx="66" cy="86" r="3"/><circle cx="78" cy="86" r="3"/></g></svg>
-        <h3>Chatbot</h3>
-        <p>Each step becomes a question, and each reply becomes data. When a guard refuses an answer, its reason is the bot's next message.</p>
-        <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/12-beyond-wizards.md#conversational-and-chatbot-flows" class="interfaces__link" target="_blank" rel="noopener">Conversational flows guide &rarr;</a>
-      </div>
-      <div class="pillar interfaces__card" style="--accent:#a78bfa">
-        <svg class="flow flow--small" viewBox="0 0 200 110" aria-hidden="true"><path class="flow__line--on" d="M72 48H116"/><path class="flow__line--on" d="M116 64H72"/><path class="flow__arrow" d="M110 42l7 6-7 6M78 58l-7 6 7 6"/><circle class="flow__halo" cx="42" cy="56" r="30"/><path class="flow__button" d="M42 34C44 49 49 54 64 56C49 58 44 63 42 78C40 63 35 58 20 56C35 54 40 49 42 34Z"/><rect class="flow__box" x="126" y="6" width="52" height="98" rx="12"/><path class="flow__line--on" d="M152 25V55"/><path class="flow__line" d="M152 55V85"/><circle class="flow__node flow__node--done" cx="152" cy="25" r="10"/><path class="flow__tick" d="M147 25l4 4 7-8"/><circle class="flow__node flow__node--now" cx="152" cy="55" r="10"/><circle class="flow__dot" cx="152" cy="55" r="4"/><circle class="flow__node" cx="152" cy="85" r="10"/></svg>
-        <h3>AI assistant, over MCP</h3>
-        <p>Deploy your workflow as an MCP server, and people can work through it in conversation with their AI assistant. The assistant does the talking. The path decides what is needed, what is allowed and when it is finished.</p>
-      </div>
-      <div class="pillar interfaces__card" style="--accent:#60a5fa">
-        <svg class="flow flow--small" viewBox="0 0 200 110" aria-hidden="true"><path class="flow__line--on" d="M38 90H100M38 52V78M100 52V78"/><path class="flow__line" d="M100 90H162M162 52V78"/><path class="flow__cube" d="M27 13c3-3 6-3 8 0l4 6c1 2 1 4-1 6l-3 2c2 4 5 7 9 9l2-3c2-2 4-2 6-1l6 4c3 2 3 5 0 8-4 4-9 4-15 1-9-4-15-11-18-19-2-5-2-9 2-13Z" transform="translate(-4 -2)"/><rect class="flow__card" x="74" y="8" width="52" height="38" rx="5"/><path class="flow__line" d="M74 18H126"/><path class="flow__text" d="M83 27h26"/><rect class="flow__button" x="103" y="34" width="16" height="7" rx="2"/><path class="flow__bubble" d="M147 10H177a7 7 0 0 1 7 7V31a7 7 0 0 1-7 7H156l-9 8V38a7 7 0 0 1-7-7V17a7 7 0 0 1 7-7Z"/><path d="M151 20h22M151 28h13" stroke="var(--color-code-bg)" stroke-width="3.5"/><circle class="flow__node flow__node--done" cx="38" cy="90" r="10"/><path class="flow__tick" d="M33 90l4 4 7-8"/><circle class="flow__node flow__node--now" cx="100" cy="90" r="10"/><circle class="flow__dot" cx="100" cy="90" r="4"/><circle class="flow__node" cx="162" cy="90" r="10"/></svg>
-        <h3>Multiple UIs</h3>
-        <p>Start an insurance claim by phone, continue it online, and reply to a text with the last detail. Each is another interface to the same workflow, with the same rules and the same saved answers.</p>
-      </div>
-    </div>
+<section class="tint" id="compare"><div class="wrap">
+  <h2>How it compares</h2>
+  <p class="lead">These are good libraries that solve different parts of the problem. If your app is React only and has one form, React Hook Form may be all you need. If you want non-developers to edit the questions, look at SurveyJS.</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="Comparison with other libraries"><table><thead><tr><th scope="col"><span hidden>Feature</span></th><th scope="col" class=ours>Pathwrite</th><th scope="col">Stepperize</th><th scope="col">SurveyJS</th><th scope="col">XState</th><th scope="col">Formik / RHF</th></tr></thead><tbody><tr><th scope="row">Framework-agnostic core</th><td class=ours>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+<tr><th scope="row">React, Vue, Angular, Svelte and Solid packages</th><td class=ours>Yes</td><td>Yes</td><td>3 of 5</td><td>4 of 5</td><td>React only</td></tr>
+<tr><th scope="row">React Native (iOS &amp; Android)</th><td class=ours>Yes, with UI</td><td>Logic only</td><td>Third-party only</td><td>Logic only</td><td>Yes</td></tr>
+<tr><th scope="row">Saving and resuming</th><td class=ours>Stores included</td><td>You store it</td><td>You store it</td><td>You store it</td><td>No</td></tr>
+<tr><th scope="row">Navigation guards</th><td class=ours>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+<tr><th scope="row">Field-level validation</th><td class=ours>Yes</td><td>Yes</td><td>Yes</td><td>No</td><td>Yes</td></tr>
+<tr><th scope="row">Conditional steps</th><td class=ours>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+<tr><th scope="row">Sub-flows that return to their parent</th><td class=ours>Yes</td><td>No</td><td>No</td><td>Yes</td><td>No</td></tr>
+<tr><th scope="row">Ready-made UI</th><td class=ours>Optional shell</td><td>Unstyled parts</td><td>Yes</td><td>No</td><td>No</td></tr>
+<tr><th scope="row">Steps are your own components</th><td class=ours>Yes</td><td>Yes</td><td>JSON questions</td><td>Yes</td><td>Yes</td></tr>
+<tr><th scope="row">Testable without UI</th><td class=ours>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>RHF only</td></tr>
+<tr><th scope="row">Wizard-specific API</th><td class=ours>Yes</td><td>Yes</td><td>Yes</td><td>No</td><td>No</td></tr>
+</tbody></table></div>
+  <p class="foot">Checked in December 2026 against Stepperize 9, SurveyJS 3, XState 5, Formik 2 and React Hook Form (RHF) 7. &ldquo;You store it&rdquo; means the library gives you the state to save, and you write the storage code.</p>
+</div></section>
+
+<section id="trust"><div class="wrap">
+  <h2>Questions to settle before you depend on it</h2>
+  <p class="lead">Straight answers for whoever has to approve it.</p>
+  <div class="answers">
+    <div><h3>How mature is it?</h3><p><strong>It is young.</strong> The first release was in March 2026, and the current version is 0.19.0. Until 1.0, a new minor version can change how something works. Each change is listed in the <a href="https://github.com/richardadalton/pathwrite/blob/main/packages/core/CHANGELOG.md">changelog</a>, with what to do about it.</p></div>
+    <div><h3>Where does our data go?</h3><p><strong>Only where you send it.</strong> The engine runs inside your app, with no account, no hosted service and no tracking. Saving is off until you turn it on, and goes to the browser, the device or an address of yours.</p></div>
+    <div><h3>What does it bring into our supply chain?</h3><p><strong>Nothing from anyone else.</strong> The core has no dependencies. The other packages depend only on the core, and expect the framework you already use.</p></div>
+    <div><h3>How is it tested?</h3><p>Every change runs the full suite, including generated sequences of moves that check each framework package shows exactly what the engine says. Each package is also packed, installed and loaded as you would install it. <a href="https://github.com/richardadalton/pathwrite/actions">See the runs</a></p></div>
+    <div><h3>Which versions does it support?</h3>
+      <dl class="versions"><div><dt>React</dt><dd>18 and later</dd></div><div><dt>Vue</dt><dd>3.3 and later</dd></div><div><dt>Angular</dt><dd>17 to 22</dd></div><div><dt>Svelte</dt><dd>5 and later</dd></div><div><dt>Solid</dt><dd>1.8 and later 1.x</dd></div><div><dt>React Native</dt><dd>0.72 and later</dd></div></dl></div>
+    <div><h3>Who is behind it, and what if they stop?</h3><p>Devjoy Ltd, with one maintainer. The licence is MIT, so you can fork it and carry on. Your workflows are plain TypeScript in your own repository. The <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/annotated_code/README.md">code book</a> explains how the engine works, for anyone who has to take it over. Questions and bugs go to <a href="https://github.com/richardadalton/pathwrite/issues">GitHub issues</a>.</p></div>
+    <div><h3>Is it accessible?</h3><p>The ready-made web shells work from the keyboard, move focus to each new step, and announce errors and progress to screen readers. The project has not had an independent accessibility audit, and your own step content needs its own checks.</p></div>
+    <div><h3>What is missing?</h3><p>There is no written security policy, no private route for reporting a vulnerability, and no published date for 1.0. If your approval depends on one of these, <a href="https://github.com/richardadalton/pathwrite/issues">say so in an issue</a>.</p></div>
   </div>
-</section>
+</div></section>
 
-<!-- ===== DEMOS ===== -->
-<section class="section section--dark" id="demos">
-  <div class="container">
-    <h2 class="section__title">Live demos</h2>
-    <p class="section__subtitle">Every demo, built with each of the five web adapters.</p>
+<section class="tint" id="next"><div class="wrap next">
+  <div><h2>New in 0.19</h2><p class="lead">More care for people who use a keyboard, another language or a bad connection. <a href="https://github.com/richardadalton/pathwrite/blob/main/packages/core/CHANGELOG.md">All the changes</a></p></div>
+  <ul>
+    <li><strong>Every word can be translated</strong>One <code>labels</code> option covers all the text a shell writes.</li>
+    <li><strong>Better with a keyboard or screen reader</strong>Focus moves to each new step, and errors and progress are announced.</li>
+    <li><strong>Your server can turn a submission down</strong>The user sees the reason, goes back and corrects it.</li>
+    <li><strong>An outage doesn't cost a saved draft</strong>If saved work can't be loaded, your app decides what happens next.</li>
+    <li><strong>Saved answers can expire</strong>Set how long a service's answer is reused before it is asked again.</li>
+    <li><strong>Smaller flows restore themselves</strong>List them on the main path, and a half-finished one reopens where it was.</li>
+  </ul>
+</div></section>
 
-    <div class="demo-grid" style="max-width:960px;margin:0 auto">
-      <div class="demo-card" style="--accent:#a78bfa">
-        <svg class="flow" viewBox="0 0 400 130" aria-hidden="true"><path class="flow__line flow__line--on" d="M60 65H250"/><path class="flow__line" d="M250 65H340"/><circle class="flow__node flow__node--done" cx="60" cy="65" r="14"/><path class="flow__tick" d="M55 65l4 4 7-8"/><circle class="flow__node flow__node--done" cx="155" cy="65" r="14"/><path class="flow__tick" d="M150 65l4 4 7-8"/><circle class="flow__halo" cx="247" cy="65" r="22"/><circle class="flow__node flow__node--now" cx="247" cy="65" r="14"/><circle class="flow__dot" cx="247" cy="65" r="4.5"/><circle class="flow__node" cx="340" cy="65" r="14"/></svg>
-        <h3 class="demo-card__title">Linear Wizard</h3>
-        <p class="demo-card__desc">Guards, per-field validation, lifecycle hooks, and a review step.</p>
-        <div class="demo-card__links">
-          <a href="apps/react-demos/demo-react-wizard/dist/" class="demo-pill demo-pill--react" target="_blank" rel="noopener">React</a>
-          <a href="apps/vue-demos/demo-vue-wizard/dist/" class="demo-pill demo-pill--vue" target="_blank" rel="noopener">Vue</a>
-          <a href="apps/angular-demos/demo-angular-wizard/dist/" class="demo-pill demo-pill--angular" target="_blank" rel="noopener">Angular</a>
-          <a href="apps/svelte-demos/demo-svelte-wizard/dist/" class="demo-pill demo-pill--svelte" target="_blank" rel="noopener">Svelte</a>
-          <a href="apps/solid-demos/demo-solid-wizard/dist/" class="demo-pill demo-pill--solid" target="_blank" rel="noopener">Solid</a>
-        </div>
-      </div>
-
-      <div class="demo-card" style="--accent:#22d3ee">
-        <svg class="flow" viewBox="0 0 400 130" aria-hidden="true"><path class="flow__line flow__line--on" d="M60 78H155"/><path class="flow__line flow__line--off" d="M155 78H340"/><path class="flow__line flow__line--on" d="M155 78C180 12 315 12 340 78"/><circle class="flow__node flow__node--done" cx="60" cy="78" r="14"/><path class="flow__tick" d="M55 78l4 4 7-8"/><circle class="flow__node flow__node--done" cx="155" cy="78" r="14"/><path class="flow__tick" d="M150 78l4 4 7-8"/><circle class="flow__node flow__node--off" cx="247" cy="78" r="14"/><circle class="flow__halo" cx="340" cy="78" r="22"/><circle class="flow__node flow__node--now" cx="340" cy="78" r="14"/><circle class="flow__dot" cx="340" cy="78" r="4.5"/></svg>
-        <h3 class="demo-card__title">Conditional Steps</h3>
-        <p class="demo-card__desc">Steps dynamically skipped based on user choices. Stepper updates automatically.</p>
-        <div class="demo-card__links">
-          <a href="apps/react-demos/demo-react-skip/dist/" class="demo-pill demo-pill--react" target="_blank" rel="noopener">React</a>
-          <a href="apps/vue-demos/demo-vue-skip/dist/" class="demo-pill demo-pill--vue" target="_blank" rel="noopener">Vue</a>
-          <a href="apps/angular-demos/demo-angular-skip/dist/" class="demo-pill demo-pill--angular" target="_blank" rel="noopener">Angular</a>
-          <a href="apps/svelte-demos/demo-svelte-skip/dist/" class="demo-pill demo-pill--svelte" target="_blank" rel="noopener">Svelte</a>
-          <a href="apps/solid-demos/demo-solid-skip/dist/" class="demo-pill demo-pill--solid" target="_blank" rel="noopener">Solid</a>
-        </div>
-      </div>
-
-      <div class="demo-card" style="--accent:#34d399">
-        <svg class="flow" viewBox="0 0 400 130" aria-hidden="true"><path class="flow__line flow__line--on" d="M70 32H200"/><path class="flow__line" d="M200 32H330"/><rect class="flow__box" x="105" y="72" width="190" height="46" rx="12"/><path class="flow__line flow__line--on" d="M200 32C150 44 135 60 135 95"/><path class="flow__line flow__line--on" d="M135 95H265"/><path class="flow__line" d="M265 95C265 60 250 44 200 32"/><circle class="flow__node flow__node--done" cx="70" cy="32" r="14"/><path class="flow__tick" d="M65 32l4 4 7-8"/><circle class="flow__halo" cx="200" cy="32" r="22"/><circle class="flow__node flow__node--now" cx="200" cy="32" r="14"/><circle class="flow__dot" cx="200" cy="32" r="4.5"/><circle class="flow__node" cx="330" cy="32" r="14"/><circle class="flow__node flow__node--done" cx="135" cy="95" r="10"/><path class="flow__tick" d="M130 95l4 4 7-8"/><circle class="flow__node flow__node--done" cx="200" cy="95" r="10"/><path class="flow__tick" d="M195 95l4 4 7-8"/><circle class="flow__node" cx="265" cy="95" r="10"/></svg>
-        <h3 class="demo-card__title">Sub-Path (Nested)</h3>
-        <p class="demo-card__desc">Nested sub-wizards that auto-resume the parent on completion.</p>
-        <div class="demo-card__links">
-          <a href="apps/react-demos/demo-react-subwizard/dist/" class="demo-pill demo-pill--react" target="_blank" rel="noopener">React</a>
-          <a href="apps/vue-demos/demo-vue-subwizard/dist/" class="demo-pill demo-pill--vue" target="_blank" rel="noopener">Vue</a>
-          <a href="apps/angular-demos/demo-angular-subwizard/dist/" class="demo-pill demo-pill--angular" target="_blank" rel="noopener">Angular</a>
-          <a href="apps/svelte-demos/demo-svelte-subwizard/dist/" class="demo-pill demo-pill--svelte" target="_blank" rel="noopener">Svelte</a>
-          <a href="apps/solid-demos/demo-solid-subwizard/dist/" class="demo-pill demo-pill--solid" target="_blank" rel="noopener">Solid</a>
-        </div>
-      </div>
-
-      <div class="demo-card" style="--accent:#fbbf24">
-        <svg class="flow" viewBox="0 0 400 130" aria-hidden="true"><rect class="flow__card" x="110" y="10" width="180" height="110" rx="10"/><rect class="flow__field" x="126" y="24" width="148" height="20" rx="5"/><path class="flow__text" d="M135 34h60"/><path class="flow__tick flow__tick--accent" d="M255 34l4 4 7-8"/><rect class="flow__field flow__field--bad" x="126" y="53" width="148" height="20" rx="5"/><path class="flow__text" d="M135 63h34"/><path class="flow__text flow__text--bad" d="M128 82h72"/><rect class="flow__button" x="214" y="92" width="60" height="18" rx="5"/></svg>
-        <h3 class="demo-card__title">Single-Step Form</h3>
-        <p class="demo-card__desc">Contact form with field validation, error timing, and form-mode layout.</p>
-        <div class="demo-card__links">
-          <a href="apps/react-demos/demo-react-form/dist/" class="demo-pill demo-pill--react" target="_blank" rel="noopener">React</a>
-          <a href="apps/vue-demos/demo-vue-form/dist/" class="demo-pill demo-pill--vue" target="_blank" rel="noopener">Vue</a>
-          <a href="apps/angular-demos/demo-angular-form/dist/" class="demo-pill demo-pill--angular" target="_blank" rel="noopener">Angular</a>
-          <a href="apps/svelte-demos/demo-svelte-form/dist/" class="demo-pill demo-pill--svelte" target="_blank" rel="noopener">Svelte</a>
-          <a href="apps/solid-demos/demo-solid-form/dist/" class="demo-pill demo-pill--solid" target="_blank" rel="noopener">Solid</a>
-        </div>
-      </div>
-
-      <div class="demo-card" style="--accent:#f472b6">
-        <svg class="flow" viewBox="0 0 400 130" aria-hidden="true"><path class="flow__line flow__line--off" d="M70 65C120 65 130 24 200 24"/><path class="flow__line flow__line--on" d="M70 65H200"/><path class="flow__line flow__line--off" d="M70 65C120 65 130 106 200 106"/><path class="flow__line flow__line--off" d="M200 24C270 24 280 65 330 65"/><path class="flow__line" d="M200 65H330"/><path class="flow__line flow__line--off" d="M200 106C270 106 280 65 330 65"/><circle class="flow__node flow__node--done" cx="70" cy="65" r="14"/><path class="flow__tick" d="M65 65l4 4 7-8"/><circle class="flow__node flow__node--off" cx="200" cy="24" r="11"/><circle class="flow__halo" cx="200" cy="65" r="22"/><circle class="flow__node flow__node--now" cx="200" cy="65" r="14"/><circle class="flow__dot" cx="200" cy="65" r="4.5"/><circle class="flow__node flow__node--off" cx="200" cy="106" r="11"/><circle class="flow__node" cx="330" cy="65" r="14"/></svg>
-        <h3 class="demo-card__title">StepChoice (Dynamic Routing)</h3>
-        <p class="demo-card__desc">Steps that branch at runtime — show different sub-steps based on user data.</p>
-        <div class="demo-card__links">
-          <a href="apps/react-demos/demo-react-stepchoice/dist/" class="demo-pill demo-pill--react" target="_blank" rel="noopener">React</a>
-          <a href="apps/vue-demos/demo-vue-stepchoice/dist/" class="demo-pill demo-pill--vue" target="_blank" rel="noopener">Vue</a>
-          <a href="apps/angular-demos/demo-angular-stepchoice/dist/" class="demo-pill demo-pill--angular" target="_blank" rel="noopener">Angular</a>
-          <a href="apps/svelte-demos/demo-svelte-stepchoice/dist/" class="demo-pill demo-pill--svelte" target="_blank" rel="noopener">Svelte</a>
-          <a href="apps/solid-demos/demo-solid-stepchoice/dist/" class="demo-pill demo-pill--solid" target="_blank" rel="noopener">Solid</a>
-        </div>
-      </div>
-
-      <div class="demo-card" style="--accent:#60a5fa">
-        <svg class="flow" viewBox="0 0 400 130" aria-hidden="true"><path class="flow__line flow__line--on" d="M60 34H200"/><path class="flow__line" d="M200 34H340"/><path class="flow__line flow__line--on" d="M188 46V84"/><path class="flow__line flow__line--on" d="M212 84V46"/><path class="flow__arrow" d="M183 78l5 7 5-7M207 53l5-7 5 7"/><path class="flow__disk" d="M168 95v16c0 5 14 9 32 9s32-4 32-9V95"/><ellipse class="flow__disk" cx="200" cy="95" rx="32" ry="8"/><circle class="flow__node flow__node--done" cx="60" cy="34" r="14"/><path class="flow__tick" d="M55 34l4 4 7-8"/><circle class="flow__node flow__node--done" cx="130" cy="34" r="14"/><path class="flow__tick" d="M125 34l4 4 7-8"/><circle class="flow__halo" cx="200" cy="34" r="22"/><circle class="flow__node flow__node--now" cx="200" cy="34" r="14"/><circle class="flow__dot" cx="200" cy="34" r="4.5"/><circle class="flow__node" cx="270" cy="34" r="14"/><circle class="flow__node" cx="340" cy="34" r="14"/></svg>
-        <h3 class="demo-card__title">Persistence &amp; Sessions</h3>
-        <p class="demo-card__desc">LocalStorage persistence with auto-save, multi-session management, and progress restore. Cancel asks before it deletes a saved session.</p>
-        <div class="demo-card__links">
-          <a href="apps/react-demos/demo-react-storage/dist/" class="demo-pill demo-pill--react" target="_blank" rel="noopener">React</a>
-          <a href="apps/vue-demos/demo-vue-storage/dist/" class="demo-pill demo-pill--vue" target="_blank" rel="noopener">Vue</a>
-          <a href="apps/angular-demos/demo-angular-storage/dist/" class="demo-pill demo-pill--angular" target="_blank" rel="noopener">Angular</a>
-          <a href="apps/svelte-demos/demo-svelte-storage/dist/" class="demo-pill demo-pill--svelte" target="_blank" rel="noopener">Svelte</a>
-          <a href="apps/solid-demos/demo-solid-storage/dist/" class="demo-pill demo-pill--solid" target="_blank" rel="noopener">Solid</a>
-        </div>
-      </div>
-
-      <div class="demo-card demo-card--featured" style="--accent:#a78bfa">
-        <svg class="flow" viewBox="0 0 400 130" aria-hidden="true"><path class="flow__line" style="stroke:#61dafb" d="M112 65C190 65 200 17 290 17"/><circle cx="300" cy="17" r="8" fill="#61dafb"/><path class="flow__line" style="stroke:#42b883" d="M112 65C190 65 200 41 290 41"/><circle cx="300" cy="41" r="8" fill="#42b883"/><path class="flow__line" style="stroke:#dd0031" d="M112 65C190 65 200 65 290 65"/><circle cx="300" cy="65" r="8" fill="#dd0031"/><path class="flow__line" style="stroke:#ff3e00" d="M112 65C190 65 200 89 290 89"/><circle cx="300" cy="89" r="8" fill="#ff3e00"/><path class="flow__line" style="stroke:#4f88c6" d="M112 65C190 65 200 113 290 113"/><circle cx="300" cy="113" r="8" fill="#4f88c6"/><path class="flow__cube" d="M86 36l28 15v29l-28 15-28-15V51z"/><path class="flow__cube" d="M58 51l28 15 28-15M86 66v29"/></svg>
-        <div class="demo-card__badge">Workflow as Artifact</div>
-        <h3 class="demo-card__title">Async Guards &amp; Shared Workflow</h3>
-        <p class="demo-card__desc">One workflow package imported by all adapters. Async eligibility guard, async conditional step, services injected at runtime.</p>
-        <div class="demo-card__links">
-          <a href="apps/react-demos/demo-react-async/dist/" class="demo-pill demo-pill--react" target="_blank" rel="noopener">React</a>
-          <a href="apps/vue-demos/demo-vue-async/dist/" class="demo-pill demo-pill--vue" target="_blank" rel="noopener">Vue</a>
-          <a href="apps/angular-demos/demo-angular-async/dist/" class="demo-pill demo-pill--angular" target="_blank" rel="noopener">Angular</a>
-          <a href="apps/svelte-demos/demo-svelte-async/dist/" class="demo-pill demo-pill--svelte" target="_blank" rel="noopener">Svelte</a>
-          <a href="apps/solid-demos/demo-solid-async/dist/" class="demo-pill demo-pill--solid" target="_blank" rel="noopener">Solid</a>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ===== DOCS ===== -->
-<section class="section" id="docs">
-  <div class="container">
-    <h2 class="section__title">Documentation</h2>
-    <div class="docs-grid">
-      <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/getting-started/installation.md" class="docs-card" style="--accent:#34d399" target="_blank" rel="noopener">
-        <svg class="flow flow--small" viewBox="0 0 200 110" aria-hidden="true"><rect class="flow__card" x="35" y="12" width="130" height="86" rx="9"/><path class="flow__line" d="M35 32H165"/><circle cx="47" cy="22" r="3" fill="#ef4444"/><circle cx="57" cy="22" r="3" fill="#eab308"/><circle cx="67" cy="22" r="3" fill="#22c55e"/><path class="flow__arrow" d="M48 45l7 6-7 6"/><path class="flow__text" d="M64 51h54"/><path class="flow__tick--accent" d="M48 77l4 4 7-8"/><path class="flow__text" d="M68 77h34"/><path class="flow__line--on" d="M110 72v11"/></svg>
-        <h3>Getting Started</h3>
-        <p>Installation, core concepts, and your first path — step by step.</p>
-      </a>
-      <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/README.md" class="docs-card" style="--accent:#a78bfa" target="_blank" rel="noopener">
-        <svg class="flow flow--small" viewBox="0 0 200 110" aria-hidden="true"><path class="flow__cube" d="M100 28C84 16 58 14 34 18V88C58 84 84 86 100 98C116 86 142 84 166 88V18C142 14 116 16 100 28Z"/><path class="flow__line--on" d="M100 28V98"/><path class="flow__text" d="M48 36c12-1 24 0 36 5M48 51c12-1 24 0 36 5M48 66c9-1 16 0 24 2M130 38c-5 1-10 2-14 3M152 52c-12-1-24 0-36 5M152 66c-9-1-16 0-24 2"/><path class="flow__arrow" d="M138 14V44l7-6 7 6V16"/></svg>
-        <h3>Developer Guide</h3>
-        <p>12-chapter narrative guide from engine model through persistence, testing, and beyond.</p>
-      </a>
-      <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/reference/core-api.md" class="docs-card" style="--accent:#22d3ee" target="_blank" rel="noopener">
-        <svg class="flow flow--small" viewBox="0 0 200 110" aria-hidden="true"><path class="flow__line--on" stroke-width="4" d="M56 14C42 14 46 30 46 40S42 55 34 55C42 55 46 60 46 70S42 96 56 96M144 14C158 14 154 30 154 40S158 55 166 55C158 55 154 60 154 70S158 96 144 96"/><g stroke-width="5"><path class="flow__line--on" d="M66 31h22M66 55h14M66 79h28"/><path d="M100 31h32M92 55h30M106 79h20" stroke="#6a6a82"/></g></svg>
-        <h3>Core API Reference</h3>
-        <p>Full PathEngine, PathSnapshot, PathStore, and utility function reference.</p>
-      </a>
-      <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/reference/shell-css.md" class="docs-card" style="--accent:#f472b6" target="_blank" rel="noopener">
-        <svg class="flow flow--small" viewBox="0 0 200 110" aria-hidden="true"><rect class="flow__card" x="25" y="12" width="104" height="86" rx="9"/><path class="flow__line--on" d="M44 30H77"/><path class="flow__line" d="M77 30H110"/><circle cx="44" cy="30" r="5" fill="var(--accent)"/><circle cx="77" cy="30" r="5" fill="var(--accent)"/><circle cx="110" cy="30" r="5" class="flow__node"/><rect class="flow__field" x="39" y="46" width="76" height="14" rx="4"/><rect class="flow__button" x="83" y="74" width="32" height="13" rx="4"/><path class="flow__line--off" d="M132 26h12M132 55h12M132 84h12"/><circle cx="160" cy="26" r="11" fill="#f472b6"/><circle cx="160" cy="55" r="11" fill="#a78bfa"/><circle cx="160" cy="84" r="11" fill="#22d3ee"/></svg>
-        <h3>Shell CSS</h3>
-        <p>Every CSS custom property for theming PathShell with no selector battles.</p>
-      </a>
-    </div>
-    <p style="text-align:center;margin-top:1.5rem">
-      <a href="https://github.com/richardadalton/pathwrite/blob/main/docs/README.md" style="color:var(--color-text-muted);font-size:0.9rem">View all documentation &rarr;</a>
-    </p>
-  </div>
-</section>
-
-<!-- ===== CTA ===== -->
-<section class="section section--cta">
-  <div class="container cta__inner">
-    <h2>Stop building wizard infrastructure.</h2>
-    <p>Install Pathwrite and ship your first flow today.</p>
-    <div class="cta__install">
-      <code>npm install @daltonr/pathwrite-core</code>
-    </div>
-    <div class="cta__adapters">
-      <code>@daltonr/pathwrite-react</code>
-      <code>@daltonr/pathwrite-vue</code>
-      <code>@daltonr/pathwrite-angular</code>
-      <code>@daltonr/pathwrite-svelte</code>
-      <code>@daltonr/pathwrite-solid</code>
-      <code>@daltonr/pathwrite-react-native</code>
-      <code>@daltonr/pathwrite-store</code>
-    </div>
-    <div class="cta__actions">
-      <a href="https://github.com/richardadalton/pathwrite" class="btn btn--lg btn--white" target="_blank" rel="noopener">View on GitHub</a>
-      <a href="https://www.npmjs.com/package/@daltonr/pathwrite-core" class="btn btn--lg btn--ghost-white" target="_blank" rel="noopener">View on npm</a>
-    </div>
-  </div>
-</section>
-
-<!-- ===== FOOTER ===== -->
-<footer class="footer">
-  <div class="container footer__inner">
-    <p>&copy; 2026 Devjoy Ltd. MIT License.</p>
-    <div class="footer__links">
-      <a href="https://github.com/richardadalton/pathwrite" target="_blank" rel="noopener">GitHub</a>
-      <a href="https://www.npmjs.com/package/@daltonr/pathwrite-core" target="_blank" rel="noopener">npm</a>
-    </div>
-  </div>
-</footer>
-
+<section class="dark start" id="docs"><div class="wrap">
+  <div><h2>Try it on one process</h2><p class="lead">Pick a form that has grown awkward, and write its steps as a path. Add the core and the package for your framework.</p>
+    <pre class="install" tabindex="0"><code>npm install @daltonr/pathwrite-core
+npm install @daltonr/pathwrite-react</code></pre>
+    <p class="lead" style="font-size:1rem">Or <code>-vue</code>, <code>-angular</code>, <code>-svelte</code>, <code>-solid</code> or <code>-react-native</code>. Add <code>@daltonr/pathwrite-store</code> to save progress.</p></div>
+  <ul class="docs">
+    <li><a href="https://github.com/richardadalton/pathwrite/blob/main/docs/getting-started/first-path.md">Your first path</a><p>From installing it to a working flow.</p></li>
+    <li><a href="https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/README.md">Developer guide</a><p>Twelve chapters, from the engine to saving, testing and sharing workflows.</p></li>
+    <li><a href="https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/10-workflows-as-packages.md">Workflows as packages</a><p>How to share one process between teams.</p></li>
+    <li><a href="https://github.com/richardadalton/pathwrite/blob/main/docs/reference/core-api.md">Core API reference</a><p>Every method, option and event.</p></li>
+    <li><a href="https://github.com/richardadalton/pathwrite/blob/main/docs/reference/shell-css.md">Styling the shell</a><p>The CSS variables, and what each one changes.</p></li>
+  </ul>
+</div></section>
+</main>
+<footer><div class="wrap"><p>&copy; 2026 Devjoy Ltd. MIT licence.</p><a href="https://github.com/richardadalton/pathwrite">GitHub</a><a href="https://www.npmjs.com/package/@daltonr/pathwrite-core">npm</a><a href="https://github.com/richardadalton/pathwrite/blob/main/docs/README.md">All documentation</a></div></footer>
 <script>
-  function switchComboTab(id) {
-    document.querySelectorAll('#combo-tabs .tabs__tab').forEach(t => t.classList.remove('tabs__tab--active'));
-    document.querySelectorAll('#combo-tabs .tabs__panel').forEach(p => p.classList.remove('tabs__panel--active'));
-    document.querySelector(`#combo-tabs [data-tab="${id}"]`).classList.add('tabs__tab--active');
-    document.getElementById(`combo-panel-${id}`).classList.add('tabs__panel--active');
-  }
-</script>
-
-<script type="module">
-  import { PathEngine } from 'https://esm.sh/@daltonr/pathwrite-core@0.18.0';
-  import { LocalStorageStore, persistence, restoreOrStart } from 'https://esm.sh/@daltonr/pathwrite-store@0.18.0';
-
-  // ── Path definitions ──────────────────────────────────────────────────────
-  const DEMO_KEY = 'pw-hero-demo-v2';
-  const INITIAL_DATA = { name: '', country: '', state: '', county: '', skipNext: false, notes: '' };
-
-  const US_STATES = [
-    'Alabama','Alaska','Arizona','California','Colorado','Connecticut',
-    'Florida','Georgia','Illinois','Massachusetts','Michigan','New York',
-    'Ohio','Texas','Washington'
-  ];
-
-  const IE_COUNTIES = [
-    'Carlow','Cavan','Clare','Cork','Donegal','Dublin','Galway','Kerry',
-    'Kildare','Kilkenny','Laois','Leitrim','Limerick','Longford','Louth',
-    'Mayo','Meath','Monaghan','Offaly','Roscommon','Sligo','Tipperary',
-    'Waterford','Westmeath','Wexford','Wicklow'
-  ];
-
-  const mainPath = {
-    id: 'demo-v2',
-    steps: [
-      {
-        id: 'name',
-        title: 'Your Name',
-        fieldErrors: ({ data }) => ({
-          name: (data.name || '').trim().length >= 2 ? undefined : 'Enter at least 2 characters.',
-        }),
-      },
-      {
-        id: 'country',
-        title: 'Country',
-        fieldErrors: ({ data }) => ({ country: data.country ? undefined : 'Choose a country.' }),
-      },
-      {
-        id: 'address',
-        title: 'Address',
-        select: ({ data }) => data.country === 'US' ? 'address-us' : 'address-ie',
-        steps: [
-          {
-            id: 'address-us',
-            title: 'US Address',
-            fieldErrors: ({ data }) => ({ state: data.state ? undefined : 'Select a state.' }),
-          },
-          {
-            id: 'address-ie',
-            title: 'Irish Address',
-            fieldErrors: ({ data }) => ({ county: data.county ? undefined : 'Select a county.' }),
-          },
-        ],
-      },
-      {
-        id: 'skip-toggle',
-        title: 'Conditional Steps',
-      },
-      {
-        id: 'optional',
-        title: 'Optional Step',
-        shouldSkip: ({ data }) => !!data.skipNext,
-      },
-      {
-        id: 'subwizard-intro',
-        title: 'Sub-Wizard',
-      },
-      { id: 'done', title: 'Done' },
-    ]
-  };
-
-  const subPath = {
-    id: 'sub-v2',
-    steps: [
-      { id: 'sub-1', title: 'Sub-Wizard: Step 1' },
-      { id: 'sub-2', title: 'Sub-Wizard: Step 2' },
-    ]
-  };
-
-  // ── Step content ──────────────────────────────────────────────────────────
-  function dirtyBar(isDirty) {
-    if (!isDirty) return '';
-    return `<div class="pw-demo__dirty">
-      <span class="pw-demo__dirty-dot"></span> Changes made
-      <button class="pw-demo__reset-btn" id="demo-reset">↩ Undo</button>
-    </div>`;
-  }
-
-  // Errors appear once the user has tried Next on this step, and clear as they type.
-  function errorHTML(snap) {
-    if (!snap.hasAttemptedNext) return '';
-    return Object.values(snap.fieldErrors)
-      .map(msg => `<p class="pw-demo__hint" role="alert">${msg}</p>`).join('');
-  }
-
-  function stepHTML(snap, isDirty) {
-    const { stepId, formId, data, nestingLevel } = snap;
-    const renderStepId = formId ?? stepId;
-    const ftag = (t) => `<span class="pw-demo__ftag">${t}</span>`;
-    const ptag = (t) => `<span class="pw-demo__ftag pw-demo__ftag--purple">${t}</span>`;
-
-    switch (renderStepId) {
-      case 'name': return `
-        <h3>Enter your name ${ftag('fieldErrors')} ${ftag('isDirty')}</h3>
-        <p>Press <strong>Next</strong> with the box empty and the engine stays put and says why — that's <code>fieldErrors</code>. Edit your name and watch the <strong>Undo</strong> button appear — that's <code>isDirty</code> tracking. Your name is also saved to <strong>LocalStorage</strong> as you type.</p>
-        <input class="pw-demo__input" id="demo-name" type="text"
-               placeholder="Your name" value="${(data.name || '').replace(/"/g, '&quot;')}" autocomplete="off" />
-        ${errorHTML(snap)}
-        ${dirtyBar(isDirty)}`;
-
-      case 'country': return `
-        <h3>Select your country ${ftag('fieldErrors')}</h3>
-        <p>Your choice here determines which address form appears next. That's <strong>StepChoice</strong> — a single slot in the path that selects between multiple inner steps at runtime.</p>
-        <div class="pw-demo__chips">
-          <button class="pw-demo__chip${data.country === 'US' ? ' selected' : ''}" data-country="US">🇺🇸 United States</button>
-          <button class="pw-demo__chip${data.country === 'IE' ? ' selected' : ''}" data-country="IE">🇮🇪 Ireland</button>
-        </div>
-        ${errorHTML(snap)}
-        ${dirtyBar(isDirty)}`;
-
-      case 'address-us': return `
-        <h3>US Address ${ftag('StepChoice')} ${ftag('fieldErrors')}</h3>
-        <p>You're here because you selected <strong>United States</strong>. The path definition has a single <code>StepChoice</code> slot containing both this form and an Irish one — the engine activated this one. The Irish form never ran.</p>
-        <select class="pw-demo__input" id="demo-state">
-          <option value="">Select a state…</option>
-          ${US_STATES.map(s => `<option value="${s}"${data.state === s ? ' selected' : ''}>${s}</option>`).join('')}
-        </select>
-        ${errorHTML(snap)}
-        ${dirtyBar(isDirty)}`;
-
-      case 'address-ie': return `
-        <h3>Irish Address ${ftag('StepChoice')} ${ftag('fieldErrors')}</h3>
-        <p>You're here because you selected <strong>Ireland</strong>. The path definition has a single <code>StepChoice</code> slot containing both this form and a US one — the engine activated this one. The US form never ran.</p>
-        <select class="pw-demo__input" id="demo-county">
-          <option value="">Select a county…</option>
-          ${IE_COUNTIES.map(c => `<option value="${c}"${data.county === c ? ' selected' : ''}>${c}</option>`).join('')}
-        </select>
-        ${errorHTML(snap)}
-        ${dirtyBar(isDirty)}`;
-
-      case 'skip-toggle': return `
-        <h3>Conditional steps ${ftag('shouldSkip')}</h3>
-        <p>The next step has a <code>shouldSkip</code> guard that reads from your data. Check the box and the engine will silently remove that step from the flow — the stepper updates automatically.</p>
-        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:0.95rem;margin-top:0.5rem">
-          <input type="checkbox" id="demo-skip" ${data.skipNext ? 'checked' : ''}
-                 style="width:18px;height:18px;cursor:pointer;accent-color:var(--color-primary)" />
-          Skip the next step
-        </label>`;
-
-      case 'optional': return `
-        <h3>You chose not to skip ${ftag('shouldSkip')}</h3>
-        <p>Because you left the checkbox unchecked, <code>shouldSkip</code> returned <code>false</code> and this step remained in the flow. Go back, check the box, and click Next — this step will disappear entirely.</p>`;
-
-      case 'subwizard-intro': return `
-        <h3>Sub-wizards ${ptag('startSubPath')}</h3>
-        <p>A sub-wizard is a nested path launched from within the current flow. The parent path is <strong>paused and pushed onto a stack</strong>. When the sub-wizard completes or is cancelled, the engine automatically pops the parent and resumes exactly where it left off — no wiring needed.</p>
-        <p>The full stack, including the parent's position and data, is persisted to <strong>LocalStorage</strong>.</p>
-        <button class="pw-demo__action" id="start-sub">Launch sub-wizard →</button>`;
-
-      case 'sub-1': return `
-        <h3>Sub-wizard: step 1 ${ptag('level ' + nestingLevel)}</h3>
-        <p>You're inside a nested path. The parent is paused on the stack at <em>Sub-Wizard</em>. Type something in the box below, then <strong>close this browser tab and reopen it</strong>. Your text, your position in the sub-wizard, and the paused parent will all be exactly as you left them.</p>
-        <textarea class="pw-demo__input" id="demo-notes"
-                  style="height:90px;resize:vertical;font-family:inherit;line-height:1.5"
-                  placeholder="Type something, then close the browser and come back…">${(data.notes || '').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</textarea>`;
-
-      case 'sub-2': return `
-        <h3>Sub-wizard: step 2 ${ptag('level ' + nestingLevel)}</h3>
-        <p>Clicking <strong>Next</strong> will complete this sub-wizard. The engine will automatically pop the parent path off the stack and resume it at the <em>Sub-Wizard</em> step, where you left it — no code needed on your part.</p>`;
-
-      case 'done': return `
-        <h3>That was a live engine — not a mockup 🎉</h3>
-        <p>Hi <strong>${(data.name || 'there').replace(/</g,'&lt;')}</strong>! You just walked through every major Pathwrite feature: validation, dirty tracking with undo, <strong>StepChoice</strong>, conditional steps via <code>shouldSkip</code>, a nested sub-wizard, and LocalStorage persistence — all powered by a single <code>PathEngine</code> instance with zero framework dependencies.</p>
-        <button class="pw-demo__action" id="restart-btn">↩ Start over</button>`;
-
-      default: return `<h3>${snap.stepTitle}</h3>`;
-    }
-  }
-
-  // ── Wire interactive body elements ────────────────────────────────────────
-  function wireBodyEvents(engine) {
-    document.getElementById('demo-name')?.addEventListener('input', e =>
-      engine.setData('name', e.target.value)
-    );
-    document.querySelectorAll('[data-country]').forEach(btn =>
-      btn.addEventListener('click', () => engine.setData('country', btn.dataset.country))
-    );
-    document.getElementById('demo-state')?.addEventListener('change', e =>
-      engine.setData('state', e.target.value)
-    );
-    document.getElementById('demo-county')?.addEventListener('change', e =>
-      engine.setData('county', e.target.value)
-    );
-    document.getElementById('demo-skip')?.addEventListener('change', e =>
-      engine.setData('skipNext', e.target.checked)
-    );
-    document.getElementById('demo-notes')?.addEventListener('input', e =>
-      engine.setData('notes', e.target.value)
-    );
-    document.getElementById('start-sub')?.addEventListener('click', () =>
-      engine.startSubPath(subPath, {})
-    );
-    document.getElementById('demo-reset')?.addEventListener('click', () => engine.resetStep());
-    // restart() re-runs the root path with the initialData from start(), including
-    // after the engine was restored from LocalStorage.
-    document.getElementById('restart-btn')?.addEventListener('click', () => engine.restart());
-  }
-
-  // ── Render ────────────────────────────────────────────────────────────────
-  function render(engine) {
-    const snap = engine.snapshot();
-    const prevBtn = document.getElementById('pw-prev');
-    const nextBtn = document.getElementById('pw-next');
-
-    const isDirty = !!snap?.isDirty;
-
-    const renderStepId = snap ? (snap.formId ?? snap.stepId) : null;
-    document.getElementById('pw-tag').textContent =
-      !snap ? 'done' :
-      snap.nestingLevel > 0 ? 'sub-wizard' :
-      renderStepId === 'name'         ? 'validation' :
-      renderStepId === 'country'      ? 'StepChoice' :
-      renderStepId === 'address-us'   ? 'StepChoice' :
-      renderStepId === 'address-ie'   ? 'StepChoice' :
-      renderStepId === 'skip-toggle'  ? 'shouldSkip' :
-      renderStepId === 'optional'     ? 'shouldSkip' :
-      renderStepId === 'subwizard-intro' ? 'sub-wizard' :
-      renderStepId === 'done'         ? 'done' : 'steps';
-
-    if (!snap) {
-      document.getElementById('pw-step-label').textContent = 'Done';
-      document.getElementById('pw-stepper').innerHTML = '';
-      if (prevBtn) prevBtn.disabled = true;
-      if (nextBtn) nextBtn.style.display = 'none';
-      document.getElementById('pw-body').innerHTML = `
-        <h3>Complete!</h3>
-        <p>Validation, dirty tracking, StepChoice, conditional steps, sub-wizards, persistence — all from one engine.</p>
-        <button class="pw-demo__action" id="restart-btn">↩ Start over</button>`;
-      wireBodyEvents(engine);
-      return;
-    }
-
-    document.getElementById('pw-stepper').innerHTML =
-      snap.steps.map(s =>
-        `<div class="pw-demo__dot ${s.status === 'completed' ? 'done' : s.status === 'current' ? 'active' : ''}"></div>`
-      ).join('');
-
-    document.getElementById('pw-step-label').textContent =
-      `Step ${snap.stepIndex + 1} of ${snap.stepCount} — ${snap.stepTitle}`;
-
-    const focusedId = document.activeElement?.id;
-    const selStart = document.activeElement?.selectionStart;
-    const selEnd = document.activeElement?.selectionEnd;
-
-    document.getElementById('pw-body').innerHTML = stepHTML(snap, isDirty);
-    wireBodyEvents(engine);
-
-    if (focusedId) {
-      const el = document.getElementById(focusedId);
-      if (el) {
-        el.focus();
-        if (selStart !== undefined && el.setSelectionRange) {
-          try { el.setSelectionRange(selStart, selEnd); } catch (_) {}
-        }
-      }
-    }
-
-    if (prevBtn) prevBtn.disabled = snap.pending !== null || (snap.isFirstStep && snap.nestingLevel === 0);
-    if (nextBtn) {
-      nextBtn.style.display = renderStepId === 'done' ? 'none' : '';
-      // Next stays pressable: next() is the check, and an invalid step says why.
-      nextBtn.disabled = snap.pending !== null;
-      nextBtn.textContent = snap.isLastStep ? 'Finish ✓' : 'Next \u2192';
-    }
-  }
-
-  // ── Init with LocalStorage persistence ───────────────────────────────────
-  (async () => {
-    let engine;
-
-    try {
-      const store = new LocalStorageStore();
-      const result = await restoreOrStart({
-        store,
-        key: DEMO_KEY,
-        path: mainPath,
-        pathDefinitions: { [mainPath.id]: mainPath, [subPath.id]: subPath },
-        initialData: INITIAL_DATA,
-        observers: [persistence({ store, key: DEMO_KEY, strategy: 'onEveryChange' })],
-      });
-      engine = result.engine;
-
-      if (result.restored) {
-        const snap = engine.snapshot();
-        const banner = document.getElementById('pw-restored-banner');
-        if (banner) {
-          const name = snap?.data?.name;
-          banner.textContent = name
-            ? `Welcome back, ${name}! Resumed from where you left off.`
-            : 'Session restored from your last visit.';
-          banner.style.display = 'block';
-          setTimeout(() => { banner.style.display = 'none'; }, 5000);
-        }
-      }
-    } catch (e) {
-      engine = new PathEngine();
-      await engine.start(mainPath, INITIAL_DATA);
-    }
-
-    engine.subscribe(() => render(engine));
-    render(engine);
-
-    document.getElementById('pw-prev').addEventListener('click', () => {
-      const snap = engine.snapshot();
-      if (!snap) return;
-      if (snap.nestingLevel > 0 && snap.isFirstStep) engine.cancel();
-      else engine.previous();
+{
+  const nav = document.getElementById("site-nav"), menu = document.querySelector(".menu");
+  const open = (on) => (nav.classList.toggle("open", on), menu.setAttribute("aria-expanded", on));
+  menu.addEventListener("click", () => open(menu.getAttribute("aria-expanded") !== "true"));
+  nav.addEventListener("click", (e) => e.target.closest("a") && open(false));
+  const tabs = [...document.querySelectorAll("[role=tab]")];
+  const pick = (tab) => tabs.forEach((t) => {
+    const on = t === tab;
+    t.setAttribute("aria-selected", on);
+    t.tabIndex = on ? 0 : -1;
+    document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+  });
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => pick(t));
+    t.addEventListener("keydown", (e) => {
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      const next = tabs[(to + tabs.length) % tabs.length];
+      pick(next);
+      next.focus();
     });
-    document.getElementById('pw-next').addEventListener('click', () => engine.next());
-  })();
+  });
+}
 </script>
-
+<script type="module" src="assets/claim-demo.js"></script>
 </body>
 </html>

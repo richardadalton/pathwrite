@@ -1,106 +1,44 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>How this demo was embedded — Pathwrite</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
-  <link rel="icon" href="/favicon.ico" sizes="32x32" />
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <style>
-    .doc-container{max-width:900px;margin:48px auto;padding:0 1.5rem}
-    .doc-hero{background:var(--color-bg-card);border:1px solid var(--color-border);padding:20px;border-radius:12px;margin-bottom:20px}
-    .doc-hero h1{margin:0 0 8px}
-    .doc-section{background:var(--color-bg);padding:18px;border-radius:8px;border:1px solid var(--color-border);margin-bottom:14px}
-    pre{background:var(--color-code-bg);padding:12px;border-radius:8px;color:var(--color-text);overflow:auto}
-    a.btn-link{display:inline-block;margin-top:12px}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the live claim demo works | Pathwrite</title>
+<link rel="stylesheet" href="home.css">
+<link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
 </head>
 <body>
-<nav class="nav">
-  <div class="container nav__inner">
-    <a href="/" class="nav__logo"><span class="nav__logo-icon">⟡</span> Pathwrite</a>
-    <div class="nav__links">
-      <a href="/">Home</a>
-      <a href="#">Docs</a>
-    </div>
-  </div>
-</nav>
+<header class="top"><div class="wrap"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5 25.5 16 16 28.5 6.5 16Z" fill="none" stroke="#5a2fd9" stroke-width="5" stroke-linejoin="round"/></svg>Pathwrite</a><nav aria-label="Main"><a href="/">Home</a><a href="/#docs">Docs</a></nav></div></header>
+<main><section><div class="wrap article">
+<h1>How the live claim demo works</h1>
+<p>The claim on the <a href="/">home page</a> is one Pathwrite engine with two screens drawn from it: a form and a chat. It uses the core package and the store package, and no framework.</p>
+<h2>One path</h2>
+<p>The workflow is a plain object with four steps. Injuries is skipped unless the claim is for a car, and Cost waits for a policy check, which here is a function that pauses and returns a limit.</p>
+<pre tabindex="0"><code>const claimPath = {
+  id: "claim",
+  steps: [
+    { id: "kind",   fieldErrors: ({ data }) =&gt; ({ kind: data.kind ? undefined : "Choose what the claim is for." }) },
+    { id: "injury", shouldSkip: ({ data }) =&gt; data.kind !== "car", /* ... */ },
+    { id: "amount", canMoveNext: async ({ data }) =&gt; { /* asks the policy service */ } },
+    { id: "review" },
+  ],
+};</code></pre>
+<h2>Two screens</h2>
+<p>Both listen to the same engine, and both are drawn from the same snapshot:</p>
+<pre tabindex="0"><code>engine.subscribe(draw);
 
-<main class="doc-container">
-  <div class="doc-hero">
-    <h1>How the live demo is embedded</h1>
-    <p class="section__subtitle">Technical notes explaining how the Pathwrite engine was run inline on the gh-pages homepage and how the live demo works.</p>
-  </div>
-
-  <section class="doc-section" id="summary">
-    <h2>Summary</h2>
-    <p>The homepage contains a small, embedded Pathwrite example that runs the core engine directly in the browser (no iframe). It imports <code>@daltonr/pathwrite-core</code> as an ES module from a CDN and creates a <code>PathEngine</code> instance which is driven by a tiny path definition and a rendering loop that updates the DOM from snapshots.</p>
-  </section>
-
-  <section class="doc-section" id="how-it-runs">
-    <h2>How it runs</h2>
-    <ol>
-      <li>Import the engine as an ES module, for example using <code>esm.sh</code>:
-        <pre><code>import { PathEngine } from 'https://esm.sh/@daltonr/pathwrite-core@0.18.0';</code></pre>
-      </li>
-      <li>Define a small <em>path</em> (steps array) and optionally a <em>sub-path</em>. Steps can include validation (<code>fieldErrors</code>), guards (<code>canMoveNext</code>) and conditional skipping (<code>shouldSkip</code>).</li>
-      <li>Create the engine and start it: <code>const engine = new PathEngine(); engine.start(mainPath, {});</code></li>
-      <li>Subscribe to engine events and call a <code>render()</code> function on state changes. In render we call <code>engine.snapshot()</code> and update the stepper, step label and step content from that snapshot.</li>
-      <li>Wire the UI controls to the engine API: <code>engine.next()</code>, <code>engine.previous()</code>, <code>engine.startSubPath()</code>, <code>engine.cancel()</code>, and <code>engine.setData()</code> for interactive inputs.</li>
-    </ol>
-  </section>
-
-  <section class="doc-section" id="key-concepts">
-    <h2>Key concepts demonstrated</h2>
-    <ul>
-      <li><strong>Validation:</strong> a step's <code>fieldErrors</code> returns a message per invalid field, and <code>next()</code> stays on the step while there are any. For checks that are not about a field, a step can define a <code>canMoveNext</code> guard, which may be async.</li>
-      <li><strong>Conditional steps:</strong> <code>shouldSkip</code> hides steps dynamically and the stepper updates to reflect only the active steps.</li>
-      <li><strong>Sub-paths:</strong> show how to push a nested path onto the stack, pause the parent, and automatically restore the parent when the sub-path completes or is cancelled.</li>
-      <li><strong>Direct engine usage:</strong> you don't need to use or build a framework adapter to use Pathwrite — you can work directly with <code>PathEngine</code> in any environment, call its API, and render snapshots into your UI of choice.</li>
-    </ul>
-  </section>
-
-  <section class="doc-section" id="rendering">
-    <h2>Rendering loop</h2>
-    <p>The demo uses a simple declarative render loop:</p>
-    <pre><code>engine.subscribe(() =&gt; render());
-function render(){
+function draw() {
   const snap = engine.snapshot();
-  // build stepper from snap.steps
-  // set the body content for current step
-  // show snap.fieldErrors once snap.hasAttemptedNext is true
-  // disable the buttons only while snap.pending is not null
+  drawForm(snap);   // the current step, its field, and any error
+  drawChat(snap);   // every step so far, as questions and answers
 }</code></pre>
-    <p>This keeps UI logic isolated: the engine manages flow, the page renders snapshots. Next stays pressable on an invalid step, because <code>next()</code> is the check: it does not move, and the snapshot then says why.</p>
-  </section>
-
-  <section class="doc-section" id="wiring">
-    <h2>Wiring controls</h2>
-    <p>Example bindings:</p>
-    <pre><code>nextButton.addEventListener('click', () =&gt; engine.next());
-prevButton.addEventListener('click', () =&gt; engine.previous());
-chip.addEventListener('click', () =&gt; engine.setData('framework','vue'));</code></pre>
-  </section>
-
-  <section class="doc-section" id="notes">
-    <h2>Notes &amp; considerations</h2>
-    <ul>
-      <li><strong>CDN vs vendoring:</strong> The page imports the engine from <code>esm.sh</code>. For offline stability you can instead vendor the built/dist JS and import it locally.</li>
-      <li><strong>Styling:</strong> The demo uses the site's CSS variables so it looks native to the site. Embedding inline gives full control of styles and accessibility.</li>
-      <li><strong>Accessibility:</strong> The demo is a small prototype. For production, add focus management and aria-live regions so screen readers announce step changes.</li>
-    </ul>
-  </section>
-
-  <p><a class="btn btn--ghost" href="/">← Back to homepage</a></p>
-</main>
-
-<footer class="footer">
-  <div class="container footer__inner">
-    <p>&copy; 2026 Devjoy Ltd. MIT License.</p>
-  </div>
-</footer>
+<p>The chat keeps no history. It is worked out from <code>snap.steps</code> and <code>snap.data</code> each time, so going back in the form takes the last answer out of the chat too.</p>
+<p>A choice in the form calls <code>engine.setData()</code>, and Next calls <code>engine.next()</code>. A reply in the chat does both. If a rule refuses, the engine stays where it is and the snapshot says why: <code>fieldErrors</code> for a field, or <code>blockingError</code> for the policy limit.</p>
+<h2>Saving</h2>
+<p>A <code>persistence()</code> observer saves each change to <code>localStorage</code>, and <code>restoreOrStart()</code> reads it back when the page loads. An app would use <code>HttpStore</code> in the same place, to save to its own server.</p>
+<h2>The source</h2>
+<p>The page loads the engine from this site, not from a CDN. Read <a href="assets/claim-demo.js">the demo's own code</a>, about 250 lines including both screens. If you use a framework, its Pathwrite package does the listening and drawing for you.</p>
+</div></section></main>
+<footer><div class="wrap"><p>&copy; 2026 Devjoy Ltd. MIT licence.</p><a href="/">Back to the home page</a></div></footer>
 </body>
 </html>
-

@@ -5,7 +5,7 @@
 - npm: `@daltonr/pathwrite-core` (engine) + one adapter per framework + `@daltonr/pathwrite-store` (persistence)
 - Repo: https://github.com/richardadalton/pathwrite — full docs in `docs/` (getting started, 12-chapter developer guide, complete core API reference at `docs/reference/core-api.md`)
 - License: MIT. Zero runtime dependencies in the core.
-- This page describes version 0.18.0.
+- This page describes version 0.19.0.
 
 ## Install
 
@@ -69,7 +69,10 @@ interface PathDefinition<TData> {
   id: string;                       // required; appears in events, serialized state, sub-path callbacks
   title?: string;                   // not read by the engine
   steps: (PathStep<TData> | StepChoice<TData>)[];  // required, ordered
-  onComplete?: (data: TData) => void | Promise<void>;  // pending.phase is "completing" while it runs
+  // pending.phase is "completing" while it runs. Return { allowed: false, reason } to refuse the
+  // submission: the user stays on the last step and sees the reason (since 0.19.0). Throw if it did not get through.
+  onComplete?: (data: TData) => void | GuardResult | Promise<void | GuardResult>;
+  subPaths?: PathDefinition[];      // sub-paths this path opens, so saved state can reopen them (since 0.19.0)
   onCancel?: (data: TData) => void | Promise<void>;    // top-level cancel only
   confirmCancel?: string;           // question PathShell's Cancel button asks first; sub-paths need their own
   completionBehaviour?: "stayOnFinal" | "dismiss" | "reset";  // default "stayOnFinal"
@@ -148,7 +151,7 @@ Cancel is immediate unless the path definition has a `confirmCancel` question:
 const path = { id: "application", confirmCancel: "Discard this application?", steps: [/* ... */] };
 ```
 
-- `PathShell`'s Cancel button then swaps the footer for the question with **Keep** and **Discard** buttons. Rename them with the `keepLabel` and `discardLabel` props.
+- `PathShell`'s Cancel button then swaps the footer for the question with **Keep** and **Discard** buttons. Rename them with `labels={{ keep, discard }}`.
 - To use your own dialog instead, pass `confirm={(message, snapshot) => boolean | Promise<boolean>}`. Only `true` cancels.
 - A sub-path is asked about only if its own definition has a `confirmCancel`.
 - `cancel()` called from a step, a custom footer or `usePath()` never asks, and neither does `previous()` on a sub-path's first step. To ask from your own button, call `confirmThenCancel(engine, confirm)`, exported from core and every adapter.
@@ -172,7 +175,7 @@ Key properties (all read-only):
 type PathEvent =
   | { type: "stateChanged"; cause: "start" | "next" | "complete" | "previous" | "goToStep"
                                   | "goToStepChecked" | "setData" | "resetStep" | "cancel"
-                                  | "restart" | "suspend" | "validate";
+                                  | "suspend" | "validate";   // restart() reports "start"
       snapshot: PathSnapshot }
   | { type: "completed"; pathId: string; data: PathData }
   | { type: "cancelled"; pathId: string; data: PathData }   // top-level path only
@@ -201,10 +204,14 @@ const { engine, restored } = await restoreOrStart({
   path,
   initialData: {},
   observers: [persistence({ store, key, strategy: "onNext" })],
-  // pathDefinitions: { [path.id]: path, [sub.id]: sub },  // required if the path uses sub-paths
+  // The store could not be read (outage, expired token): return "retry" or "startFresh".
+  // Without this option, restoreOrStart() rejects and leaves the stored record alone.
+  onLoadFailed: async (error) => ((await askToRetry(error)) ? "retry" : "startFresh"),
 });
 // Pass `engine` to PathShell or usePath().
 ```
+
+A path that opens sub-paths should list them, so that a saved one can be reopened: `{ id: "details", subPaths: [addProductPath], steps: [...] }` (since 0.19.0). Without that, or `pathDefinitions`, the user goes back to the step that opened the sub-path.
 
 `PathObserver` is `(event: PathEvent, engine: PathEngine) => void`, registered at construction, never removable — use it for persistence, logging, analytics. The helper `matchesStrategy(strategy, event)` lets custom observers honour the same strategy semantics. `errorPhaseMessage(phase)` maps `snapshot.error.phase` to a human-readable fallback message.
 
@@ -220,6 +227,10 @@ const { engine, restored } = await restoreOrStart({
 | React Native | `@daltonr/pathwrite-react-native` | `usePath()` hook | `PathShell` (Expo / bare RN) |
 
 All shells share themable CSS (`styles.css` export; CSS custom properties documented in the repo's `docs/reference/shell-css.md`).
+
+**Shell texts (since 0.19.0).** One `labels` prop covers every text a shell writes, for renaming or translating: `labels={{ next: "Weiter", retry: "Erneut versuchen" }}`. Keys: `back`, `next`, `complete`, `loading`, `cancel`, `keep`, `discard`, `noActivePath`, `start`, `allDone`, `startOver`, `errorTitle`, `errorTitleRepeated`, `errorMessage`, `retry`, `fieldName`, `working`, `step`. The older `backLabel`, `nextLabel`, `completeLabel`, `loadingLabel`, `cancelLabel`, `keepLabel` and `discardLabel` props are gone.
+
+**Accessibility (web shells, since 0.19.0).** After a move, focus goes to the new step's container, labelled with the step's `title`, so give every step a title. The shell announces its own errors, warnings and progress. Messages you render yourself need their own `role="alert"`.
 
 ## Design principles
 
