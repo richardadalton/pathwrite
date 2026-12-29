@@ -1,5 +1,6 @@
 import React from "react";
-import { SafeAreaView, ScrollView, StyleSheet, View, Text, TouchableOpacity } from "react-native";
+import { ScrollView, StyleSheet, View, Text, TouchableOpacity } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { PathShell, usePathContext } from "@daltonr/pathwrite-react-native";
 import { employeeOnboardingPath, ONBOARDING_INITIAL } from "./onboarding";
 import type { OnboardingData } from "./onboarding";

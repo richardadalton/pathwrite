@@ -28,7 +28,7 @@
  *   KeyboardAvoidingView are <div>s: layout is not modelled.
  */
 
-import { createElement } from "react";
+import { createElement, forwardRef } from "react";
 
 const noop = (..._args: any[]) => null;
 
@@ -77,7 +77,14 @@ const a11yProps = (props: any) => ({
   ...(props.accessibilityValue?.text ? { "aria-valuetext": props.accessibilityValue.text } : {}),
 });
 
-export const View = (props: any) => createElement("div", domProps(props), props.children);
+// Takes a ref, as the real one does, and is a type as well as a component.
+// `onLayout` never fires here: there is no layout.
+export interface View {
+  measureInWindow(callback: (x: number, y: number, width: number, height: number) => void): void;
+}
+export const View = forwardRef<View, any>((props, ref) =>
+  createElement("div", { ...domProps(props), ref: ref as any }, props.children)
+);
 export const Text = (props: any) => createElement("span", domProps(props, true), props.children);
 export const Pressable = (props: any) =>
   createElement(

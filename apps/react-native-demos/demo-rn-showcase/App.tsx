@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { StatusBar } from "expo-status-bar";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { MenuScreen } from "./src/MenuScreen";
 import { FormDemo } from "./src/form/FormDemo";
 import { FeaturesDemo } from "./src/features/FeaturesDemo";
@@ -9,48 +10,32 @@ import { NestedDemo } from "./src/nested/NestedDemo";
 type Screen = "menu" | "form" | "features" | "async" | "nested";
 
 export default function App() {
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="dark" />
+      <Screens />
+    </SafeAreaProvider>
+  );
+}
+
+function Screens() {
   const [screen, setScreen] = useState<Screen>("menu");
 
   if (screen === "form") {
-    return (
-      <>
-        <StatusBar style="dark" />
-        <FormDemo onBack={() => setScreen("menu")} />
-      </>
-    );
+    return <FormDemo onBack={() => setScreen("menu")} />;
   }
 
   if (screen === "features") {
-    return (
-      <>
-        <StatusBar style="dark" />
-        <FeaturesDemo onBack={() => setScreen("menu")} />
-      </>
-    );
+    return <FeaturesDemo onBack={() => setScreen("menu")} />;
   }
 
   if (screen === "async") {
-    return (
-      <>
-        <StatusBar style="dark" />
-        <AsyncDemo onBack={() => setScreen("menu")} />
-      </>
-    );
+    return <AsyncDemo onBack={() => setScreen("menu")} />;
   }
 
   if (screen === "nested") {
-    return (
-      <>
-        <StatusBar style="dark" />
-        <NestedDemo onBack={() => setScreen("menu")} />
-      </>
-    );
+    return <NestedDemo onBack={() => setScreen("menu")} />;
   }
 
-  return (
-    <>
-      <StatusBar style="dark" />
-      <MenuScreen onSelect={setScreen} />
-    </>
-  );
+  return <MenuScreen onSelect={setScreen} />;
 }
