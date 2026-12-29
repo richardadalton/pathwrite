@@ -170,18 +170,21 @@ function run(engine) {
     }
     const choices = Object.entries(FORMS[id].options).map(([value, label]) =>
       el(
-        "button",
-        {
-          type: "button",
+        "label",
+        { className: PICTURES[value] ? "pictured" : "" },
+        el("input", {
+          type: "radio",
+          name: id,
           value,
-          "aria-pressed": String(data[id] === value),
-          onclick: () => void engine.setData(id, value),
-        },
+          checked: data[id] === value,
+          onchange: () => void engine.setData(id, value),
+        }),
         PICTURES[value] ? picture(value) : null,
         label,
       ),
     );
-    return [el("div", { className: "choices", role: "group", "aria-labelledby": "claim-question" }, ...choices)];
+    const named = { "aria-labelledby": "claim-question", "aria-describedby": "claim-error" };
+    return [el("div", { className: "choices", role: "radiogroup", ...named }, ...choices)];
   }
 
   function drawForm(snap, done) {
@@ -238,8 +241,8 @@ function run(engine) {
     }
     focusLost = false;
     // The control that was used has been redrawn, so put focus on what replaced it.
-    const again = value && [...$("claim-body").querySelectorAll("button[value]")].find((b) => b.value === value);
-    const field = $("claim-body").querySelector("#claim-field, .choices button, .add");
+    const again = value && [...$("claim-body").querySelectorAll("input[type=radio]")].find((b) => b.value === value);
+    const field = $("claim-body").querySelector("#claim-field, .choices input, .add");
     (moved ? $("claim-question") : (again ?? field ?? $("claim-question")))?.focus({ preventScroll: true });
   }
   let focusLost = false; // the button in use was disabled while a check ran
