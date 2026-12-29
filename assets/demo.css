@@ -14,3 +14,6 @@ body h1{font-family:Newsreader,Georgia,serif!important;font-weight:450!important
 /* The React Native showcase fills the window, so it shares the height with the header. */
 html:has(#expo-reset) body{display:flex;flex-direction:column}html:has(#expo-reset) #root{height:auto;min-height:0}
 body .pw-shell__btn{border-radius:22px;padding-inline:20px}
+/* On a screen wider than a phone, the showcase sits in a phone. Inside the Demos page's own phone, the header goes. */
+@media(min-width:600px) and (min-height:560px){html:has(#expo-reset) body{background:#fff;overflow:auto}html:has(#expo-reset) #root{box-sizing:border-box;position:relative;flex:none;width:392px;height:clamp(440px,100vh - 118px,800px);margin:24px auto;overflow:hidden;border:11px solid #12261f;border-radius:56px;background:#e6eee9;padding:46px 0 26px;box-shadow:0 0 0 2px #84988f,0 40px 70px -36px #0c2f2580}html:has(#expo-reset) #root::before{content:"";position:absolute;left:50%;translate:-50%;border-radius:20px;background:#12261f;top:12px;width:104px;height:28px}html:has(#expo-reset) #root::after{content:"";position:absolute;left:50%;translate:-50%;border-radius:20px;background:#12261f;bottom:9px;width:130px;height:5px}}
+.in-page .site-bar{display:none}

@@ -117,6 +117,9 @@ footer{padding-block:34px;font-size:.96rem;color:var(--soft)}footer .wrap{displa
 .foot{font-size:.95rem;color:var(--soft);margin-top:24px;max-width:46rem}
 .article{max-width:800px}.article h2{font-size:1.9rem;margin-top:48px}.article p,.article ul{margin-top:14px}.article pre{overflow-x:auto;background:var(--deep);color:#e8f2ed;border-radius:14px;padding:20px 22px;margin:18px 0 0;font-size:14px;line-height:1.7}
 
+.on-phone{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:40px clamp(36px,6vw,96px);align-items:center;padding-block:96px 0}.on-phone p+p{margin:18px 0 0}.on-phone p+p+p{margin-top:6px}
+.phone{position:relative;overflow:hidden;width:392px;height:800px;border:11px solid #12261f;border-radius:56px;background:#e6eee9;padding:46px 0 26px;box-shadow:0 0 0 2px #84988f,0 40px 70px -36px #0c2f2580}.phone iframe{display:block;width:100%;height:100%;border:0}.phone::before{content:"";position:absolute;left:50%;translate:-50%;border-radius:20px;background:#12261f;top:12px;width:104px;height:28px}.phone::after{content:"";position:absolute;left:50%;translate:-50%;border-radius:20px;background:#12261f;bottom:9px;width:130px;height:5px}
+
 @media(max-width:980px){
   .intro,.trust .wrap,.desk,.pair,.install{grid-template-columns:minmax(0,1fr)}#claim-form{min-height:0}.pair .code pre,#create .code pre{height:440px}
   .dev-grid{grid-template-columns:minmax(0,1fr)}.dev-points{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -125,6 +128,7 @@ footer{padding-block:34px;font-size:.96rem;color:var(--soft)}footer .wrap{displa
   .js .menu{display:inline-flex;align-items:center;min-height:44px;padding:6px 18px;border:1.5px solid #84988f;border-radius:22px;background:none;font:550 1rem var(--sans);color:var(--ink)}
   .top .wrap{flex-wrap:wrap;gap:0 16px;padding-block:18px;min-height:0}.top nav{width:100%;flex-wrap:wrap;gap:0 22px}.js .top nav{display:none}.js .top nav.open{display:grid;padding-top:10px}
   .demos,.demos tbody,.demos tr,.demos tbody th{display:block}.demos thead{display:none}.demos tr{padding-block:18px 8px;border-top:1px solid var(--line)}.demos th,.demos td{border:0;padding:0}.demos td{display:inline-block;margin-right:18px}.demos td a{display:inline-flex;align-items:center;min-height:44px}
+  .on-phone{grid-template-columns:minmax(0,1fr);padding-top:64px}.phone{display:none}
   .cards,.release{grid-template-columns:minmax(0,1fr)}
   .versions,.apps{padding-inline:22px}.picks{grid-template-columns:minmax(0,1fr)}
   .versus{min-width:0}.versus thead td{width:35%}.versus td,.versus thead th{width:13%;padding-inline:2px}.versus thead th{height:128px;padding-block:12px}.versus thead th span{writing-mode:vertical-rl;rotate:180deg;font-size:.95rem}
