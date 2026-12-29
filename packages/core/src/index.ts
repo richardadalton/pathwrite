@@ -702,38 +702,6 @@ function isStepChoice(item: PathStep | StepChoice): item is StepChoice {
 }
 
 /**
- * Converts a camelCase or lowercase field key to a display label.
- * `"firstName"` → `"First Name"`, `"email"` → `"Email"`.
- * Used by shells to render labeled field-error summaries.
- */
-export function formatFieldKey(key: string): string {
-  return key
-    .replace(/([A-Z])/g, " $1")
-    .replace(/^./, (c) => c.toUpperCase())
-    .trim();
-}
-
-/**
- * Returns a human-readable description of which operation failed, keyed by
- * the `PendingPhase` value on `snapshot.error.phase`. Used by shells to render
- * the error panel message.
- */
-export function errorPhaseMessage(phase: PendingPhase): string {
-  switch (phase) {
-    case "entering":
-      return "Failed to load this step.";
-    case "validating":
-      return "The check could not be completed.";
-    case "leaving":
-      return "Failed to save your progress.";
-    case "completing":
-      return "Your submission could not be sent.";
-    default:
-      return "An unexpected error occurred.";
-  }
-}
-
-/**
  * A navigation's working copy: the committed path and stack, cloned when the
  * navigation begins. Hooks run against it; the commit swaps it in.
  */
@@ -2410,6 +2378,8 @@ export function restoreNestedShell(path: PathDefinition, stored: unknown): PathE
   }
 }
 
+export { errorPhaseMessage, formatFieldKey, shellLabels } from "./shell-labels.js";
+export type { ShellLabels } from "./shell-labels.js";
 export { defineServices, ServiceUnavailableError } from "./services.js";
 export type {
   AsyncServiceStorage,

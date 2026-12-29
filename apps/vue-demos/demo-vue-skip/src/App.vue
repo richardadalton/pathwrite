@@ -88,8 +88,7 @@ function startOver() {
       v-else
       :path="subscriptionPath"
       :initial-data="INITIAL_DATA"
-      complete-label="Subscribe"
-      cancel-label="Cancel"
+      :labels="{ complete: 'Subscribe' }"
       validation-display="inline"
       @complete="handleComplete"
       @cancel="handleCancel"

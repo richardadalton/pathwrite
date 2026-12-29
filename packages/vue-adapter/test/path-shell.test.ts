@@ -394,9 +394,7 @@ describe("PathShell (Vue) — restart via actions", () => {
 describe("PathShell (Vue) — custom labels", () => {
   it("uses custom button labels", async () => {
     const wrapper = mountShell({
-      backLabel: "Prev",
-      nextLabel: "Forward",
-      cancelLabel: "Abort",
+      labels: { back: "Prev", next: "Forward", cancel: "Abort" },
     });
     await settled();
     expect(wrapper.find(".pw-shell__btn--next").text()).toBe("Forward");
@@ -405,7 +403,7 @@ describe("PathShell (Vue) — custom labels", () => {
   });
 
   it("uses custom complete label on last step", async () => {
-    const wrapper = mountShell({ completeLabel: "Done" });
+    const wrapper = mountShell({ labels: { complete: "Done" } });
     await settled();
     await wrapper.find(".pw-shell__btn--next").trigger("click");
     await settled();
@@ -812,8 +810,7 @@ describe("PathShell (Vue) — restoreKey remount fidelity", () => {
               path: inner,
               restoreKey: "inner",
               validationDisplay: "summary",
-              nextLabel: "InnerNext",
-              completeLabel: "InnerComplete",
+              labels: { next: "InnerNext", complete: "InnerComplete" },
             },
             {
               "inner:inner-a": () => h("div", "Inner Content A"),
@@ -828,7 +825,7 @@ describe("PathShell (Vue) — restoreKey remount fidelity", () => {
           return () =>
             h(
               PathShell,
-              { path: outer, nextLabel: "OuterNext", backLabel: "OuterBack" },
+              { path: outer, labels: { next: "OuterNext", back: "OuterBack" } },
               {
                 "outer:host": () => h(InnerHost),
                 "outer:after": () => h("div", "After"),
@@ -883,7 +880,12 @@ describe("PathShell (Vue) — restoreKey remount fidelity", () => {
         return () =>
           h(
             PathShell,
-            { path: twoTabs, restoreKey: "inner", initialData: { city: "Fresh" }, nextLabel: "InnerNext" },
+            {
+              path: twoTabs,
+              restoreKey: "inner",
+              initialData: { city: "Fresh" },
+              labels: { next: "InnerNext" },
+            },
             { "inner:inner-a": () => h(InnerA), "inner:inner-b": () => h("div", "Inner Content B") }
           );
       },
@@ -1170,7 +1172,7 @@ describe("PathShell (Vue) — restoreKey with a sub-path", () => {
   const Host = () =>
     h(
       PathShell,
-      { path: details, restoreKey: "details", initialData: { name: "Ted" }, nextLabel: "InnerNext" },
+      { path: details, restoreKey: "details", initialData: { name: "Ted" }, labels: { next: "InnerNext" } },
       { "details:form": () => h(Details), "product:sku": () => h(Product) }
     );
 
@@ -1179,7 +1181,7 @@ describe("PathShell (Vue) — restoreKey with a sub-path", () => {
       () =>
         h(
           PathShell,
-          { path: outer, nextLabel: "OuterNext", backLabel: "OuterBack" },
+          { path: outer, labels: { next: "OuterNext", back: "OuterBack" } },
           { "outer:host": () => h(Host), "outer:after": () => h(After) }
         ),
       { attachTo: document.body }

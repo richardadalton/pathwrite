@@ -30,9 +30,9 @@ import { propertyRuns } from "./parity";
 
 /** Labels every driver passes to its shell, so Next can be found by its text in all six. */
 export const SHELL_LABELS = {
-  nextLabel: "NEXT",
-  completeLabel: "COMPLETE",
-  loadingLabel: "LOADING",
+  next: "NEXT",
+  complete: "COMPLETE",
+  loading: "LOADING",
 } as const;
 
 /** The attribute each step's content element carries, holding its key. */

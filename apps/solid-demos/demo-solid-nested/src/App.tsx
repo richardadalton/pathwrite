@@ -151,8 +151,7 @@ export default function App() {
         <PathShell
           path={employeeOnboardingPath}
           initialData={ONBOARDING_INITIAL}
-          completeLabel="Complete Onboarding"
-          cancelLabel="Cancel"
+          labels={{ complete: "Complete Onboarding" }}
           validationDisplay="inline"
           onComplete={handleComplete}
           onCancel={handleCancel}

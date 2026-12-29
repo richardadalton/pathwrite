@@ -5,6 +5,7 @@ import type { PathSnapshot } from "@daltonr/pathwrite-core";
 import { CONFIRM_STEP_KEYS, describeConfirmCancel } from "#test-utils/confirm-cancel-shell";
 import type { ConfirmShellDriver } from "#test-utils/confirm-cancel-shell";
 import { describeShellAccessibility } from "#test-utils/shell-accessibility";
+import { describeShellLabels } from "#test-utils/shell-labels";
 import PathShell from "../src/PathShell.svelte";
 import type { PathShellActions } from "../src/index.svelte";
 import CancelStep from "./fixtures/CancelStep.svelte";
@@ -65,3 +66,4 @@ function driver(): ConfirmShellDriver {
 
 describeConfirmCancel("Svelte", driver);
 describeShellAccessibility("Svelte", driver);
+describeShellLabels("Svelte", driver);

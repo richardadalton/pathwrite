@@ -270,9 +270,8 @@ export default function App() {
               key={engineKey}
               path={teamOnboardingPath}
               engine={engine}
-              completeLabel="Submit Onboarding"
+              labels={{ complete: "Submit Onboarding" }}
               validationDisplay="inline"
-              cancelLabel="Cancel"
               onComplete={handleComplete}
               onCancel={handleCancel}
               steps={{

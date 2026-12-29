@@ -33,7 +33,7 @@ export function AsyncDemo({ onBack }: Props) {
           </TouchableOpacity>
           <View style={styles.headerText}>
             <Text style={styles.headerTitle}>Async Features</Text>
-            <Text style={styles.headerSub}>async guards · async shouldSkip · loadingLabel · services</Text>
+            <Text style={styles.headerSub}>async guards · async shouldSkip · labels.loading · services</Text>
           </View>
         </View>
 
@@ -66,7 +66,7 @@ export function AsyncDemo({ onBack }: Props) {
         </TouchableOpacity>
         <View style={styles.headerText}>
           <Text style={styles.headerTitle}>Async Features</Text>
-          <Text style={styles.headerSub}>async guards · async shouldSkip · loadingLabel · services</Text>
+          <Text style={styles.headerSub}>async guards · async shouldSkip · labels.loading · services</Text>
         </View>
       </View>
 
@@ -75,8 +75,7 @@ export function AsyncDemo({ onBack }: Props) {
           path={applicationPath}
           services={services}
           initialData={INITIAL_DATA}
-          completeLabel="Submit Application"
-          loadingLabel="Please wait…"
+          labels={{ complete: "Submit Application", loading: "Please wait…" }}
           validationDisplay="inline"
           hideCancel
           onComplete={(data) => setCompletedData(data as ApplicationData)}

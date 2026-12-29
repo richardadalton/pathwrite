@@ -32,7 +32,7 @@ function svelteShellDriver(): ShellDriver {
       props = shellProps(engine, {
         path,
         autoStart: false,
-        ...SHELL_LABELS,
+        labels: SHELL_LABELS,
         steps: Object.fromEntries(keys.map((k) => [k, markerFor(k)])),
       });
       instance = mount(PathShell, { target, props });

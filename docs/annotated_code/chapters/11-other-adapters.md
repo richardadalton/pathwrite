@@ -110,12 +110,7 @@ It writes every field each time, not just the one that changed. The engine annou
 
 ## React Native
 
-The hook is React's, copied. The shell is new, because there's no HTML on a phone. Two parts of it are worth seeing. First, a label for each progress dot:
-
-```source packages/react-native-adapter/src/index.tsx stepDotLabel
-```
-
-Without it, a screen reader reads out a row of loose numbers. Second, an announcement when a panel takes the place of the buttons:
+The hook is React's, copied. The shell is new, because there's no HTML on a phone. One part of it is worth seeing: an announcement when a panel takes the place of the buttons.
 
 ```source packages/react-native-adapter/src/index.tsx PathShell
 from: const announcement =

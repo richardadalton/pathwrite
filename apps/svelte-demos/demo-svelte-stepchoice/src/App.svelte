@@ -94,8 +94,7 @@
     <PathShell
       path={addressPath}
       initialData={INITIAL_DATA}
-      completeLabel="Save Address"
-      cancelLabel="Cancel"
+      labels={{ complete: "Save Address" }}
       validationDisplay="inline"
       oncomplete={handleComplete}
       oncancel={handleCancel}

@@ -30,8 +30,8 @@ import {
   PathSnapshot,
   ProgressLayout,
   StepSummary,
-  formatFieldKey,
-  errorPhaseMessage,
+  shellLabels,
+  type ShellLabels,
   CancelQuestion,
   cancelQuestionApplies,
   confirmThenCancel,
@@ -189,9 +189,9 @@ export class PathShellCompletionDirective {
     <!-- Empty state -->
     <div class="pw-shell" *ngIf="!(facade.state$ | async)">
       <div class="pw-shell__empty" *ngIf="!started">
-        <p>No active path.</p>
+        <p>{{ text.noActivePath }}</p>
         <button *ngIf="!autoStart" type="button" class="pw-shell__start-btn" (click)="doStart()">
-          Start
+          {{ text.start }}
         </button>
       </div>
     </div>
@@ -268,9 +268,9 @@ export class PathShellCompletionDirective {
           </ng-container>
           <ng-template #defaultCompletion>
             <div class="pw-shell__completion">
-              <p class="pw-shell__completion-message">All done.</p>
+              <p class="pw-shell__completion-message">{{ text.allDone }}</p>
               <button type="button" class="pw-shell__completion-restart" (click)="facade.restart()">
-                Start over
+                {{ text.startOver }}
               </button>
             </div>
           </ng-template>
@@ -299,7 +299,7 @@ export class PathShellCompletionDirective {
               class="pw-shell__validation-item"
             >
               <span *ngIf="entry[0] !== '_'" class="pw-shell__validation-label">{{
-                formatFieldKey(entry[0])
+                text.fieldName(entry[0])
               }}</span
               >{{ entry[1] }}
             </li>
@@ -320,7 +320,7 @@ export class PathShellCompletionDirective {
               class="pw-shell__warnings-item"
             >
               <span *ngIf="entry[0] !== '_'" class="pw-shell__warnings-label">{{
-                formatFieldKey(entry[0])
+                text.fieldName(entry[0])
               }}</span
               >{{ entry[1] }}
             </li>
@@ -343,14 +343,14 @@ export class PathShellCompletionDirective {
           *ngIf="s.status === 'error' && s.error; else footerOrCustom"
         >
           <div class="pw-shell__error-title">
-            {{ s.error!.retryCount >= 2 ? "Still having trouble." : "Something went wrong." }}
+            {{ s.error!.retryCount >= 2 ? text.errorTitleRepeated : text.errorTitle }}
           </div>
           <div class="pw-shell__error-message">
-            {{ errorPhaseMessage(s.error!.phase) }}{{ s.error!.message ? " " + s.error!.message : "" }}
+            {{ text.errorMessage(s.error!.phase) }}{{ s.error!.message ? " " + s.error!.message : "" }}
           </div>
           <div class="pw-shell__error-actions">
             <button type="button" class="pw-shell__btn pw-shell__btn--retry" (click)="facade.retry()">
-              Try again
+              {{ text.retry }}
             </button>
           </div>
         </div>
@@ -377,7 +377,7 @@ export class PathShellCompletionDirective {
           <p class="pw-shell__confirm-message">{{ message }}</p>
           <div class="pw-shell__confirm-actions">
             <button type="button" class="pw-shell__btn pw-shell__btn--keep" (click)="keep()">
-              {{ keepLabel }}
+              {{ text.keep }}
             </button>
             <button
               type="button"
@@ -385,7 +385,7 @@ export class PathShellCompletionDirective {
               [disabled]="s.pending !== null"
               (click)="prompt.answer(true)"
             >
-              {{ discardLabel }}
+              {{ text.discard }}
             </button>
           </div>
         </div>
@@ -401,7 +401,7 @@ export class PathShellCompletionDirective {
               [disabled]="s.pending !== null"
               (click)="pressCancel()"
             >
-              {{ cancelLabel }}
+              {{ text.cancel }}
             </button>
             <!-- Wizard mode: Back on the left -->
             <button
@@ -411,7 +411,7 @@ export class PathShellCompletionDirective {
               [disabled]="s.pending !== null || !s.canMovePrevious"
               (click)="facade.previous()"
             >
-              {{ backLabel }}
+              {{ text.back }}
             </button>
           </div>
           <div class="pw-shell__footer-right">
@@ -423,7 +423,7 @@ export class PathShellCompletionDirective {
               [disabled]="s.pending !== null"
               (click)="pressCancel()"
             >
-              {{ cancelLabel }}
+              {{ text.cancel }}
             </button>
             <!-- Both modes: Submit on the right -->
             <button
@@ -434,11 +434,11 @@ export class PathShellCompletionDirective {
               (click)="facade.next()"
             >
               {{
-                s.pending !== null && loadingLabel
-                  ? loadingLabel
+                s.pending !== null && text.loading
+                  ? text.loading
                   : s.isLastStep && s.nestingLevel === 0
-                    ? completeLabel
-                    : nextLabel
+                    ? text.complete
+                    : text.next
               }}
             </button>
           </div>
@@ -481,16 +481,11 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
   @Input() restoreKey?: string;
   /** Start the path automatically on ngOnInit. Set to false to call doStart() manually. */
   @Input() autoStart = true;
-  /** Label for the Back navigation button. */
-  @Input() backLabel = "Previous";
-  /** Label for the Next navigation button. */
-  @Input() nextLabel = "Next";
-  /** Label for the Next button when on the last step. */
-  @Input() completeLabel = "Complete";
-  /** Label shown on the Next/Complete button while an async operation is in progress. When undefined, the button keeps its label and shows a CSS spinner only. */
-  @Input() loadingLabel?: string;
-  /** Label for the Cancel button. */
-  @Input() cancelLabel = "Cancel";
+  /** Texts to use instead of the shell's own, for wording or translation. See {@link ShellLabels}. */
+  @Input() set labels(labels: Partial<ShellLabels> | undefined) {
+    this.text = shellLabels(labels);
+  }
+  protected text = shellLabels();
   /**
    * How to ask before the Cancel button cancels a path that has a
    * `confirmCancel` question. Only `true` cancels. By default the shell asks
@@ -498,10 +493,6 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
    * own. Not used for a `cancel` you call yourself.
    */
   @Input() confirm?: (message: string, snapshot: PathSnapshot) => boolean | Promise<boolean>;
-  /** Label for the button that keeps the path, in the panel that asks a `confirmCancel` question. Defaults to "Keep". */
-  @Input() keepLabel = "Keep";
-  /** Label for the button that cancels the path, in the same panel. Defaults to "Discard". */
-  @Input() discardLabel = "Discard";
   /** Hide the Cancel button entirely. */
   @Input() hideCancel = false;
   /** Hide the step progress indicator in the header. Also hidden automatically when the path has only one step. */
@@ -755,7 +746,4 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
         : "wizard"
       : this.layout;
   }
-
-  protected errorPhaseMessage = errorPhaseMessage;
-  protected formatFieldKey = formatFieldKey;
 }

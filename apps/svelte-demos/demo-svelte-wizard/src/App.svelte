@@ -71,8 +71,7 @@
     <PathShell
       path={onboardingPath}
       initialData={INITIAL_DATA}
-      completeLabel="Complete Onboarding"
-      cancelLabel="Cancel"
+      labels={{ complete: "Complete Onboarding" }}
       validationDisplay="inline"
       steps={{
         "onboarding:personal-info": PersonalInfoStep,

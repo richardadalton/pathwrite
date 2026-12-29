@@ -398,6 +398,7 @@ export type {
   RootProgress,
   SerializedPathState,
   RestoreKeyValue,
+  ShellLabels,
 } from "@daltonr/pathwrite-core";
 
 export { PathEngine, confirmThenCancel } from "@daltonr/pathwrite-core";

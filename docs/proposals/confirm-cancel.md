@@ -62,7 +62,7 @@ Nothing is required. A path with `confirmCancel` is protected in every shell: pr
 - **Discard** cancels the run. Like the footer's buttons, it is disabled while a navigation is in flight.
 - **The panel belongs to its run.** If another run becomes active, or a navigation fails and the error panel is needed, the question is dropped, as if the user had pressed Keep. It is never left over.
 - **The step stays on screen and editable.** Edits are part of the same run, so Discard still means what it said.
-- **Labels:** `keepLabel` (default "Keep") and `discardLabel` (default "Discard"), beside `backLabel` and `nextLabel`.
+- **Labels:** `keepLabel` (default "Keep") and `discardLabel` (default "Discard"), beside `backLabel` and `nextLabel`. (Since then all of these have become one `labels` prop: `labels.keep`, `labels.discard`.)
 - **Styling:** `.pw-shell__confirm` and its parts in `packages/shell.css`, on the existing custom properties. React Native uses its own styles, as it does for the error panel.
 - **Accessibility:** a group labelled by the question. Focus moves to Keep, the harmless choice, when the panel appears, and back to Cancel after Keep. On React Native the question is also announced, because focus does not move by itself there. On iOS that needs `AccessibilityInfo`, the same gap `STRATEGY.md` records for the error panel (workstream 3), so both can be fixed together. Neither test suite can check what iOS really announces; that needs a check on a device or simulator.
 

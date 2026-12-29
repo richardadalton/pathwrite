@@ -9,6 +9,6 @@
   path={detailsPath}
   restoreKey="details"
   initialData={{ name: "Ted" }}
-  nextLabel="InnerNext"
+  labels={{ next: "InnerNext" }}
   steps={{ "details:form": DetailsStep, "product:sku": ProductStep }}
 />

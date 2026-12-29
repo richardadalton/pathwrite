@@ -24,7 +24,7 @@ function vueShellDriver(): ShellDriver {
     async mount(engine, path, keys) {
       wrapper = mount(PathShell, {
         attachTo: document.body,
-        props: { path, engine, autoStart: false, ...SHELL_LABELS },
+        props: { path, engine, autoStart: false, labels: SHELL_LABELS },
         slots: Object.fromEntries(keys.map((k) => [k, () => h("div", { [STEP_ATTR]: k }, k)])),
       }) as unknown as VueWrapper;
       await nextTick();

@@ -244,8 +244,7 @@ describe("PathShell (React Native) — restoreKey remount fidelity", () => {
       render(
         createElement(PathShell, {
           path: outer,
-          nextLabel: "OuterNext",
-          backLabel: "OuterBack",
+          labels: { next: "OuterNext", back: "OuterBack" },
           steps: { "outer:host": createElement(Host), "outer:after": createElement("span", null, "After") },
         } as any)
       )
@@ -500,7 +499,7 @@ describe("PathShell (React Native) — restoreKey with a sub-path", () => {
       path: details,
       restoreKey: "details",
       initialData: { name: "Ted" },
-      nextLabel: "InnerNext",
+      labels: { next: "InnerNext" },
       steps: { "details:form": createElement(Details), "product:sku": createElement(Product) },
     } as never);
   }
@@ -510,8 +509,7 @@ describe("PathShell (React Native) — restoreKey with a sub-path", () => {
       render(
         createElement(PathShell, {
           path: outer,
-          nextLabel: "OuterNext",
-          backLabel: "OuterBack",
+          labels: { next: "OuterNext", back: "OuterBack" },
           steps: { "outer:host": createElement(Host), "outer:after": createElement(After) },
         } as never)
       )

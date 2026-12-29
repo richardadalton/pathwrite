@@ -162,14 +162,8 @@ Both work inside a `<PathShell>` or a bare `<PathProvider>` and are null-safe: w
 | `onComplete` | `(data: PathData) => void` | — | Called when the path completes. |
 | `onCancel` | `(data: PathData) => void` | — | Called when the path is cancelled. |
 | `onEvent` | `(event: PathEvent) => void` | — | Called for every engine event. |
-| `backLabel` | `string` | `"Previous"` | Previous button label. |
-| `nextLabel` | `string` | `"Next"` | Next button label. |
-| `completeLabel` | `string` | `"Complete"` | Complete button label (last step). |
-| `loadingLabel` | `string` | `undefined` | Label for the Next/Complete button while an async operation is in progress. When unset, the button keeps its label and shows a CSS spinner. |
-| `cancelLabel` | `string` | `"Cancel"` | Cancel button label. |
+| `labels` | `Partial<ShellLabels>` | English | The shell's own texts, for wording or translation: `{ next: "Continue", cancel: "Exit" }`. Any you leave out stay in English. See [every label](../../developer-guide/02-adapters.md#labels). |
 | `confirm` | `(message: string, snapshot: PathSnapshot) => boolean \| Promise<boolean>` | — | Your own dialog for a path with a [`confirmCancel`](../../developer-guide/02-adapters.md#confirming-a-cancel) question, in place of the shell's Keep / Discard panel. Only `true` cancels. |
-| `keepLabel` | `string` | `"Keep"` | Label for the button that keeps the path, in that panel. |
-| `discardLabel` | `string` | `"Discard"` | Label for the button that cancels it, in that panel. |
 | `hideCancel` | `boolean` | `false` | Hide the Cancel button. |
 | `hideProgress` | `boolean` | `false` | Hide the progress indicator. Also hidden automatically for single-step top-level paths. |
 | `hideFooter` | `boolean` | `false` | Hide the footer (navigation buttons). The error panel is still shown on async failure. |

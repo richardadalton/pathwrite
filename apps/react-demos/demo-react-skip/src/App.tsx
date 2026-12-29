@@ -96,8 +96,7 @@ export default function App() {
         <PathShell
           path={subscriptionPath}
           initialData={INITIAL_DATA}
-          completeLabel="Subscribe"
-          cancelLabel="Cancel"
+          labels={{ complete: "Subscribe" }}
           validationDisplay="inline"
           onComplete={handleComplete}
           onCancel={handleCancel}

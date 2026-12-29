@@ -166,8 +166,7 @@ describe("PathShell (Svelte) — restoreKey remount fidelity", () => {
     const outer: PathDefinition = { id: "outer", steps: [{ id: "host" }, { id: "after" }] };
     render({
       path: outer,
-      nextLabel: "OuterNext",
-      backLabel: "OuterBack",
+      labels: { next: "OuterNext", back: "OuterBack" },
       steps: { "outer:host": InnerHost, "outer:after": AfterStep },
     });
     await tick();
@@ -352,8 +351,7 @@ describe("PathShell (Svelte) — restoreKey with a sub-path", () => {
   it("comes back to an unfinished sub-path, and keeps one finished just before leaving", async () => {
     render({
       path: { id: "outer", steps: [{ id: "host" }, { id: "after" }] } satisfies PathDefinition,
-      nextLabel: "OuterNext",
-      backLabel: "OuterBack",
+      labels: { next: "OuterNext", back: "OuterBack" },
       steps: { "outer:host": SubPathHost, "outer:after": StoredDetailsStep },
     });
     await tick();

@@ -34,7 +34,7 @@ function startOver() {
       <h1>Job Application</h1>
       <p class="subtitle">
         Demonstrates async <code>canMoveNext</code> guards, async <code>shouldSkip</code> with accurate
-        progress, <code>loadingLabel</code>, and service injection via
+        progress, <code>labels.loading</code>, and service injection via
         <code>usePathContext&lt;TData, TServices&gt;()</code>.
       </p>
     </div>
@@ -55,8 +55,7 @@ function startOver() {
       :path="applicationPath"
       :services="services"
       :initial-data="INITIAL_DATA"
-      complete-label="Submit Application"
-      loading-label="Please wait…"
+      :labels="{ complete: 'Submit Application', loading: 'Please wait…' }"
       :hide-cancel="true"
       validation-display="inline"
       @complete="handleComplete"

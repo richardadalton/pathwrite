@@ -356,9 +356,7 @@ describe("PathShell — custom labels", () => {
   it("uses custom button labels", async () => {
     await act(async () =>
       renderShell({
-        backLabel: "Prev",
-        nextLabel: "Forward",
-        cancelLabel: "Abort",
+        labels: { back: "Prev", next: "Forward", cancel: "Abort" },
       })
     );
     expect(screen.getByText("Forward")).toBeTruthy();
@@ -366,7 +364,7 @@ describe("PathShell — custom labels", () => {
   });
 
   it("uses custom complete label on last step", async () => {
-    await act(async () => renderShell({ completeLabel: "Done" }));
+    await act(async () => renderShell({ labels: { complete: "Done" } }));
     await act(async () => screen.getByText("Next").click());
     await act(async () => screen.getByText("Next").click());
     expect(screen.getByText("Done")).toBeTruthy();
@@ -1107,8 +1105,7 @@ describe("PathShell — restoreKey remount fidelity", () => {
       render(
         createElement(PathShell, {
           path: outer,
-          nextLabel: "Outer Next",
-          backLabel: "Outer Back",
+          labels: { next: "Outer Next", back: "Outer Back" },
           steps: { "outer:host": createElement(Host), "outer:after": createElement("div", null, "After") },
         } as any)
       )
@@ -1253,7 +1250,7 @@ describe("PathShell (React) — restoreKey with a sub-path", () => {
       path: details,
       restoreKey: "details",
       initialData: { name: "Ted" },
-      nextLabel: "InnerNext",
+      labels: { next: "InnerNext" },
       steps: { "details:form": createElement(Details), "product:sku": createElement(Product) },
     } as never);
   }
@@ -1263,8 +1260,7 @@ describe("PathShell (React) — restoreKey with a sub-path", () => {
       render(
         createElement(PathShell, {
           path: outer,
-          nextLabel: "OuterNext",
-          backLabel: "OuterBack",
+          labels: { next: "OuterNext", back: "OuterBack" },
           steps: { "outer:host": createElement(Host), "outer:after": createElement(After) },
         } as never)
       )

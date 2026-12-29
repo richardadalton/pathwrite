@@ -282,8 +282,7 @@
         <PathShell
           {engine}
           path={teamOnboardingPath}
-          completeLabel="Submit Onboarding"
-          cancelLabel="Cancel"
+          labels={{ complete: "Submit Onboarding" }}
           validationDisplay="inline"
           progressLayout="split"
           oncomplete={handleComplete}

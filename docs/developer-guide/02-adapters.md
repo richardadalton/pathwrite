@@ -153,23 +153,35 @@ In Vue, each step is a named slot (`<template #signup:details>`); in Angular, an
 | `onCancel` | `(data) => void` | Called when the path is cancelled. Receives the data at time of cancellation. |
 | `onEvent` | `(event) => void` | Called for every engine event. Forwarded to `usePath` internally. |
 
-### Label props
+### Labels
 
-The navigation buttons have sensible defaults. Override them all individually:
+Every text the shell writes itself is in one `labels` prop. Pass the ones to change:
 
-| Prop | Default |
-|---|---|
-| `backLabel` | `"Previous"` |
-| `nextLabel` | `"Next"` |
-| `completeLabel` | `"Complete"` |
-| `cancelLabel` | `"Cancel"` |
-| `keepLabel` | `"Keep"` |
-| `discardLabel` | `"Discard"` |
-| `loadingLabel` | `undefined` (spinner only) |
+```tsx
+<PathShell path={path} steps={steps} labels={{ next: "Continue", complete: "Send", loading: "Sending…" }} />
+```
 
-`keepLabel` and `discardLabel` name the buttons shown when a cancel needs confirming; see [Confirming a cancel](#confirming-a-cancel).
+The rest stay in English. To translate the shell, pass them all. The type is `ShellLabels`, which every adapter exports.
 
-`loadingLabel` is shown on the Next/Complete button while an async operation is in progress. If omitted, the button keeps its normal label and gains a CSS loading spinner class.
+| Label | Default | Where |
+|---|---|---|
+| `back` | `"Previous"` | The button that goes back a step. |
+| `next` | `"Next"` | The button that goes on. |
+| `complete` | `"Complete"` | The same button on the last step. |
+| `loading` | none | The same button while a navigation is under way. Without it, the button keeps its text and shows a spinner; React Native shows only the spinner. |
+| `cancel` | `"Cancel"` | The button that cancels the path. |
+| `keep`, `discard` | `"Keep"`, `"Discard"` | The two answers when a cancel needs confirming. See [Confirming a cancel](#confirming-a-cancel). |
+| `noActivePath`, `start` | `"No active path."`, `"Start"` | The empty state, and its button. |
+| `allDone`, `startOver` | `"All done."`, `"Start over"` | The built-in completion panel, and its button. |
+| `errorTitle` | `"Something went wrong."` | The error panel. |
+| `errorTitleRepeated` | `"Still having trouble."` | Its title once trying again has failed too. |
+| `errorMessage` | [`errorPhaseMessage`](../reference/core-api.md#errorphasemessagephase) | `(phase) => string`: what failed. The error's own message follows it. |
+| `retry` | `"Try again"` | The error panel's button. |
+| `fieldName` | [`formatFieldKey`](../reference/core-api.md#formatfieldkeykey) | `(key) => string`: a field's name in the list of errors and warnings. |
+| `working` | `"Working, please wait"` | React Native: read out while the Next button shows only a spinner. |
+| `step` | `"Step 2 of 5, current"` | React Native: `(number, total, status?) => string`, read out for a progress dot, and without a status for the whole bar. |
+
+Titles, validation messages and the `confirmCancel` question come from your path, so translate them there. A shell inside another shell's step does not take the outer one's labels: pass them to both.
 
 ### Layout and visibility props
 
@@ -256,7 +268,7 @@ const applicationPath: PathDefinition = {
 };
 ```
 
-Pressing the shell's Cancel button now swaps the footer for the question, with two buttons. **Keep** brings the footer back, and so does Escape on the web. **Discard** cancels the path. The step stays on screen and can still be edited. Rename the buttons with `keepLabel` and `discardLabel`.
+Pressing the shell's Cancel button now swaps the footer for the question, with two buttons. **Keep** brings the footer back, and so does Escape on the web. **Discard** cancels the path. The step stays on screen and can still be edited. Rename the buttons with the `keep` and `discard` [labels](#labels).
 
 A sub-path needs a `confirmCancel` of its own; without one, its Cancel returns to the parent at once.
 

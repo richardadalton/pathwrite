@@ -327,14 +327,13 @@ describe("PathShell (Angular) — restoreKey remount fidelity", () => {
       standalone: true,
       imports: [PathShellComponent, PathStepDirective],
       template: `
-        <pw-shell [path]="outer" nextLabel="OuterNext" backLabel="OuterBack">
+        <pw-shell [path]="outer" [labels]="{ next: 'OuterNext', back: 'OuterBack' }">
           <ng-template pwStep="outer:host">
             <pw-shell
               [path]="inner"
               restoreKey="inner"
               validationDisplay="summary"
-              nextLabel="InnerNext"
-              completeLabel="InnerComplete"
+              [labels]="{ next: 'InnerNext', complete: 'InnerComplete' }"
             >
               <ng-template pwStep="inner:inner-a"><div class="inner-a">Inner Content A</div></ng-template>
               <ng-template pwStep="inner:inner-b"><div class="inner-b">Inner Content B</div></ng-template>
@@ -404,7 +403,12 @@ describe("PathShell (Angular) — restoreKey remount fidelity", () => {
       template: `
         <pw-shell #outerShell [path]="outer" [initialData]="outerData" [hideFooter]="true">
           <ng-template pwStep="outer:host">
-            <pw-shell [path]="inner" restoreKey="inner" [initialData]="innerData" nextLabel="InnerNext">
+            <pw-shell
+              [path]="inner"
+              restoreKey="inner"
+              [initialData]="innerData"
+              [labels]="{ next: 'InnerNext' }"
+            >
               <ng-template pwStep="inner:inner-a"><city-step /></ng-template>
               <ng-template pwStep="inner:inner-b"><div class="inner-b">Inner Content B</div></ng-template>
             </pw-shell>
@@ -798,9 +802,14 @@ describe("PathShell (Angular) — restoreKey with a sub-path", () => {
     standalone: true,
     imports: [PathShellComponent, PathStepDirective, DetailsStep, ProductStep, AfterStep],
     template: `
-      <pw-shell [path]="outer" nextLabel="OuterNext" backLabel="OuterBack">
+      <pw-shell [path]="outer" [labels]="{ next: 'OuterNext', back: 'OuterBack' }">
         <ng-template pwStep="outer:host">
-          <pw-shell [path]="details" restoreKey="details" [initialData]="initial" nextLabel="InnerNext">
+          <pw-shell
+            [path]="details"
+            restoreKey="details"
+            [initialData]="initial"
+            [labels]="{ next: 'InnerNext' }"
+          >
             <ng-template pwStep="details:form"><details-step /></ng-template>
             <ng-template pwStep="product:sku"><product-step /></ng-template>
           </pw-shell>

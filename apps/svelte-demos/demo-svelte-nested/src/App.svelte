@@ -58,8 +58,7 @@
     <PathShell
       path={employeeOnboardingPath}
       initialData={ONBOARDING_INITIAL}
-      completeLabel="Complete Onboarding"
-      cancelLabel="Cancel"
+      labels={{ complete: "Complete Onboarding" }}
       validationDisplay="inline"
       oncomplete={handleComplete}
       oncancel={handleCancel}

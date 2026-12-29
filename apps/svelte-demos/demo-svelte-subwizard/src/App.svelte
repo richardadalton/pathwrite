@@ -108,8 +108,7 @@
     <PathShell
       path={approvalWorkflowPath}
       initialData={INITIAL_DATA}
-      completeLabel="Finalise"
-      cancelLabel="Cancel"
+      labels={{ complete: "Finalise" }}
       validationDisplay="inline"
       oncomplete={handleComplete}
       oncancel={handleCancel}

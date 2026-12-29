@@ -18,8 +18,10 @@ If anything in the operation throws, control goes to `_fail` and `commit` is nev
 
 What's left is a record of what happened: the message, the action, the phase it had reached, and how many times it's been retried. The `phase` is what lets a shell say something useful:
 
-```source packages/core/src/index.ts errorPhaseMessage
+```source packages/core/src/shell-labels.ts errorPhaseMessage
 ```
+
+These are defaults. Every text a shell writes itself, this one included, can be replaced through its `labels`, so an app can be in any language.
 
 ## Trying again
 
@@ -39,7 +41,7 @@ This shows it. `onEnter` fails twice, then works:
 
 `onLeave` ran three times. Its `reserved` field appears only at the end, because the first two drafts that contained it were thrown away. After each failure the user is still on `basket`, with exactly the data they had before.
 
-The retry count is there so that a shell can change its advice. After the second failed retry, the shells say "Still having trouble" instead of "Something went wrong". Only `retry()` keeps the count going. Any fresh action, such as pressing Next again, starts it from zero:
+The retry count is there so that a shell can change its advice. After the second failed retry, the shells say "Still having trouble" instead of "Something went wrong", unless their `labels` say otherwise. Only `retry()` keeps the count going. Any fresh action, such as pressing Next again, starts it from zero:
 
 ```source packages/core/src/index.ts PathEngine.clearFailure
 ```

@@ -738,13 +738,23 @@ For `restoreKey`, `nestedShellState(event, engine, path)` gives what to store in
 
 ---
 
+### `shellLabels(labels?)`
+
+```typescript
+function shellLabels(labels?: Partial<ShellLabels>): ShellLabels
+```
+
+Fills in the English text for every label that is missing or `undefined`. The shells call it on their `labels` prop; call it in a shell of your own to take the same prop. [Every label](../developer-guide/02-adapters.md#labels) is listed in the adapters guide.
+
+---
+
 ### `errorPhaseMessage(phase)`
 
 ```typescript
 function errorPhaseMessage(phase: PendingPhase): string
 ```
 
-Converts an `error.phase` value (`PendingPhase`) from `snapshot.error` into a human-readable fallback message. Used by `PathShell` to populate the error panel when no custom message is provided.
+Converts an `error.phase` value (`PendingPhase`) from `snapshot.error` into a human-readable fallback message. `PathShell` shows it in the error panel, unless its `labels` have an `errorMessage` of their own.
 
 | Phase | Message |
 |---|---|
@@ -768,7 +778,7 @@ const message = errorPhaseMessage(snapshot.error.phase);
 function formatFieldKey(key: string): string
 ```
 
-Converts a camelCase or lowercase field key into a display label: `"firstName"` → `"First Name"`, `"email"` → `"Email"`. Used by the shells to label entries in the automatic `fieldErrors` / `fieldWarnings` summary; call it when building your own.
+Converts a camelCase or lowercase field key into a display label: `"firstName"` → `"First Name"`, `"email"` → `"Email"`. The shells use it in the automatic `fieldErrors` / `fieldWarnings` summary, unless their `labels` have a `fieldName` of their own; call it when building your own.
 
 ---
 

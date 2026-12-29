@@ -115,8 +115,7 @@ export default function App() {
         <PathShell
           path={onboardingPath}
           initialData={INITIAL_DATA}
-          completeLabel="Complete Onboarding"
-          cancelLabel="Cancel"
+          labels={{ complete: "Complete Onboarding" }}
           validationDisplay="inline"
           onCancel={() => setIsCancelled(true)}
           completionContent={(snap) => <CompletionPanel snapshot={snap as PathSnapshot<OnboardingData>} />}

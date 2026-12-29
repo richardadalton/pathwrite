@@ -115,8 +115,7 @@ export default function App() {
         <PathShell
           path={addressPath}
           initialData={INITIAL_DATA}
-          completeLabel="Save Address"
-          cancelLabel="Cancel"
+          labels={{ complete: "Save Address" }}
           validationDisplay="inline"
           onComplete={(data) => {
             setResult(data as AddressData);

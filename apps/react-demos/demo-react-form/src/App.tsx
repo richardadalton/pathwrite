@@ -79,8 +79,7 @@ export default function App() {
         <PathShell
           path={contactFormPath}
           initialData={{ name: "", email: "", subject: "", message: "" }}
-          completeLabel="Send Message"
-          cancelLabel="Discard"
+          labels={{ complete: "Send Message", cancel: "Discard" }}
           validationDisplay="inline"
           onComplete={handleComplete}
           onCancel={handleCancel}

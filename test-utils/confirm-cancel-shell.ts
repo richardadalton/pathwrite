@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { PathEngine } from "@daltonr/pathwrite-core";
-import type { PathDefinition, PathSnapshot } from "@daltonr/pathwrite-core";
+import type { PathDefinition, PathSnapshot, ShellLabels } from "@daltonr/pathwrite-core";
 
 /**
  * Confirming a cancel in a PathShell (docs/proposals/confirm-cancel.md).
@@ -12,8 +12,7 @@ import type { PathDefinition, PathSnapshot } from "@daltonr/pathwrite-core";
 
 export interface ConfirmShellProps {
   confirm?: (message: string, snapshot: PathSnapshot) => boolean | Promise<boolean>;
-  keepLabel?: string;
-  discardLabel?: string;
+  labels?: Partial<ShellLabels>;
   /** Replace the footer with one button, "FOOTER CANCEL", that calls the `cancel` action it is given. */
   customFooter?: boolean;
 }
@@ -130,7 +129,7 @@ export function describeConfirmCancel(
     });
 
     it("uses the labels it is given", async () => {
-      const s = await open(app, { keepLabel: "Weiter", discardLabel: "Verwerfen" });
+      const s = await open(app, { labels: { keep: "Weiter", discard: "Verwerfen" } });
       await s.press("Cancel");
       expect(s.button("Keep") ?? s.button("Discard")).toBeUndefined();
       await s.press("Weiter");

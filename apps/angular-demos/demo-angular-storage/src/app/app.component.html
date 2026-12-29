@@ -89,8 +89,7 @@
         <pw-shell
           [path]="teamOnboardingPath"
           [engine]="engine"
-          completeLabel="Submit Onboarding"
-          cancelLabel="Cancel"
+          [labels]="{ complete: 'Submit Onboarding' }"
           validationDisplay="inline"
           (complete)="handleComplete($event)"
           (cancel)="handleCancel()"

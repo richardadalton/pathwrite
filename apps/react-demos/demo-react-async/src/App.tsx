@@ -45,7 +45,7 @@ export default function App() {
         <h1>Job Application</h1>
         <p className="subtitle">
           Demonstrates async <code>canMoveNext</code> guards, async <code>shouldSkip</code> with accurate
-          progress, <code>loadingLabel</code>, and service injection via{" "}
+          progress, <code>labels.loading</code>, and service injection via{" "}
           <code>usePathContext&lt;TData, TServices&gt;</code>.
         </p>
       </div>
@@ -54,8 +54,7 @@ export default function App() {
         path={applicationPath}
         services={services}
         initialData={INITIAL_DATA}
-        completeLabel="Submit Application"
-        loadingLabel="Please wait…"
+        labels={{ complete: "Submit Application", loading: "Please wait…" }}
         hideCancel
         validationDisplay="inline"
         onComplete={(data) => setCompletedData(data as ApplicationData)}

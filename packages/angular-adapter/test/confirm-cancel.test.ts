@@ -14,6 +14,7 @@ import type { PathDefinition, PathEngine } from "@daltonr/pathwrite-core";
 import { CONFIRM_STEP_KEYS, describeConfirmCancel } from "#test-utils/confirm-cancel-shell";
 import type { ConfirmShellDriver, ConfirmShellProps } from "#test-utils/confirm-cancel-shell";
 import { describeShellAccessibility } from "#test-utils/shell-accessibility";
+import { describeShellLabels } from "#test-utils/shell-labels";
 import { STEP_ATTR } from "#test-utils/shell-safety";
 import { usePathContext } from "../src/index";
 import { PathShellComponent, PathShellFooterDirective, PathStepDirective } from "../src/shell";
@@ -44,7 +45,7 @@ const stepTemplates = CONFIRM_STEP_KEYS.map(
   (k) => `<ng-template pwStep="${k}"><div ${STEP_ATTR}="${k}"><cancel-step /></div></ng-template>`
 ).join("\n");
 const inputs = `[path]="path" [engine]="engine" [autoStart]="false" [confirm]="props.confirm"
-  [keepLabel]="props.keepLabel ?? 'Keep'" [discardLabel]="props.discardLabel ?? 'Discard'"`;
+  [labels]="props.labels"`;
 
 @Component({
   standalone: true,
@@ -96,3 +97,4 @@ function driver(): ConfirmShellDriver {
 
 describeConfirmCancel("Angular", driver);
 describeShellAccessibility("Angular", driver);
+describeShellLabels("Angular", driver);

@@ -31,9 +31,9 @@ const DEMOS: { id: Screen; title: string; description: string; tag: string }[] =
     title: "Async Features",
     description:
       "Job application form demonstrating async canMoveNext guards, async " +
-      "shouldSkip with accurate progress, loadingLabel, and service injection " +
+      "shouldSkip with accurate progress, labels.loading, and service injection " +
       "via usePathContext<TData, TServices>().",
-    tag: "async guards · async shouldSkip · loadingLabel · services",
+    tag: "async guards · async shouldSkip · labels.loading · services",
   },
 ];
 

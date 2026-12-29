@@ -1,12 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from "svelte";
-  import {
-    usePath,
-    setPathContext,
-    getPathContextOrNull,
-    formatFieldKey,
-    errorPhaseMessage,
-  } from "./index.svelte.js";
+  import { usePath, setPathContext, getPathContextOrNull } from "./index.svelte.js";
   import type {
     PathDefinition,
     PathData,
@@ -23,8 +17,9 @@
     createCancelPrompt,
     nestedShellState,
     restoreNestedShell,
+    shellLabels,
   } from "@daltonr/pathwrite-core";
-  import type { CancelQuestion } from "@daltonr/pathwrite-core";
+  import type { CancelQuestion, ShellLabels } from "@daltonr/pathwrite-core";
   import type { Snippet, Component } from "svelte";
 
   interface Props {
@@ -44,11 +39,8 @@
      */
     restoreKey?: string;
     autoStart?: boolean;
-    backLabel?: string;
-    nextLabel?: string;
-    completeLabel?: string;
-    loadingLabel?: string;
-    cancelLabel?: string;
+    /** Texts to use instead of the shell's own, for wording or translation. See {@link ShellLabels}. */
+    labels?: Partial<ShellLabels>;
     /**
      * How to ask before the Cancel button cancels a path that has a
      * `confirmCancel` question. Only `true` cancels. By default the shell asks
@@ -56,10 +48,6 @@
      * own. Not used for a `cancel` you call yourself.
      */
     confirm?: (message: string, snapshot: PathSnapshot) => boolean | Promise<boolean>;
-    /** Label for the button that keeps the path, in the panel that asks a `confirmCancel` question. Defaults to "Keep". */
-    keepLabel?: string;
-    /** Label for the button that cancels the path, in the same panel. Defaults to "Discard". */
-    discardLabel?: string;
     hideCancel?: boolean;
     hideProgress?: boolean;
     /** If true, hide the footer (navigation buttons). The error panel is still shown on async failure regardless of this prop. */
@@ -119,14 +107,8 @@
     initialData = {},
     restoreKey = undefined,
     autoStart = true,
-    backLabel = "Previous",
-    nextLabel = "Next",
-    completeLabel = "Complete",
-    loadingLabel = undefined,
-    cancelLabel = "Cancel",
+    labels,
     confirm,
-    keepLabel = "Keep",
-    discardLabel = "Discard",
     hideCancel = false,
     hideProgress = false,
     hideFooter = false,
@@ -260,6 +242,7 @@
   }
 
   let snap = $derived(pathReturn.snapshot);
+  let text = $derived(shellLabels(labels));
   // Errors show once the user has attempted Next, after validate(), or while
   // validateWhen is true.
   let showErrors = $derived(validateWhen || (!!snap && (snap.hasAttemptedNext || snap.hasValidated)));
@@ -331,10 +314,10 @@
 <div class="pw-shell {progressLayout !== 'merged' ? `pw-shell--progress-${progressLayout}` : ''}">
   {#if !snap}
     <div class="pw-shell__empty">
-      <p>No active path.</p>
+      <p>{text.noActivePath}</p>
       {#if !autoStart}
         <button type="button" class="pw-shell__start-btn" onclick={() => path && start(path, initialData)}>
-          Start
+          {text.start}
         </button>
       {/if}
     </div>
@@ -364,9 +347,9 @@
         {@render completion(snap)}
       {:else}
         <div class="pw-shell__completion">
-          <p class="pw-shell__completion-message">All done.</p>
+          <p class="pw-shell__completion-message">{text.allDone}</p>
           <button type="button" class="pw-shell__completion-restart" onclick={() => restartFn()}>
-            Start over
+            {text.startOver}
           </button>
         </div>
       {/if}
@@ -441,7 +424,7 @@
         <ul class="pw-shell__validation">
           {#each Object.entries(snap.fieldErrors) as [key, msg]}
             <li class="pw-shell__validation-item">
-              {#if key !== "_"}<span class="pw-shell__validation-label">{formatFieldKey(key)}</span>{/if}{msg}
+              {#if key !== "_"}<span class="pw-shell__validation-label">{text.fieldName(key)}</span>{/if}{msg}
             </li>
           {/each}
         </ul>
@@ -458,7 +441,7 @@
           <ul class="pw-shell__warnings">
             {#each Object.entries(snap.fieldWarnings) as [key, msg]}
               <li class="pw-shell__warnings-item">
-                {#if key !== "_"}<span class="pw-shell__warnings-label">{formatFieldKey(key)}</span>{/if}{msg}
+                {#if key !== "_"}<span class="pw-shell__warnings-label">{text.fieldName(key)}</span>{/if}{msg}
               </li>
             {/each}
           </ul>
@@ -477,13 +460,15 @@
       {@const escalated = err.retryCount >= 2}
       <div class="pw-shell__error" role="alert">
         <div class="pw-shell__error-title">
-          {escalated ? "Still having trouble." : "Something went wrong."}
+          {escalated ? text.errorTitleRepeated : text.errorTitle}
         </div>
         <div class="pw-shell__error-message">
-          {errorPhaseMessage(err.phase)}{err.message ? ` ${err.message}` : ""}
+          {text.errorMessage(err.phase)}{err.message ? ` ${err.message}` : ""}
         </div>
         <div class="pw-shell__error-actions">
-          <button type="button" class="pw-shell__btn pw-shell__btn--retry" onclick={retry}>Try again</button>
+          <button type="button" class="pw-shell__btn pw-shell__btn--retry" onclick={retry}
+            >{text.retry}</button
+          >
         </div>
       </div>
       <!-- Footer: navigation buttons (overridable via footer snippet) -->
@@ -496,7 +481,7 @@
         <p class="pw-shell__confirm-message">{asking.message}</p>
         <div class="pw-shell__confirm-actions">
           <button type="button" class="pw-shell__btn pw-shell__btn--keep" onclick={keep} use:focusOnMount>
-            {keepLabel}
+            {text.keep}
           </button>
           <button
             type="button"
@@ -504,7 +489,7 @@
             disabled={snap.pending !== null}
             onclick={() => prompt.answer(true)}
           >
-            {discardLabel}
+            {text.discard}
           </button>
         </div>
       </div>
@@ -520,7 +505,7 @@
               bind:this={cancelButton}
               onclick={pressCancel}
             >
-              {cancelLabel}
+              {text.cancel}
             </button>
           {:else if resolvedFooterLayout === "wizard" && !snap.isFirstStep}
             <!-- Wizard mode: Back on the left -->
@@ -530,7 +515,7 @@
               disabled={snap.pending !== null || !snap.canMovePrevious}
               onclick={previous}
             >
-              {backLabel}
+              {text.back}
             </button>
           {/if}
         </div>
@@ -544,7 +529,7 @@
               bind:this={cancelButton}
               onclick={pressCancel}
             >
-              {cancelLabel}
+              {text.cancel}
             </button>
           {/if}
           <!-- Both modes: Submit on the right -->
@@ -555,11 +540,11 @@
             disabled={snap.pending !== null}
             onclick={next}
           >
-            {snap.pending !== null && loadingLabel
-              ? loadingLabel
+            {snap.pending !== null && text.loading
+              ? text.loading
               : snap.isLastStep && snap.nestingLevel === 0
-                ? completeLabel
-                : nextLabel}
+                ? text.complete
+                : text.next}
           </button>
         </div>
       </div>
