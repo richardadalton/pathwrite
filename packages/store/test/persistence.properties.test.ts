@@ -285,7 +285,7 @@ describe("invariant: saved work survives a transient fault", () => {
   it("a record that was read and is unusable may still be dropped", async () => {
     const store = new ProbeStore();
     await seed(store, "k");
-    store.records.set("k", { ...store.records.get("k")!, version: 999 } as unknown as SerializedPathState);
+    store.records.set("k", { ...store.records.get("k")!, version: 0 } as unknown as SerializedPathState);
 
     const r = await restoreOrStart({ store, key: "k", path, onRestoreError: () => {} });
 

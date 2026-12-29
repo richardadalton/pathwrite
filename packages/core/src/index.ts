@@ -2333,38 +2333,48 @@ export function nestedShellState(
 }
 
 /**
+ * `state` without any open sub-path that could not be reopened, because
+ * `definitions` does not lead to it: the developer forgot to list it in
+ * `subPaths`, or a later version of the app renamed or removed it. The user goes
+ * back to the step that opened it, and loses only what they had entered in the
+ * sub-path. That is said with `console.warn`. If every open path can be
+ * reopened, or not even the root path can, `state` is returned as it is.
+ */
+export function closeUnlistedSubPaths(
+  state: SerializedPathState,
+  definitions: Record<string, PathDefinition>
+): SerializedPathState {
+  const unlisted = findUnlisted(state, definitions);
+  if (!unlisted) return state;
+  const { id, parent, level } = unlisted;
+  console.warn(
+    `[pathwrite] The sub-path "${id}" could not be reopened, and what was entered in it is lost: ` +
+      `"${parent.pathId}" does not list it in \`subPaths\`.`
+  );
+  const { version, initialData, hasValidated, pathStack } = state;
+  return {
+    version,
+    initialData,
+    hasValidated,
+    ...parent,
+    pathStack: pathStack.slice(0, level - 1),
+    _status: "idle",
+  };
+}
+
+/**
  * The engine for a nested shell that is shown again, rebuilt from what
  * `nestedShellState()` stored, or `null` if that is not usable: nothing stored
  * yet, a value written before 0.13, or a path that has changed too much. The
- * shell then starts its path afresh.
- *
- * An open sub-path that is not listed in `subPaths` cannot be reopened. The
- * user goes back to the step that opened it, and loses only what they had
- * entered in the sub-path.
+ * shell then starts its path afresh. An open sub-path that is not listed in
+ * `subPaths` is closed: see `closeUnlistedSubPaths()`.
  */
 export function restoreNestedShell(path: PathDefinition, stored: unknown): PathEngine | null {
-  let state = (stored as Partial<RestoreKeyValue> | null | undefined)?.serializedState;
+  const state = (stored as Partial<RestoreKeyValue> | null | undefined)?.serializedState;
   if (!state || typeof state !== "object") return null;
   const definitions = { [path.id]: path };
-  const unlisted = findUnlisted(state, definitions);
-  if (unlisted) {
-    const { id, parent, level } = unlisted;
-    console.warn(
-      `[pathwrite] The sub-path "${id}" could not be reopened, and what was entered in it is lost: ` +
-        `"${parent.pathId}" does not list it in \`subPaths\`.`
-    );
-    const { version, initialData, hasValidated, pathStack } = state;
-    state = {
-      version,
-      initialData,
-      hasValidated,
-      ...parent,
-      pathStack: pathStack.slice(0, level - 1),
-      _status: "idle",
-    };
-  }
   try {
-    return PathEngine.fromState(state, definitions);
+    return PathEngine.fromState(closeUnlistedSubPaths(state, definitions), definitions);
   } catch {
     return null;
   }

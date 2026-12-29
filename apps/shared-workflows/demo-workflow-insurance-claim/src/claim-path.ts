@@ -489,5 +489,10 @@ export function createClaimPath(policies: PolicyService): PathDefinition {
     },
   ];
 
-  return { id: "insurance-claim", title: "Car insurance claim", steps: checkedAtTheEnd(steps) };
+  return {
+    id: "insurance-claim",
+    title: "Car insurance claim",
+    steps: checkedAtTheEnd(steps),
+    subPaths: [vehiclePath, personPath, recoveryPath, removePath],
+  };
 }

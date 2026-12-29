@@ -17,8 +17,13 @@
  *   MongoDB Atlas SDK, SQLite, MMKV, IndexedDB, or anything else.
  */
 
-import { PathEngine, matchesStrategy, warnAboutUnlistedSubPaths } from "@daltonr/pathwrite-core";
-import { UnusableStateError } from "./errors.js";
+import {
+  PathEngine,
+  closeUnlistedSubPaths,
+  matchesStrategy,
+  warnAboutUnlistedSubPaths,
+} from "@daltonr/pathwrite-core";
+import { NewerStateError, UnusableStateError } from "./errors.js";
 import type {
   SerializedPathState,
   PathEvent,
@@ -198,6 +203,7 @@ export class HttpStore implements PathStore {
         throw new UnusableStateError(`HttpStore.load: the response for "${key}" is not valid JSON.`);
       }
       if (parsed === null) return null; // a JSON `null` body: nothing stored
+      assertNotNewer(parsed, key);
       const problem = describeInvalidState(parsed);
       if (problem) {
         throw new UnusableStateError(
@@ -561,6 +567,15 @@ function assertOk(response: Response): void {
   if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
 }
 
+/** Throws if `state` was written by a later version of Pathwrite, which this one cannot read. */
+function assertNotNewer(state: unknown, key: string): void {
+  const version = (state as { version?: unknown } | null)?.version;
+  if (typeof version === "number" && version > 1)
+    throw new NewerStateError(
+      `The state saved for "${key}" has version ${version}, which this version of Pathwrite cannot read.`
+    );
+}
+
 /**
  * Returns a short description of why `value` is not a usable
  * `SerializedPathState`, or `null` when it is. Only the shape `fromState()`
@@ -606,18 +621,22 @@ export interface RestoreOrStartOptions<TData extends PathData = PathData> {
    */
   observers?: PathObserver<TData>[];
   /**
-   * Called when saved state was read but cannot be used — it is corrupt, its
-   * `version` is unsupported, or it references a path id not in
-   * `pathDefinitions` (a renamed path). The bad record is deleted (best effort)
-   * and the path starts fresh; without this callback the error is logged with
+   * Called when saved state was read but cannot be used — it is corrupt, or
+   * `path` has been renamed. The bad record is deleted (best effort) and the
+   * path starts fresh; without this callback the error is logged with
    * `console.warn`. When the store could not be read at all, `onLoadFailed` is
    * called instead.
+   *
+   * Not called for an open sub-path that can no longer be found. The path is
+   * restored at the step that opened it, with a `console.warn`.
    */
   onRestoreError?: (error: Error) => void;
   /**
    * Called when the store could not be read (a network error, a 503, an expired
-   * token), so there is no telling whether the user has saved progress. Nothing
-   * starts until it answers, so it can ask the user:
+   * token), so there is no telling whether the user has saved progress. Also
+   * called, with a `NewerStateError`, when the progress was saved by a newer
+   * version of Pathwrite than this one. Nothing starts until it answers, so it
+   * can ask the user:
    *
    * - `"retry"`: load again. Called again if that fails too, so wait a moment
    *   first if you answer without asking anyone.
@@ -660,7 +679,7 @@ export async function restoreOrStart<TData extends PathData = PathData>(
   const pathDefs = { [options.path.id]: options.path, ...options.pathDefinitions };
   const observers: PathObserver<TData>[] = [
     ...(options.observers ?? []),
-    // An unlisted sub-path makes the draft saved while it is open unusable.
+    // What is entered in an unlisted sub-path is lost if the user leaves it open.
     (event, engine) => {
       if (event.type !== "stateChanged" || event.cause !== "start" || event.snapshot.nestingLevel === 0)
         return;
@@ -668,9 +687,7 @@ export async function restoreOrStart<TData extends PathData = PathData>(
       if (state) warnAboutUnlistedSubPaths(state, pathDefs);
     },
   ];
-  // A store is attached in both branches, so tell the engine: shells read
-  // snapshot.hasPersistence to offer "your progress is saved, come back
-  // later" copy when retries are exhausted.
+  // A store is attached in both branches, so snapshot.hasPersistence says so.
   const engineOptions = { observers, hasPersistence: true };
 
   // A record that was read and is no good must never block the app: nothing
@@ -688,7 +705,9 @@ export async function restoreOrStart<TData extends PathData = PathData>(
   let saved: SerializedPathState | null = null;
   for (;;) {
     try {
-      saved = await options.store.load(options.key);
+      const loaded = await options.store.load(options.key);
+      assertNotNewer(loaded, options.key);
+      saved = loaded;
       break;
     } catch (error) {
       // A SyntaxError is accepted alongside UnusableStateError: a custom store
@@ -701,7 +720,8 @@ export async function restoreOrStart<TData extends PathData = PathData>(
       }
       // The record could not be read. That says nothing about whether there is
       // one: a 503 during a deploy, an expired token, a dropped mobile
-      // connection and an abort all land here. A path started now would save
+      // connection and an abort all land here. (Or it is from a newer version,
+      // so there is one, and it is good.) A path started now would save
       // over it as soon as the store was back, so only the app may decide to.
       // Any other answer, such as a forgotten return, is not a yes.
       const err = toError(error);
@@ -721,11 +741,11 @@ export async function restoreOrStart<TData extends PathData = PathData>(
 
     if (!isFinished) {
       try {
-        const engine = PathEngine.fromState<TData>(saved, pathDefs, engineOptions);
+        const state = closeUnlistedSubPaths(saved, pathDefs);
+        const engine = PathEngine.fromState<TData>(state, pathDefs, engineOptions);
         return { engine, restored: true };
       } catch (error) {
-        // An unsupported version, a path id no longer in pathDefinitions (a
-        // renamed path), or a malformed shape.
+        // An unknown root path (it was renamed), or a malformed shape.
         await discardUnusable(error);
       }
     }
@@ -752,7 +772,7 @@ export type {
   PathStore,
 } from "@daltonr/pathwrite-core";
 
-export { UnusableStateError } from "./errors.js";
+export { NewerStateError, UnusableStateError } from "./errors.js";
 export { LocalStorageStore } from "./local-store.js";
 export type { LocalStorageStoreOptions, StorageAdapter } from "./local-store.js";
 

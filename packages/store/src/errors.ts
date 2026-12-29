@@ -18,3 +18,16 @@ export class UnusableStateError extends Error {
     this.name = "UnusableStateError";
   }
 }
+
+/**
+ * Passed to `onLoadFailed` when the saved record was written by a newer version
+ * of Pathwrite than this one, for example after an app was rolled back. The
+ * record is good, so it is kept: a newer version of the app can still open it.
+ * Loading it again will not help until the app is updated.
+ */
+export class NewerStateError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NewerStateError";
+  }
+}

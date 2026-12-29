@@ -734,6 +734,8 @@ If you are writing a shell, `createCancelPrompt(onChange)` holds the state behin
 
 For `restoreKey`, `nestedShellState(event, engine, path)` gives what to store in the outer path after an event, and `restoreNestedShell(path, stored)` rebuilds the engine from it.
 
+`closeUnlistedSubPaths(state, definitions)` returns `state` without any open sub-path that `definitions` does not lead to, so that `fromState()` can restore the rest. It warns in the console when it closes one. `restoreOrStart()` and `restoreNestedShell()` use it.
+
 ---
 
 ### `errorPhaseMessage(phase)`

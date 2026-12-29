@@ -155,12 +155,10 @@ It's saving and restoring from chapter 8, with the outer path as the store.
 
 A nested shell can be left in a way that nothing else can. An ordinary sub-path covers its parent, so it has to be finished or cancelled before the parent can move. But the outer Next is still on the page while a sub-path is open in the nested shell, and the user may press it. When they come back, the sub-path has to be reopened as well, and the shell has only its own path's definition. That's what `subPaths` is for. If a sub-path isn't listed there, this is what happens:
 
-```source packages/core/src/index.ts restoreNestedShell
-from: const unlisted = 
-to: return null;
+```source packages/core/src/index.ts closeUnlistedSubPaths
 ```
 
-The user goes back to the step that opened it. They lose what they'd entered in the sub-path, and nothing else. The developer is warned too, and not only then: `nestedShellState` checks as soon as the sub-path opens, when they're likely to be watching.
+The user goes back to the step that opened it. They lose what they'd entered in the sub-path, and nothing else. `restoreOrStart()` in chapter 9 uses the same function. The developer is warned too, and not only then: `nestedShellState` checks as soon as the sub-path opens, when they're likely to be watching.
 
 A smaller surprise: the nested path writes to the outer data as soon as it starts. So the outer path's `isDirty` is true before the user has touched anything.
 
