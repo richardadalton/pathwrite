@@ -124,6 +124,7 @@
   "packages/core/src/index.ts matchesStrategy": "143bb54e286b2c8e",
   "packages/core/src/index.ts nestedShellState": "7035abb04dc0fdcd",
   "packages/core/src/services.ts defineServices async function callMethod( … inFlight.set(key, promise);": "a669f9bcdb02ed62",
+  "packages/core/src/shell-focus.ts createFocusKeeper if (snapshot?.pending) { … else focusContainer(container);": "3ab34473829b93d3",
   "packages/core/src/shell-labels.ts errorPhaseMessage": "dfa5ddecfc425227",
   "packages/core/test/committed-snapshot.properties.test.ts runScenario if (lastPushed !== undefined … );": "af5f6faeddd4be53",
   "packages/react-adapter/src/index.ts FieldError useIsomorphicLayoutEffect … }, [field, inlineCtx]);": "95a5220c86f786fb",

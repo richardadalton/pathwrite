@@ -15,6 +15,7 @@
     cancelQuestionApplies,
     confirmThenCancel,
     createCancelPrompt,
+    createFocusKeeper,
     nestedShellState,
     restoreNestedShell,
     shellLabels,
@@ -265,6 +266,11 @@
   $effect(() => prompt.update(snap));
   onDestroy(() => prompt.answer(false));
   let asking = $derived(cancelQuestionApplies(question, snap) ? question : null);
+  // A move disables or replaces the button that was pressed, which loses focus.
+  let root = $state<HTMLElement | null>(null);
+  const focusKeeper = createFocusKeeper();
+  $effect(() => focusKeeper.update(root, snap));
+  onDestroy(focusKeeper.stop);
   // The app's own cancels stay direct; only the shell's Cancel buttons ask.
   const pressCancel = () => confirmThenCancel(currentEngine(), confirm ?? prompt.ask);
   // Focus moves to Keep, the harmless choice, and back to Cancel after it.
@@ -311,7 +317,10 @@
   }
 </script>
 
-<div class="pw-shell {progressLayout !== 'merged' ? `pw-shell--progress-${progressLayout}` : ''}">
+<div
+  bind:this={root}
+  class="pw-shell {progressLayout !== 'merged' ? `pw-shell--progress-${progressLayout}` : ''}"
+>
   {#if !snap}
     <div class="pw-shell__empty">
       <p>{text.noActivePath}</p>
@@ -408,7 +417,7 @@
 
     <!-- Body: the active step's component from the `steps` record, keyed
          `pathId:stepId` (for a StepChoice, the selected inner step's id). -->
-    <div class="pw-shell__body">
+    <div class="pw-shell__body" role="group" aria-label={snap.stepTitle}>
       {#if steps[stepKey]}
         {@const StepComponent = steps[stepKey]}
         <StepComponent />

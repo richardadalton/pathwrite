@@ -2380,6 +2380,8 @@ export function restoreNestedShell(path: PathDefinition, stored: unknown): PathE
 
 export { errorPhaseMessage, formatFieldKey, shellLabels } from "./shell-labels.js";
 export type { ShellLabels } from "./shell-labels.js";
+export { createFocusKeeper } from "./shell-focus.js";
+export type { FocusKeeper } from "./shell-focus.js";
 export { defineServices, ServiceUnavailableError } from "./services.js";
 export type {
   AsyncServiceStorage,

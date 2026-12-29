@@ -10,6 +10,7 @@ import {
   QueryList,
   OnInit,
   OnChanges,
+  AfterViewChecked,
   OnDestroy,
   SimpleChanges,
   inject,
@@ -36,6 +37,7 @@ import {
   cancelQuestionApplies,
   confirmThenCancel,
   createCancelPrompt,
+  createFocusKeeper,
   nestedShellState,
   restoreNestedShell,
 } from "@daltonr/pathwrite-core";
@@ -280,7 +282,7 @@ export class PathShellCompletionDirective {
       <!-- Active step content -->
       <ng-template #activeContent>
         <!-- Body — step content -->
-        <div class="pw-shell__body">
+        <div class="pw-shell__body" role="group" [attr.aria-label]="s.stepTitle ?? null">
           <ng-container *ngFor="let stepDir of stepDirectives">
             <ng-container *ngIf="stepDir.key === activeStepKey(s)">
               <ng-container *ngTemplateOutlet="stepDir.templateRef; injector: shellInjector"></ng-container>
@@ -447,7 +449,7 @@ export class PathShellCompletionDirective {
     </div>
   `,
 })
-export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
+export class PathShellComponent implements OnInit, OnChanges, AfterViewChecked, OnDestroy {
   /** The path definition to run. Required unless [engine] is provided. */
   @Input() path?: PathDefinition;
   /**
@@ -577,6 +579,14 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly changeDetector = inject(ChangeDetectorRef);
 
+  /** A move disables or replaces the button that was pressed, which loses focus. */
+  private readonly focusKeeper = createFocusKeeper();
+
+  public ngAfterViewChecked(): void {
+    const root = this.host.nativeElement.querySelector<HTMLElement>(":scope > .pw-shell");
+    this.focusKeeper.update(root, this.facade.snapshot());
+  }
+
   /** The question to ask in place of the footer, if there is one for this snapshot. */
   protected askingAbout(s: PathSnapshot): string | null {
     const question = this.question();
@@ -668,6 +678,7 @@ export class PathShellComponent implements OnInit, OnChanges, OnDestroy {
 
   public ngOnDestroy(): void {
     this.prompt.answer(false);
+    this.focusKeeper.stop();
     this.destroy$.next();
     this.destroy$.complete();
   }

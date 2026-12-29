@@ -28,6 +28,7 @@ import {
   cancelQuestionApplies,
   confirmThenCancel,
   createCancelPrompt,
+  createFocusKeeper,
   nestedShellState,
   restoreNestedShell,
 } from "@daltonr/pathwrite-core";
@@ -445,6 +446,11 @@ export const PathShell: Component<PathShellProps> = (props) => {
     const q = question();
     return cancelQuestionApplies(q, snapshot()) ? q : null;
   });
+  // A move disables or replaces the button that was pressed, which loses focus.
+  let root: HTMLDivElement | undefined;
+  const focusKeeper = createFocusKeeper();
+  createEffect(() => focusKeeper.update(root, snapshot()));
+  onCleanup(focusKeeper.stop);
   // The app's own cancels stay direct; only the shell's Cancel buttons ask.
   const pressCancel = () => void confirmThenCancel(currentEngine(), props.confirm ?? prompt.ask);
   // After Keep, focus goes back to the Cancel button that asked.
@@ -549,7 +555,7 @@ export const PathShell: Component<PathShellProps> = (props) => {
       <Show
         when={snapshot()}
         fallback={
-          <div class="pw-shell">
+          <div class="pw-shell" ref={(el) => (root = el)}>
             <div class="pw-shell__empty">
               <p>{text().noActivePath}</p>
               <Show when={props.autoStart === false}>
@@ -565,7 +571,7 @@ export const PathShell: Component<PathShellProps> = (props) => {
           </div>
         }
       >
-        <div class={shellClass()}>
+        <div class={shellClass()} ref={(el) => (root = el)}>
           {/* Root progress — persistent top-level bar visible during sub-paths */}
           <Show when={showRoot()}>
             <SolidRootProgress root={snap().rootProgress!} />
@@ -591,7 +597,7 @@ export const PathShell: Component<PathShellProps> = (props) => {
           </Show>
           {/* Body — step content (hidden when completed) */}
           <Show when={snap().status !== "completed"}>
-            <div class="pw-shell__body">
+            <div class="pw-shell__body" role="group" aria-label={snap().stepTitle}>
               <StepContent />
             </div>
             {/* Validation messages */}

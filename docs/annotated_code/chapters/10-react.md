@@ -133,6 +133,19 @@ to: }, [asking]);
 
 Focus goes to Keep, so that pressing Enter by reflex loses nothing. If the user does keep the path, it goes back to the Cancel button they came from.
 
+## Keeping the user's place
+
+Disabling the buttons has a cost. A browser takes the keyboard's focus away from a button that's disabled, and gives it to nothing. Someone using the keyboard would press Next, and their next Tab would start from somewhere else on the page. Someone using a screen reader would hear nothing at all. So each time a snapshot has been drawn, the shell passes it to another shared helper:
+
+```source packages/core/src/shell-focus.ts createFocusKeeper
+from: if (snapshot?.pending) {
+to: else focusContainer(container);
+```
+
+While a navigation is under way, it only makes a note of the button that lost focus. When the navigation is over, it asks one question: is this a different step? If it is, focus goes to the step's container, which has the step's title as its label, so a screen reader says where the user now is. If it isn't, the step refused or something failed, and focus goes back to the button, or to "Try again" if the error panel has taken its place.
+
+The rest is about when to do nothing. If the user has moved on to something else, or the new step has already focused its own first field, focus isn't lost and so isn't touched.
+
 This is a good arrangement: the decisions in one place, with tests, and only the drawing in the shell. Most of the shell's other decisions, such as which progress bars to show, aren't arranged this way. They're written out again in every adapter, and the next chapter shows what that costs.
 
 ## A shell inside a shell

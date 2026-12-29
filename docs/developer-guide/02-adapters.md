@@ -321,6 +321,21 @@ function EmailStep() {
 
 What you render yourself is yours to announce. With `validationDisplay="inline"`, give the message `role="alert"` and connect it to its input with `aria-describedby`. A custom header should mark its current step with `aria-current="step"`.
 
+### Keyboard focus
+
+A browser takes focus from a button that is disabled or removed, and the footer's buttons are disabled during every navigation. So the web shells put focus back:
+
+- **After a move,** on the new step's container, which is labelled with the step's `title`. A screen reader reads the title, and the next Tab reaches the first field. Give every step a title.
+- **After a refusal,** on the button that was pressed.
+- **After a failure,** on "Try again".
+- **After completing,** on the completion panel.
+
+Focus is left alone if the step takes it for a field of its own as it mounts, if it is in your custom header or elsewhere on the page, and until the user has been in the shell. So nothing moves when the page loads. If your step focuses a field, do it as the step mounts; HTML's `autofocus` attribute works only on page load.
+
+The supplied stylesheet hides the outline of a focused container, since it is not a control. With styles of your own, add `.pw-shell__body:focus { outline: none; }`.
+
+React Native has no keyboard focus to keep, and the shell does not move the screen reader's focus there.
+
 ### Styling
 
 `PathShell` renders a predictable class hierarchy that you can target with CSS. Import the default stylesheet and override what you need:

@@ -732,6 +732,8 @@ await confirmThenCancel(engine, (message) => window.confirm(message));
 
 If you are writing a shell, `createCancelPrompt(onChange)` holds the state behind the built-in Keep / Discard panel, and `cancelQuestionApplies(question, snapshot)` says whether to draw it. Both are exported from core.
 
+For a shell on the web, `createFocusKeeper()` keeps [keyboard focus](../developer-guide/02-adapters.md#keyboard-focus) in place as the path moves. Call `update(root, snapshot)` each time a new snapshot has been drawn, and `stop()` on unmount. `root` is the shell's element; the step's container in it must have the class `pw-shell__body`, and the button that retries `pw-shell__btn--retry`.
+
 For `restoreKey`, `nestedShellState(event, engine, path)` gives what to store in the outer path after an event, and `restoreNestedShell(path, stored)` rebuilds the engine from it.
 
 `closeUnlistedSubPaths(state, definitions)` returns `state` without any open sub-path that `definitions` does not lead to, so that `fromState()` can restore the rest. It warns in the console when it closes one. `restoreOrStart()` and `restoreNestedShell()` use it.

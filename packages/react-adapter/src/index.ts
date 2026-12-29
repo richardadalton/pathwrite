@@ -43,6 +43,7 @@ import {
   cancelQuestionApplies,
   confirmThenCancel,
   createCancelPrompt,
+  createFocusKeeper,
   nestedShellState,
   restoreNestedShell,
 } from "@daltonr/pathwrite-core";
@@ -719,6 +720,11 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   const [prompt] = useState(() => createCancelPrompt(setQuestion));
   useEffect(() => prompt.update(snapshot), [snapshot]);
   useEffect(() => () => prompt.answer(false), []);
+  // A move disables or replaces the button that was pressed, which loses focus.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [focusKeeper] = useState(createFocusKeeper);
+  useEffect(() => focusKeeper.update(rootRef.current, snapshot), [snapshot]);
+  useEffect(() => focusKeeper.stop, []);
   // The app's own cancels stay direct; only the shell's Cancel buttons ask.
   const pressCancel = () => confirmThenCancel(engine, confirm ?? prompt.ask);
   const asking = cancelQuestionApplies(question, snapshot) ? question : null;
@@ -783,7 +789,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
       { value: contextValue },
       createElement(
         "div",
-        { className: cls("pw-shell", className) },
+        { ref: rootRef, className: cls("pw-shell", className) },
         createElement(
           "div",
           { className: "pw-shell__empty" },
@@ -810,7 +816,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
       { value: contextValue },
       createElement(
         "div",
-        { className: cls("pw-shell", className) },
+        { ref: rootRef, className: cls("pw-shell", className) },
         showCompletionProgress && defaultHeader(snapshot),
         createElement(
           "div",
@@ -874,6 +880,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
       createElement(
         "div",
         {
+          ref: rootRef,
           className: cls(
             "pw-shell",
             progressLayout !== "merged" && `pw-shell--progress-${progressLayout}`,
@@ -888,7 +895,11 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
             ? renderHeader(snapshot)
             : (snapshot.stepCount > 1 || snapshot.nestingLevel > 0) && defaultHeader(snapshot)),
         // Body — step content
-        createElement("div", { className: "pw-shell__body" }, stepContent),
+        createElement(
+          "div",
+          { className: "pw-shell__body", role: "group", "aria-label": snapshot.stepTitle },
+          stepContent
+        ),
         // Validation messages — suppressed when validationDisplay="inline", or when all fields are claimed inline
         validationDisplay !== "inline" &&
           showErrors &&

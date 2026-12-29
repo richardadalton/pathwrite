@@ -35,6 +35,7 @@ import {
   cancelQuestionApplies,
   confirmThenCancel,
   createCancelPrompt,
+  createFocusKeeper,
   nestedShellState,
   restoreNestedShell,
 } from "@daltonr/pathwrite-core";
@@ -443,6 +444,13 @@ export const PathShell = defineComponent({
     const prompt = createCancelPrompt((q) => (question.value = q));
     watch(snapshot, (snap) => prompt.update(snap as PathSnapshot | null), { flush: "sync" });
     onBeforeUnmount(() => prompt.answer(false));
+    // A move disables or replaces the button that was pressed, which loses focus.
+    const root = shallowRef<HTMLElement | null>(null);
+    const focusKeeper = createFocusKeeper();
+    const keepFocus = () => focusKeeper.update(root.value, snapshot.value as PathSnapshot | null);
+    onMounted(keepFocus);
+    watch(snapshot, keepFocus, { flush: "post" });
+    onBeforeUnmount(focusKeeper.stop);
     // The app's own cancels stay direct; only the shell's Cancel buttons ask.
     const pressCancel = () => confirmThenCancel(currentEngine(), props.confirm ?? prompt.ask);
     // Focus moves to Keep, the harmless choice, and back to Cancel after it.
@@ -465,7 +473,7 @@ export const PathShell = defineComponent({
       if (!snap) {
         return h(
           "div",
-          { class: "pw-shell" },
+          { ref: root, class: "pw-shell" },
           h("div", { class: "pw-shell__empty" }, [
             h("p", text.noActivePath),
             !props.autoStart
@@ -488,7 +496,7 @@ export const PathShell = defineComponent({
 
       if (snap.status === "completed") {
         const showCompletionProgress = !effectiveHideProgress && snap.stepCount > 1;
-        return h("div", { class: "pw-shell" }, [
+        return h("div", { ref: root, class: "pw-shell" }, [
           showCompletionProgress && renderVueHeader(snap),
           h(
             "div",
@@ -528,7 +536,7 @@ export const PathShell = defineComponent({
 
       const hasWarnings = Object.keys(snap.fieldWarnings).length > 0;
 
-      return h("div", { class: shellClass }, [
+      return h("div", { ref: root, class: shellClass }, [
         // Root progress — persistent top-level bar visible during sub-paths
         showRoot && renderVueRootProgress(snap.rootProgress!),
         // Header — progress (active path)
@@ -537,7 +545,7 @@ export const PathShell = defineComponent({
             ? slots.header({ snapshot: snap })
             : (snap.stepCount > 1 || snap.nestingLevel > 0) && renderVueHeader(snap)),
         // Body — step content
-        h("div", { class: "pw-shell__body" }, stepContent ?? []),
+        h("div", { class: "pw-shell__body", role: "group", "aria-label": snap.stepTitle }, stepContent ?? []),
         // Validation messages — suppressed when validationDisplay="inline"
         props.validationDisplay !== "inline" && showErrors.value && Object.keys(snap.fieldErrors).length > 0
           ? h(
