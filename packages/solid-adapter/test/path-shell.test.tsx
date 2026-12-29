@@ -933,8 +933,8 @@ describe("PathShell (Solid) — restoreKey remount fidelity", () => {
     const { snapshot } = usePathContext();
     return <div>{`Inner Content A ${String(snapshot().data.city)}`}</div>;
   }
+  let outerSnapshot: () => PathSnapshot | null = () => null;
   function mountNested(outerData: Record<string, unknown>) {
-    let outerSnapshot: () => PathSnapshot | null = () => null;
     function Host() {
       const outerCtx = usePathContext();
       outerSnapshot = outerCtx.snapshot;
@@ -962,7 +962,7 @@ describe("PathShell (Solid) — restoreKey remount fidelity", () => {
     return () => outerSnapshot()?.data.inner as RestoreKeyValue;
   }
 
-  it("stores only the inner data and its serialized state under restoreKey", async () => {
+  it("stores only the inner data and its serialized state under restoreKey, which is not an edit of the outer step", async () => {
     const stored = mountNested({});
     await tick();
     const next = Array.from(container.querySelectorAll("button")).find(
@@ -974,6 +974,7 @@ describe("PathShell (Solid) — restoreKey remount fidelity", () => {
     expect(Object.keys(stored()).sort()).toEqual(["data", "serializedState"]);
     expect(stored().data).toEqual({ city: "Fresh" });
     expect(stored().serializedState.currentStepIndex).toBe(1);
+    expect(outerSnapshot()?.isDirty).toBe(false);
   });
 
   it("starts the inner path fresh from a stored value without serializedState (written before 0.13)", async () => {

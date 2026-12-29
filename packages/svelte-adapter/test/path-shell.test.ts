@@ -193,7 +193,7 @@ describe("PathShell (Svelte) — restoreKey remount fidelity", () => {
   // The value under restoreKey is { data, serializedState } (N7).
   const outerOne: PathDefinition = { id: "outer", steps: [{ id: "host" }] };
 
-  it("stores only the inner data and its serialized state under restoreKey", async () => {
+  it("stores only the inner data and its serialized state under restoreKey, which is not an edit of the outer step", async () => {
     render({ path: outerOne, hideFooter: true, steps: { "outer:host": TabsHost } });
     await tick();
     await click("InnerNext");
@@ -202,6 +202,7 @@ describe("PathShell (Svelte) — restoreKey remount fidelity", () => {
     expect(Object.keys(stored).sort()).toEqual(["data", "serializedState"]);
     expect(stored.data).toEqual({ city: "Fresh" });
     expect(stored.serializedState.currentStepIndex).toBe(1);
+    expect(outerSeen.isDirty()).toBe(false);
   });
 
   it("starts the inner path fresh from a stored value without serializedState (written before 0.13)", async () => {

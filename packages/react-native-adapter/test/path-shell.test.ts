@@ -279,10 +279,13 @@ describe("PathShell (React Native) — restoreKey remount fidelity", () => {
     const { snapshot } = usePathContext();
     return createElement("span", null, `Inner Content A ${String(snapshot.data.city)}`);
   }
-  async function mountNested(outerData: Record<string, unknown>, onOuter?: (data: unknown) => void) {
+  async function mountNested(
+    outerData: Record<string, unknown>,
+    onOuter?: (data: unknown, isDirty: boolean) => void
+  ) {
     function Host() {
       const outerCtx = usePathContext();
-      onOuter?.(outerCtx.snapshot.data.inner);
+      onOuter?.(outerCtx.snapshot.data.inner, outerCtx.snapshot.isDirty);
       return createElement(PathShell, {
         path: twoTabs,
         restoreKey: "inner",
@@ -305,9 +308,13 @@ describe("PathShell (React Native) — restoreKey remount fidelity", () => {
     );
   }
 
-  it("stores only the inner data and its serialized state under restoreKey", async () => {
+  it("stores only the inner data and its serialized state under restoreKey, which is not an edit of the outer step", async () => {
     let stored: RestoreKeyValue | undefined;
-    await mountNested({}, (v) => (stored = v as RestoreKeyValue));
+    let outerIsDirty: boolean | undefined;
+    await mountNested({}, (v, isDirty) => {
+      stored = v as RestoreKeyValue;
+      outerIsDirty = isDirty;
+    });
     await act(async () => {
       (screen.getByText(/^Next →$/).closest("button") as HTMLButtonElement).click();
     });
@@ -315,6 +322,7 @@ describe("PathShell (React Native) — restoreKey remount fidelity", () => {
     expect(Object.keys(stored!).sort()).toEqual(["data", "serializedState"]);
     expect(stored!.data).toEqual({ city: "Fresh" });
     expect(stored!.serializedState.currentStepIndex).toBe(1);
+    expect(outerIsDirty).toBe(false);
   });
 
   it("starts the inner path fresh from a stored value without serializedState (written before 0.13)", async () => {

@@ -914,7 +914,7 @@ describe("PathShell — restoreKey", () => {
 
   // The value under restoreKey is { data, serializedState } (N7): the inner
   // data, for the outer path to read, and the engine state to restore from.
-  it("stores only the inner data and its serialized state under restoreKey", async () => {
+  it("stores only the inner data and its serialized state under restoreKey, which is not an edit of the outer step", async () => {
     let capturedOuterCtx: ReturnType<typeof usePathContext> | undefined;
 
     function OuterStep() {
@@ -946,6 +946,7 @@ describe("PathShell — restoreKey", () => {
     expect(Object.keys(stored).sort()).toEqual(["data", "serializedState"]);
     expect(stored.data).toEqual({ city: "Cork" });
     expect(stored.serializedState.currentStepIndex).toBe(1);
+    expect(capturedOuterCtx?.snapshot?.isDirty).toBe(false);
   });
 
   it("restores inner shell to the stored step on mount when restoreKey data is present", async () => {

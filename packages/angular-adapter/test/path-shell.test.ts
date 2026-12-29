@@ -430,11 +430,12 @@ describe("PathShell (Angular) — restoreKey remount fidelity", () => {
     const el: HTMLElement = fixture.nativeElement;
     const outerShell = fixture.debugElement.queryAll(By.directive(PathShellComponent))[0]
       .componentInstance as PathShellComponent;
-    return { el, settle, stored: () => outerShell.facade.snapshot()?.data["inner"] as RestoreKeyValue };
+    const outerSnapshot = () => outerShell.facade.snapshot();
+    return { el, settle, outerSnapshot, stored: () => outerSnapshot()?.data["inner"] as RestoreKeyValue };
   }
 
-  it("stores only the inner data and its serialized state under restoreKey", async () => {
-    const { el, settle, stored } = await mountNested({});
+  it("stores only the inner data and its serialized state under restoreKey, which is not an edit of the outer step", async () => {
+    const { el, settle, outerSnapshot, stored } = await mountNested({});
     const next = Array.from(el.querySelectorAll("button")).find((b) => b.textContent?.trim() === "InnerNext");
     (next as HTMLButtonElement).click();
     await settle();
@@ -442,6 +443,7 @@ describe("PathShell (Angular) — restoreKey remount fidelity", () => {
     expect(Object.keys(stored()).sort()).toEqual(["data", "serializedState"]);
     expect(stored().data).toEqual({ city: "Fresh" });
     expect(stored().serializedState.currentStepIndex).toBe(1);
+    expect(outerSnapshot()?.isDirty).toBe(false);
   });
 
   it("starts the inner path fresh from a stored value without serializedState (written before 0.13)", async () => {

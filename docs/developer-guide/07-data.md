@@ -94,6 +94,8 @@ function AddressStep() {
 
 `isDirty` also resets to `false` when the user navigates to a new step, because the engine takes a fresh entry snapshot on every step entry.
 
+A nested shell with `restoreKey` ([Chapter 12](12-beyond-wizards.md#nesting-a-tabbed-shell-inside-a-wizard-step)) stores its state in the outer path's data. What it starts with is not a change, and neither is moving between its tabs: the outer `isDirty` becomes `true` when the nested data changes, or while a sub-path is open in the nested shell.
+
 ---
 
 ## Typing with `TData`

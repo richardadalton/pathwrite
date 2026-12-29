@@ -160,7 +160,7 @@ A nested shell can be left in a way that nothing else can. An ordinary sub-path 
 
 The user goes back to the step that opened it. They lose what they'd entered in the sub-path, and nothing else. `restoreOrStart()` in chapter 9 uses the same function. The developer is warned too, and not only then: `nestedShellState` checks as soon as the sub-path opens, when they're likely to be watching.
 
-A smaller surprise: the nested path writes to the outer data as soon as it starts. So the outer path's `isDirty` is true before the user has touched anything.
+The nested path writes to the outer data as soon as it starts, and again whenever the user changes tab. Neither is an edit, so the outer path's `isDirty` ignores them. `setData` counts what a nested shell starts with as part of what the outer step was entered with, and after that only the nested *data* is compared. While a sub-path is open in the nested shell, `isDirty` is true, because what's typed there isn't in that data yet.
 
 ## What you can rely on
 

@@ -228,3 +228,128 @@ describe("fromState() and subPaths", () => {
     expect(back.snapshot()).toMatchObject({ nestingLevel: 2, data: { name: "c" } });
   });
 });
+
+describe("isDirty of the outer path", () => {
+  const outer: PathDefinition = { id: "outer", steps: [{ id: "form" }, { id: "after" }] };
+  const inner: PathDefinition = { ...details, id: "inner" };
+
+  /** An outer path, and a function that shows a nested shell in its current step. */
+  async function setUp(outerPath = outer) {
+    const outerEngine = new PathEngine();
+    const started = outerEngine.start(outerPath, { title: "Mr" });
+    const show = (path: PathDefinition, engine = new PathEngine()) => {
+      engine.subscribe((event) => {
+        const state = nestedShellState(event, engine, path);
+        if (state) void outerEngine.setData("nested", state);
+      });
+      return engine;
+    };
+    return { outerEngine, started, show, isDirty: () => outerEngine.snapshot()!.isDirty };
+  }
+
+  it("is false when a nested shell appears, and while the user only looks around in it", async () => {
+    const { started, show, isDirty } = await setUp();
+    await started;
+    const engine = show(inner);
+    await engine.start(inner, { name: "Ted" });
+    expect(isDirty()).toBe(false);
+    await engine.goToStep("contacts");
+    await engine.previous();
+    expect(isDirty()).toBe(false);
+  });
+
+  it("is false after a slow start that adds data", async () => {
+    const slow: PathDefinition = {
+      id: "slow",
+      steps: [{ id: "a", onEnter: async () => ({ city: await Promise.resolve("Cork") }) }],
+    };
+    const { started, show, isDirty } = await setUp();
+    await started;
+    const engine = show(slow);
+    await engine.start(slow, {});
+    expect(engine.snapshot()?.data).toEqual({ city: "Cork" });
+    expect(isDirty()).toBe(false);
+  });
+
+  it("is false when the nested shell appears while the outer step is still loading", async () => {
+    let loaded!: () => void;
+    const loading = new Promise<void>((resolve) => (loaded = resolve));
+    const { started, show, isDirty } = await setUp({
+      id: "loading",
+      steps: [{ id: "form", onEnter: () => loading }],
+    });
+    await show(inner).start(inner, { name: "Ted" });
+    loaded();
+    await started;
+    expect(isDirty()).toBe(false);
+  });
+
+  it("is false for what was typed while the first step was loading, as for any other step", async () => {
+    let loaded!: () => void;
+    const loading = new Promise<void>((resolve) => (loaded = resolve));
+    const engine = new PathEngine();
+    const started = engine.start({ id: "p", steps: [{ id: "a", onEnter: () => loading }] }, {});
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(engine.snapshot()?.pending?.action).toBe("start");
+    await engine.setData("x", 7);
+    loaded();
+    await started;
+    expect(engine.snapshot()).toMatchObject({ isDirty: false, data: { x: 7 } });
+    await engine.setData("x", 8);
+    await engine.resetStep();
+    expect(engine.snapshot()?.data).toEqual({ x: 7 });
+  });
+
+  it("is true once the user changes something, and false again when it is put back", async () => {
+    const { outerEngine, started, show, isDirty } = await setUp();
+    await started;
+    const engine = show(inner);
+    await engine.start(inner, { name: "Ted" });
+    await engine.setData("name", "Tess");
+    expect(isDirty()).toBe(true);
+    await engine.setData("name", "Ted");
+    expect(isDirty()).toBe(false);
+    await outerEngine.setData("title", "Dr");
+    expect(isDirty()).toBe(true);
+  });
+
+  it("is true while a sub-path is open, whose data is not in the nested data yet", async () => {
+    const { started, show, isDirty } = await setUp();
+    await started;
+    const engine = show(inner);
+    await engine.start(inner, {});
+    await engine.goToStep("products");
+    await engine.startSubPath(product);
+    await engine.setData("sku", "A1");
+    expect(isDirty()).toBe(true);
+    await engine.cancel();
+    expect(isDirty()).toBe(false);
+  });
+
+  it("is still true after starting over, if that threw away what was there before", async () => {
+    const { outerEngine, started, show, isDirty } = await setUp();
+    await started;
+    const first = show(inner);
+    await first.start(inner, {});
+    await first.setData("name", "Ted");
+    await outerEngine.next();
+    await outerEngine.previous();
+    expect(isDirty()).toBe(false);
+
+    const engine = show(inner, restoreNestedShell(inner, outerEngine.snapshot()!.data.nested)!);
+    await engine.restart();
+    expect(engine.snapshot()?.data).toEqual({});
+    expect(isDirty()).toBe(true);
+  });
+
+  it("resetStep() goes back to what the nested shell started with", async () => {
+    const { outerEngine, started, show, isDirty } = await setUp();
+    await started;
+    const engine = show(inner);
+    await engine.start(inner, { name: "Ted" });
+    await engine.setData("name", "Tess");
+    await outerEngine.resetStep();
+    expect(isDirty()).toBe(false);
+    expect((outerEngine.snapshot()!.data.nested as RestoreKeyValue).data).toEqual({ name: "Ted" });
+  });
+});

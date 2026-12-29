@@ -1220,6 +1220,10 @@ export class PathEngine<TData extends PathData = PathData> {
   public setData<K extends keyof TData & string>(key: K, value: TData[K]): Promise<void> {
     if (this._status === "completed") return Promise.resolve();
     const active = this.requireActivePath();
+    // What a nested shell starts with is not an edit, so it is part of what
+    // this step was entered with.
+    if (isNestedState(value) && !hasStarted(active.stepEntryData[key]))
+      PathEngine.setOwn(active.stepEntryData, key, value);
     PathEngine.setOwn(active.data, key, value);
     this.emitStateChanged("setData");
     return Promise.resolve();
@@ -1611,8 +1615,8 @@ export class PathEngine<TData extends PathData = PathData> {
       const { from, dataAtOpen, patched } = clone;
       // A new step's entry data was copied from the draft. Bring in what was
       // edited since, so resetStep() on it does not undo what the user typed
-      // while it was loading.
-      if (p.currentStepIndex !== from.currentStepIndex) {
+      // while it was loading. A path that has visited nothing is entering its first.
+      if (p.currentStepIndex !== from.currentStepIndex || from.visitedStepIds.size === 0) {
         PathEngine.carryEdits(dataAtOpen, from.data, p.stepEntryData, patched);
       }
       const data = { ...from.data };
@@ -2243,23 +2247,44 @@ export class PathEngine<TData extends PathData = PathData> {
    * Returns `true` if any data value has changed.
    *
    * Performs a shallow comparison — only top-level keys are checked. Nested objects
-   * are compared by reference, not by deep equality.
+   * are compared by reference, not by deep equality. The exception is what a
+   * nested shell stores: moving around in it changes no data, so only its data counts.
    */
   private computeIsDirty(active: ActivePath): boolean {
-    const current = active.data;
-    const entry = active.stepEntryData;
-
-    // Get all unique keys from both objects
-    const allKeys = new Set([...Object.keys(current), ...Object.keys(entry)]);
-
-    for (const key of allKeys) {
-      if (!Object.is(current[key], entry[key])) {
-        return true;
-      }
-    }
-
-    return false;
+    return !sameValues(active.data, active.stepEntryData, (a, b) => Object.is(a, b) || sameNestedData(a, b));
   }
+}
+
+function sameValues(
+  a: PathData,
+  b: PathData,
+  same: (a: unknown, b: unknown) => boolean = Object.is
+): boolean {
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((key) => same(a[key], b[key]));
+}
+
+// ---------------------------------------------------------------------------
+// What a nested shell stores, seen from the outer path
+// ---------------------------------------------------------------------------
+
+function isNestedState(value: unknown): value is RestoreKeyValue {
+  const { data, serializedState } = (value ?? {}) as Partial<RestoreKeyValue>;
+  return !!data && typeof data === "object" && Array.isArray(serializedState?.pathStack);
+}
+
+/** Whether `value` is from a nested shell whose path has entered its first step. Until then, `onEnter` may still add to its data. */
+function hasStarted(value: unknown): boolean {
+  if (!isNestedState(value)) return false;
+  const { serializedState } = value;
+  const own = serializedState.pathStack[0] ?? serializedState;
+  return Array.isArray(own.visitedStepIds) && own.visitedStepIds.length > 0;
+}
+
+/** Whether two nested states hold the same data. One with a sub-path open never does: what is entered there is not in `data` yet. */
+function sameNestedData(a: unknown, b: unknown): boolean {
+  if (!isNestedState(a) || !isNestedState(b)) return false;
+  if (a.serializedState.pathStack.length > 0 || b.serializedState.pathStack.length > 0) return false;
+  return sameValues(a.data, b.data);
 }
 
 // ---------------------------------------------------------------------------
