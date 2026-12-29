@@ -8,7 +8,7 @@ Design for N10 in `narrowing.md`. Status: **draft 2026-12-22**. Settled: the que
 
 Since 0.17.0 a top-level cancel deletes the saved record (N2). One accidental press of Cancel loses the user's draft, and nothing built in lets an app ask first. `onCancel` runs after the cancel, so today an app must replace the whole footer to add one question.
 
-### Back can do the same thing (known, not being changed)
+### Back can do the same thing (changed 2026-12-29, see D1)
 
 `previous()` cancels a top-level path when every step before the current one is skipped, and so deletes its saved record. Checked on 0.17.1, in two cases:
 
@@ -142,7 +142,7 @@ Every rule below lives there, once. The shell's own Cancel buttons always call i
 
 ## Decisions
 
-**D1. What Back does when every earlier step is skipped.** *Decided 2026-12-22: no change.*
+**D1. What Back does when every earlier step is skipped.** *Decided 2026-12-22: no change. Reversed 2026-12-29: Back stays put, because it is more consistent and simplifies the engine. What follows is the first decision.*
 Making Back stay put was considered. It is not a common enough problem to justify changing the package. An app that meets it can guard the step after the skipped ones with `canMovePrevious`, which runs before Back looks for an earlier step. The confirmation does not cover it, because Back does not go through Cancel.
 
 **D2. What a "yes" applies to.** *Agreed 2026-12-22: the run that was asked about, and nothing else.*

@@ -1003,14 +1003,61 @@ describe("PathEngine — shouldSkip", () => {
     expect(events.some((e) => e.type === "completed")).toBe(true);
   });
 
-  it("cancels the path when all steps before current are skipped on previous", async () => {
+  it("stays put on previous when all steps before current are skipped", async () => {
     const engine = new PathEngine();
-    await engine.start({
-      id: "w",
-      steps: [{ id: "skip-me", shouldSkip: () => true }, { id: "step2" }],
-    });
+    const onCancel = vi.fn();
+    const onEnter = vi.fn();
+    await engine.start(
+      {
+        id: "w",
+        steps: [
+          { id: "skip-me", shouldSkip: () => true },
+          { id: "step2", onEnter },
+        ],
+        onCancel,
+      },
+      { name: "" }
+    );
+    await engine.setData("name", "Ada");
+    const events: PathEvent[] = [];
+    engine.subscribe((e) => events.push(e));
     await engine.previous();
-    expect(engine.snapshot()).toBeNull();
+    expect(engine.snapshot()).toMatchObject({ stepId: "step2", status: "idle", data: { name: "Ada" } });
+    expect(events.map((e) => e.type)).not.toContain("cancelled");
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(onEnter).toHaveBeenCalledTimes(1);
+  });
+
+  it("becomes the first step when previous finds the steps before it are now skipped", async () => {
+    const engine = new PathEngine();
+    await engine.start(
+      {
+        id: "w",
+        steps: [{ id: "details", shouldSkip: ({ data }) => data.existing === true }, { id: "step2" }],
+      },
+      { existing: false }
+    );
+    await engine.next();
+    await engine.setData("existing", true);
+    expect(engine.snapshot()).toMatchObject({ stepId: "step2", isFirstStep: false });
+    await engine.previous();
+    expect(engine.snapshot()).toMatchObject({ stepId: "step2", isFirstStep: true, stepCount: 1 });
+    // Not for good: once a step wants to be seen again, Back reaches it.
+    await engine.setData("existing", false);
+    await engine.previous();
+    expect(engine.snapshot()?.stepId).toBe("details");
+  });
+
+  it("still returns to the parent when every earlier step of a sub-path is skipped", async () => {
+    const engine = new PathEngine();
+    await engine.start({ id: "w", steps: [{ id: "parent" }] });
+    await engine.startSubPath({
+      id: "sub",
+      steps: [{ id: "skip-me", shouldSkip: () => true }, { id: "s2" }],
+    });
+    expect(engine.snapshot()?.stepId).toBe("s2");
+    await engine.previous();
+    expect(engine.snapshot()).toMatchObject({ pathId: "w", stepId: "parent" });
   });
 
   it("evaluates shouldSkip with the current path data", async () => {

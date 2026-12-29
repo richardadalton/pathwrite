@@ -733,8 +733,7 @@ type Outcome =
       pathId: string;
       data: PathData;
       behaviour: NonNullable<PathDefinition["completionBehaviour"]>;
-    }
-  | { kind: "cancelled" };
+    };
 
 function isPromise<T>(value: T | Promise<unknown>): value is Promise<unknown> {
   return typeof (value as Promise<unknown> | null | undefined)?.then === "function";
@@ -1570,16 +1569,6 @@ export class PathEngine<TData extends PathData = PathData> {
       this.flushSettled();
       return;
     }
-    if (outcome.kind === "cancelled") {
-      // previous() found every earlier step of a top-level path skipped.
-      try {
-        await this.cancelTopLevel(this.requireActivePath());
-      } finally {
-        // The path is gone whether or not onCancel succeeded.
-        this.flushSettled();
-      }
-      return;
-    }
 
     for (const p of [draft.active, ...draft.stack]) {
       const clone = draft.clones.get(p);
@@ -1693,6 +1682,7 @@ export class PathEngine<TData extends PathData = PathData> {
 
   private async previousOp(d: Draft, phase: (p: PendingPhase) => void): Promise<Outcome> {
     const a = d.active;
+    const from = a.currentStepIndex;
     const step = this.getEffectiveStep(a);
     const guard = await this.canMovePrevious(a, step);
     if (!guard.allowed) return { kind: "blocked", reason: guard.reason };
@@ -1704,8 +1694,12 @@ export class PathEngine<TData extends PathData = PathData> {
     await this.skipSteps(a, -1);
     if (a.currentStepIndex < 0) {
       // Back off a sub-path's first step returns to its parent. A top-level
-      // path only gets here when every earlier step was skipped.
-      if (d.stack.length === 0) return { kind: "cancelled" };
+      // path only gets here when every earlier step was skipped: it stays put,
+      // and the skips just recorded make this its first step.
+      if (d.stack.length === 0) {
+        a.currentStepIndex = from;
+        return { kind: "commit" };
+      }
       phase("leaving");
       return this.cancelSubPathOp(d);
     }

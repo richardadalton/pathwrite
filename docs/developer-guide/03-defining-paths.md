@@ -36,7 +36,7 @@ The type parameter `<OnboardingData>` is the shape of the data object the engine
 
 **`onComplete`** fires when the user reaches the end of the last step and calls `next()`. It receives the final accumulated data object. This is where you would call an API, navigate the router, or dispatch to your application's state manager. It can be async; `snapshot.pending.phase` is `"completing"` while it runs.
 
-**`onCancel`** fires when the path is cancelled via `engine.cancel()` (the shell's Cancel button calls this). It receives the data as it stood at the moment of cancellation. Pressing Back on the first step of a top-level path does *not* cancel it — `previous()` is a no-op there. (Back on the first step of a *sub-path* does cancel the sub-path and return to the parent, but that fires the parent step's `onSubPathCancel`, not this callback.)
+**`onCancel`** fires when the path is cancelled via `engine.cancel()` (the shell's Cancel button calls this). It receives the data as it stood at the moment of cancellation. Pressing Back on the first step of a top-level path does *not* cancel it — `previous()` is a no-op there, and it stays put too when every earlier step is skipped. (Back on the first step of a *sub-path* does cancel the sub-path and return to the parent, but that fires the parent step's `onSubPathCancel`, not this callback.)
 
 **`confirmCancel`** is the question a `PathShell` asks before its Cancel button cancels the path, such as `"Discard this application?"`. Without it, Cancel is immediate. Unlike the two callbacks, it works the same way on a sub-path. See [Confirming a cancel](02-adapters.md#confirming-a-cancel).
 
@@ -186,7 +186,7 @@ steps: [
 ]
 ```
 
-A few things to keep in mind. Skipped steps are not counted in `snapshot.stepCount` and do not appear in `snapshot.steps`, so the progress bar reflects only visible steps. If all remaining steps would be skipped going forward, the engine completes the path. If all preceding steps would be skipped going backward, the engine cancels the path (or, for a sub-path, pops back to the parent).
+A few things to keep in mind. Skipped steps are not counted in `snapshot.stepCount` and do not appear in `snapshot.steps`, so the progress bar reflects only visible steps. If all remaining steps would be skipped going forward, the engine completes the path. If all preceding steps would be skipped going backward, the user stays on the current step, which becomes the first one, so the shells stop showing Back (a sub-path pops back to its parent instead). The step's `onLeave` has already run by then, because what it returns can decide what is skipped.
 
 Like `canMoveNext`, `shouldSkip` can be async — covered in Chapter 5.
 

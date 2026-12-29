@@ -352,7 +352,7 @@ If a guard or hook throws, the promise still resolves: nothing is committed, so 
 engine.previous(): Promise<void>
 ```
 
-Go back one step. Runs `canMovePrevious` (`pending.phase === "validating"`), then `onLeave` (`"leaving"`) and `onEnter` (`"entering"`) — the same phase and commit contract as `next()`. A guard returning `{ allowed: false, reason }` sets `blockingError` and leaves the engine idle on the current step. No-op (silently returns) when already on the first step of a top-level path. Cancels a sub-path when called on the sub-path's first step, restoring the parent (see `cancel()`).
+Go back one step. Runs `canMovePrevious` (`pending.phase === "validating"`), then `onLeave` (`"leaving"`) and `onEnter` (`"entering"`) — the same phase and commit contract as `next()`. A guard returning `{ allowed: false, reason }` sets `blockingError` and leaves the engine idle on the current step. No-op (silently returns) when already on the first step of a top-level path. If every earlier step turns out to be skipped, it stays on the current step, which then becomes the first one. Cancels a sub-path when called on the sub-path's first step, restoring the parent (see `cancel()`).
 
 ---
 

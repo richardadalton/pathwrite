@@ -19,7 +19,9 @@ This mirrors `nextOp` with the direction reversed: guard, leave, move, skip, ent
 
 First, Back doesn't look at `fieldErrors`. A half-filled form shouldn't trap anyone. Only a `canMovePrevious` guard can refuse.
 
-Second, running off the start isn't completion. In a sub-path, it means the user has backed out, so the sub-path is cancelled and its parent returns. In a top-level path it can only happen when every earlier step was skipped, and then the path itself is cancelled. That's worth knowing if you call `previous()` yourself: the shells don't offer Back there, because the user is on the first *visible* step.
+Second, running off the start isn't completion. In a sub-path, it means the user has backed out, so the sub-path is cancelled and its parent returns. In a top-level path it can only happen when every earlier step was skipped. There's nowhere to go, so the user stays where they are. The index is put back and the draft is committed anyway, because it holds the skips that were just found. They make this the first *visible* step, so the shells stop offering Back.
+
+By then `onLeave` has run, although nobody left. It has to run first, because what it returns can change which steps are skipped.
 
 ## Skipping
 
