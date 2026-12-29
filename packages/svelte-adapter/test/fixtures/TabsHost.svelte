@@ -7,6 +7,7 @@
 
   const outer = usePathContext();
   outerSeen.stored = () => outer.snapshot?.data.inner;
+  outerSeen.isDirty = () => outer.snapshot?.isDirty;
 </script>
 
 <PathShell

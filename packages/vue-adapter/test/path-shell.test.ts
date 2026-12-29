@@ -902,11 +902,11 @@ describe("PathShell (Vue) — restoreKey remount fidelity", () => {
       { attachTo: document.body }
     );
     await settled(wrapper);
-    return { wrapper, stored: () => outerSnapshot()?.data.inner as RestoreKeyValue };
+    return { wrapper, outerSnapshot, stored: () => outerSnapshot()?.data.inner as RestoreKeyValue };
   }
 
-  it("stores only the inner data and its serialized state under restoreKey", async () => {
-    const { wrapper, stored } = await mountNested({});
+  it("stores only the inner data and its serialized state under restoreKey, which is not an edit of the outer step", async () => {
+    const { wrapper, outerSnapshot, stored } = await mountNested({});
     await wrapper
       .findAll("button")
       .find((b) => b.text() === "InnerNext")!
@@ -916,6 +916,7 @@ describe("PathShell (Vue) — restoreKey remount fidelity", () => {
     expect(Object.keys(stored()).sort()).toEqual(["data", "serializedState"]);
     expect(stored().data).toEqual({ city: "Fresh" });
     expect(stored().serializedState.currentStepIndex).toBe(1);
+    expect(outerSnapshot()?.isDirty).toBe(false);
     wrapper.unmount();
   });
 
