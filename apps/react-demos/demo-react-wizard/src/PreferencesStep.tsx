@@ -50,6 +50,7 @@ export function PreferencesStep() {
           <label className="toggle">
             <input
               type="checkbox"
+              aria-label="Email Notifications"
               checked={notifications}
               onChange={(e) => setData("notifications", e.target.checked)}
             />

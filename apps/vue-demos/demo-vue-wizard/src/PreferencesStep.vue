@@ -42,6 +42,7 @@ const THEME_OPTIONS = [
         <label class="toggle">
           <input
             type="checkbox"
+            aria-label="Email Notifications"
             :checked="snapshot.data.notifications"
             @change="setData('notifications', ($event.target as HTMLInputElement).checked)"
           />
