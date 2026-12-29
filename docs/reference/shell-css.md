@@ -52,6 +52,8 @@ import "@daltonr/pathwrite-react/styles.css";     // or -vue / -svelte / -solid
 | `--pw-dot-font-size` | `13px` | Font size inside step dots |
 | `--pw-track-height` | `4px` | Height of the progress bar track |
 
+Step names wrap, and steps that do not fit start another row. With eight steps or more, or four or more on a screen up to 480px wide, the indicator becomes one row of dots with only the current step's name under it. The other names are still read by screen readers.
+
 ### Buttons
 
 | Property | Default | Description |

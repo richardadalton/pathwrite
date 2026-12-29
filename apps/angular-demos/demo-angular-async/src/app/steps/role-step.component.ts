@@ -76,6 +76,7 @@ import type { ApplicationData } from "../application-path";
         border-radius: 6px;
       }
       .hint code {
+        overflow-wrap: anywhere;
         font-size: 12px;
         background: #eef2ff;
         color: #4f46e5;
