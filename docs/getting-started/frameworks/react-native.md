@@ -436,7 +436,9 @@ export function OnboardingScreen() {
 
 ## Handling virtualized lists inside a step
 
-`<PathShell>` wraps step content in a `ScrollView` by default. React Native warns if you nest a `FlatList` or `SectionList` inside a `ScrollView`. Set `disableBodyScroll` to replace the `ScrollView` wrapper with a plain `View`, making the step responsible for its own scrolling:
+**A shell inside a step.** The outer shell already scrolls, so set `disableBodyScroll` on the inner one. Both shells pad their content by 20; `style={{ marginHorizontal: -20 }}` on the inner one takes the second lot away. The Employee Onboarding screen in `npm run demo:rn` does both.
+
+**A virtualized list.** `<PathShell>` wraps step content in a `ScrollView` by default. React Native warns if you nest a `FlatList` or `SectionList` inside a `ScrollView`. Set `disableBodyScroll` to replace the `ScrollView` wrapper with a plain `View`, making the step responsible for its own scrolling:
 
 ```tsx
 <PathShell
