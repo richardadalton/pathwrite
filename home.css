@@ -131,7 +131,7 @@ footer{padding-block:34px;font-size:.96rem;color:var(--soft)}footer .wrap{displa
   .on-phone{grid-template-columns:minmax(0,1fr);padding-top:64px}.phone{display:none}
   .cards,.release{grid-template-columns:minmax(0,1fr)}
   .versions,.apps{padding-inline:22px}.picks{grid-template-columns:minmax(0,1fr)}
-  .versus{min-width:0}.versus thead td{width:35%}.versus td,.versus thead th{width:13%;padding-inline:2px}.versus thead th{height:128px;padding-block:12px}.versus thead th span{writing-mode:vertical-rl;rotate:180deg;font-size:.95rem}
+  .versus{min-width:0}.versus thead td{width:35%}.versus td,.versus thead th{width:13%;padding-inline:2px}.versus thead th{height:156px;padding-block:12px}.versus thead th span{writing-mode:vertical-rl;rotate:180deg;font-size:.95rem}
   .versus tbody th[scope=row]{padding-right:8px;font-size:.98rem;line-height:1.3}.versus th[scope=row] small{display:none}.versus td small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 @media(max-width:480px){.stages{justify-content:space-between;max-width:320px}.stages span+span::before{display:none}.stages span{gap:7px}.dev-points{grid-template-columns:minmax(0,1fr)}.scene{padding:22px;height:220px}.code{padding:16px 18px 20px}#claim-form{padding:26px 20px 22px}.site>header{padding-inline:20px}.choices{grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:8px}.choices svg{width:62px;margin-block:4px 8px}#claim-body h2{font-size:1.8rem}.card>div:last-child{padding-inline:24px}}
