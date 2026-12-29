@@ -45,7 +45,7 @@
 <section class="stage" id="create"><div class="wrap">
   <div class="stages" aria-hidden="true"><span class="now"><b>1</b>Create</span><span class=""><b>2</b>Test</span><span class=""><b>3</b>Deploy</span></div>
   <h2>Create it in one place</h2>
-  <p class="lead">Every step, rule and exception is in one file. New people can read how the process works, and a change to it shows up as a change to that file.</p>
+  <p class="lead">The steps, their order and the rules between them live in one definition, not scattered through your screens. New people can read how the process works, and a change to the process shows up as a change to that definition.</p>
   <div class="pair wide-code">
     <div class="code"><div class="code-top"><h3>claim-workflow.js</h3><a href="assets/claim-workflow.js">See the whole file</a></div><pre tabindex="0"><code>export const createClaimWorkflow = (policies) =&gt; ({
   id: <em>"claim"</em>,
@@ -84,7 +84,7 @@
 });</code></pre></div>
     <dl class="can">
       <div><dt>Steps that come and go</dt><dd>Progress, Back and the step count follow the answers.</dd></div>
-      <div><dt>Workflows inside workflows</dt><dd>One for each vehicle, person or item, as deep as you need.</dd></div>
+      <div><dt>Workflows inside workflows</dt><dd>Drop one definition into another as a sub-path, as deep as you need. This claim does it for each vehicle.</dd></div>
       <div><dt>Checks against your systems</dt><dd>Hold a step until a service agrees, and pass on its reason if not.</dd></div>
       <div><dt>Different forms for one step</dt><dd>Ask a company and a person different things at the same point.</dd></div>
       <div><dt>Work left halfway</dt><dd>Save it, and reopen it at the same step, however deep.</dd></div>
