@@ -252,6 +252,9 @@ function errorsShown(snapshot: PathSnapshot | null, validateWhen: boolean): bool
 
 const PathContext = createContext<PathContextValue | null>(null);
 
+/** True inside a `PathShell`'s step. Not `PathContext`: a `PathProvider` sets that too, and does nothing about the keyboard. */
+const InsideShellContext = createContext(false);
+
 /**
  * A headless `PathShell`: provides the path context to its children without
  * rendering any UI. Give it a `path` to start (or an `engine` the parent owns)
@@ -422,9 +425,10 @@ export interface PathShellProps {
   /** Style override for the root container. */
   style?: StyleProp<ViewStyle>;
   /**
-   * Passed to the internal `KeyboardAvoidingView`. Use this to account for
-   * any header or navigation bar above the shell (e.g. a React Navigation header).
-   * Defaults to `0`.
+   * How far below the top of the screen the shell sits, for keeping its fields
+   * and buttons above the on-screen keyboard. By default the shell measures this
+   * itself. A shell inside a step of another leaves the keyboard to the outer
+   * one, unless this is set (e.g. because it is shown in a `Modal`).
    */
   keyboardVerticalOffset?: number;
   /**
@@ -485,7 +489,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     renderHeader,
     renderFooter,
     style,
-    keyboardVerticalOffset = 0,
+    keyboardVerticalOffset,
     disableBodyScroll = false,
     services,
     validateWhen = false,
@@ -494,6 +498,13 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   ref
 ): ReactElement {
   const outerCtx = useContext(PathContext);
+  const insideShell = useContext(InsideShellContext);
+
+  // KeyboardAvoidingView only knows its position within its parent, so anything
+  // above the shell would leave the footer that much under the keyboard.
+  const shellRef = useRef<View>(null);
+  const [screenTop, setScreenTop] = useState(0);
+  const measureTop = () => shellRef.current?.measureInWindow((_x, y) => setScreenTop(y));
 
   // When remounting under restoreKey, rebuild the inner engine from the state the
   // previous instance exported, instead of starting the path and jumping to the
@@ -731,216 +742,233 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
 
   return (
     <PathContext.Provider value={contextValue}>
-      <KeyboardAvoidingView
-        style={[styles.shell, style]}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={keyboardVerticalOffset}
-      >
-        {/* Root progress — persistent top-level bar visible during sub-paths */}
-        {showRoot && renderRootProgress(snapshot.rootProgress!)}
-        {/* Header — progress dots or custom */}
-        {showProgress && (renderHeader ? renderHeader(snapshot) : renderDots(snapshot))}
-
-        {/* Body — step content */}
-        {disableBodyScroll ? (
-          <View style={[styles.body, styles.bodyContent]}>{stepContent}</View>
-        ) : (
-          <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
-            {stepContent}
-          </ScrollView>
-        )}
-
-        {/* Validation messages */}
-        {validationDisplay !== "inline" && showErrors && Object.keys(snapshot.fieldErrors).length > 0 && (
-          <View
-            style={styles.validation}
-            testID="pw-validation"
-            // The summary appears in response to pressing Next, after focus
-            // has already moved on. Without a live region a screen reader
-            // never mentions it.
-            accessibilityLiveRegion="polite"
-            accessibilityRole="alert"
+      <InsideShellContext.Provider value={true}>
+        <View ref={shellRef} style={[styles.shell, style]} onLayout={measureTop}>
+          <KeyboardAvoidingView
+            style={styles.keyboardArea}
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+            enabled={!insideShell || keyboardVerticalOffset !== undefined}
+            keyboardVerticalOffset={keyboardVerticalOffset ?? screenTop}
           >
-            {Object.entries(snapshot.fieldErrors).map(([key, msg]) => (
-              <Text key={key} style={styles.validationItem}>
-                {key !== "_" && <Text style={styles.validationLabel}>{text.fieldName(key)}: </Text>}
-                {msg}
-              </Text>
-            ))}
-          </View>
-        )}
+            {/* Root progress — persistent top-level bar visible during sub-paths */}
+            {showRoot && renderRootProgress(snapshot.rootProgress!)}
+            {/* Header — progress dots or custom */}
+            {showProgress && (renderHeader ? renderHeader(snapshot) : renderDots(snapshot))}
 
-        {/* Warning messages */}
-        {validationDisplay !== "inline" && Object.keys(snapshot.fieldWarnings).length > 0 && (
-          <View style={styles.warnings} testID="pw-warnings" accessibilityLiveRegion="polite">
-            {Object.entries(snapshot.fieldWarnings).map(([key, msg]) => (
-              <Text key={key} style={styles.warningItem}>
-                {key !== "_" && <Text style={styles.warningLabel}>{text.fieldName(key)}: </Text>}
-                {msg}
-              </Text>
-            ))}
-          </View>
-        )}
+            {/* Body — step content */}
+            {disableBodyScroll ? (
+              <View style={[styles.body, styles.bodyContent]}>{stepContent}</View>
+            ) : (
+              <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
+                {stepContent}
+              </ScrollView>
+            )}
 
-        {/* Blocking error — guard returned { allowed: false, reason } */}
-        {validationDisplay !== "inline" && showErrors && snapshot.blockingError && (
-          <Text
-            style={styles.blockingError}
-            testID="pw-blocking-error"
-            accessibilityLiveRegion="polite"
-            accessibilityRole="alert"
-          >
-            {snapshot.blockingError}
-          </Text>
-        )}
-
-        {/* Error panel — replaces footer when an async operation has failed */}
-        {snapshot.status === "error" && snapshot.error ? (
-          (() => {
-            const err = snapshot.error!;
-            const escalated = err.retryCount >= 2;
-            return (
+            {/* Validation messages */}
+            {validationDisplay !== "inline" && showErrors && Object.keys(snapshot.fieldErrors).length > 0 && (
               <View
-                style={styles.errorPanel}
-                testID="pw-error"
-                accessibilityLiveRegion="assertive"
+                style={styles.validation}
+                testID="pw-validation"
+                // The summary appears in response to pressing Next, after focus
+                // has already moved on. Without a live region a screen reader
+                // never mentions it.
+                accessibilityLiveRegion="polite"
                 accessibilityRole="alert"
               >
-                <Text style={styles.errorTitle}>{escalated ? text.errorTitleRepeated : text.errorTitle}</Text>
-                <Text style={styles.errorMessage}>
-                  {text.errorMessage(err.phase)}
-                  {err.message ? ` ${err.message}` : ""}
-                </Text>
-                <View style={styles.errorActions}>
-                  <Pressable
-                    style={[styles.btn, styles.btnRetry]}
-                    onPress={retry}
-                    accessibilityRole="button"
-                    accessibilityLabel={text.retry}
+                {Object.entries(snapshot.fieldErrors).map(([key, msg]) => (
+                  <Text key={key} style={styles.validationItem}>
+                    {key !== "_" && <Text style={styles.validationLabel}>{text.fieldName(key)}: </Text>}
+                    {msg}
+                  </Text>
+                ))}
+              </View>
+            )}
+
+            {/* Warning messages */}
+            {validationDisplay !== "inline" && Object.keys(snapshot.fieldWarnings).length > 0 && (
+              <View style={styles.warnings} testID="pw-warnings" accessibilityLiveRegion="polite">
+                {Object.entries(snapshot.fieldWarnings).map(([key, msg]) => (
+                  <Text key={key} style={styles.warningItem}>
+                    {key !== "_" && <Text style={styles.warningLabel}>{text.fieldName(key)}: </Text>}
+                    {msg}
+                  </Text>
+                ))}
+              </View>
+            )}
+
+            {/* Blocking error — guard returned { allowed: false, reason } */}
+            {validationDisplay !== "inline" && showErrors && snapshot.blockingError && (
+              <Text
+                style={styles.blockingError}
+                testID="pw-blocking-error"
+                accessibilityLiveRegion="polite"
+                accessibilityRole="alert"
+              >
+                {snapshot.blockingError}
+              </Text>
+            )}
+
+            {/* Error panel — replaces footer when an async operation has failed */}
+            {snapshot.status === "error" && snapshot.error ? (
+              (() => {
+                const err = snapshot.error!;
+                const escalated = err.retryCount >= 2;
+                return (
+                  <View
+                    style={styles.errorPanel}
+                    testID="pw-error"
+                    accessibilityLiveRegion="assertive"
+                    accessibilityRole="alert"
                   >
-                    <Text style={styles.btnPrimaryText}>{text.retry}</Text>
-                  </Pressable>
+                    <Text style={styles.errorTitle}>
+                      {escalated ? text.errorTitleRepeated : text.errorTitle}
+                    </Text>
+                    <Text style={styles.errorMessage}>
+                      {text.errorMessage(err.phase)}
+                      {err.message ? ` ${err.message}` : ""}
+                    </Text>
+                    <View style={styles.errorActions}>
+                      <Pressable
+                        style={[styles.btn, styles.btnRetry]}
+                        onPress={retry}
+                        accessibilityRole="button"
+                        accessibilityLabel={text.retry}
+                      >
+                        <Text style={styles.btnPrimaryText}>{text.retry}</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                );
+              })()
+            ) : !effectiveHideFooter ? (
+              renderFooter ? (
+                renderFooter(snapshot, actions)
+              ) : asking ? (
+                <View
+                  key="confirm"
+                  style={styles.confirmPanel}
+                  testID="pw-confirm"
+                  accessibilityLiveRegion="assertive"
+                >
+                  <Text style={styles.confirmMessage}>{asking.message}</Text>
+                  <View style={styles.confirmActions}>
+                    <Pressable
+                      style={[styles.btn, styles.btnBack]}
+                      onPress={() => prompt.answer(false)}
+                      accessibilityRole="button"
+                      accessibilityLabel={text.keep}
+                    >
+                      <Text style={styles.btnBackText}>{text.keep}</Text>
+                    </Pressable>
+                    <Pressable
+                      style={[styles.btn, styles.btnRetry, snapshot.pending !== null && styles.btnDisabled]}
+                      onPress={() => prompt.answer(true)}
+                      disabled={snapshot.pending !== null}
+                      accessibilityRole="button"
+                      accessibilityLabel={text.discard}
+                      accessibilityState={{ disabled: snapshot.pending !== null }}
+                    >
+                      <Text style={styles.btnPrimaryText}>{text.discard}</Text>
+                    </Pressable>
+                  </View>
                 </View>
-              </View>
-            );
-          })()
-        ) : !effectiveHideFooter ? (
-          renderFooter ? (
-            renderFooter(snapshot, actions)
-          ) : asking ? (
-            <View
-              key="confirm"
-              style={styles.confirmPanel}
-              testID="pw-confirm"
-              accessibilityLiveRegion="assertive"
-            >
-              <Text style={styles.confirmMessage}>{asking.message}</Text>
-              <View style={styles.confirmActions}>
-                <Pressable
-                  style={[styles.btn, styles.btnBack]}
-                  onPress={() => prompt.answer(false)}
-                  accessibilityRole="button"
-                  accessibilityLabel={text.keep}
-                >
-                  <Text style={styles.btnBackText}>{text.keep}</Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.btn, styles.btnRetry, snapshot.pending !== null && styles.btnDisabled]}
-                  onPress={() => prompt.answer(true)}
-                  disabled={snapshot.pending !== null}
-                  accessibilityRole="button"
-                  accessibilityLabel={text.discard}
-                  accessibilityState={{ disabled: snapshot.pending !== null }}
-                >
-                  <Text style={styles.btnPrimaryText}>{text.discard}</Text>
-                </Pressable>
-              </View>
-            </View>
-          ) : (
-            <View style={styles.footer}>
-              <View style={styles.footerLeft}>
-                {isFormMode && !hideCancel && (
-                  <Pressable
-                    style={[styles.btn, styles.btnCancel, snapshot.pending !== null && styles.btnDisabled]}
-                    onPress={pressCancel}
-                    disabled={snapshot.pending !== null}
-                    accessibilityRole="button"
-                    accessibilityLabel={text.cancel}
-                    accessibilityState={{ disabled: snapshot.pending !== null }}
-                  >
-                    <Text style={styles.btnCancelText}>{text.cancel}</Text>
-                  </Pressable>
-                )}
-                {!isFormMode && !snapshot.isFirstStep && (
-                  <Pressable
-                    style={[
-                      styles.btn,
-                      styles.btnBack,
-                      (snapshot.pending !== null || !snapshot.canMovePrevious) && styles.btnDisabled,
-                    ]}
-                    onPress={previous}
-                    disabled={snapshot.pending !== null || !snapshot.canMovePrevious}
-                    accessibilityRole="button"
-                    accessibilityLabel={text.back}
-                    accessibilityState={{
-                      disabled: snapshot.pending !== null || !snapshot.canMovePrevious,
-                    }}
-                  >
-                    <Text style={styles.btnBackText}>← {text.back}</Text>
-                  </Pressable>
-                )}
-              </View>
-              <View style={styles.footerRight}>
-                {!isFormMode && !hideCancel && (
-                  <Pressable
-                    style={[styles.btn, styles.btnCancel, snapshot.pending !== null && styles.btnDisabled]}
-                    onPress={pressCancel}
-                    disabled={snapshot.pending !== null}
-                    accessibilityRole="button"
-                    accessibilityLabel={text.cancel}
-                    accessibilityState={{ disabled: snapshot.pending !== null }}
-                  >
-                    <Text style={styles.btnCancelText}>{text.cancel}</Text>
-                  </Pressable>
-                )}
-                {/* Next stays pressable when the guard would block: next() marks
+              ) : (
+                <View style={styles.footer}>
+                  <View style={styles.footerLeft}>
+                    {isFormMode && !hideCancel && (
+                      <Pressable
+                        style={[
+                          styles.btn,
+                          styles.btnCancel,
+                          snapshot.pending !== null && styles.btnDisabled,
+                        ]}
+                        onPress={pressCancel}
+                        disabled={snapshot.pending !== null}
+                        accessibilityRole="button"
+                        accessibilityLabel={text.cancel}
+                        accessibilityState={{ disabled: snapshot.pending !== null }}
+                      >
+                        <Text style={styles.btnCancelText}>{text.cancel}</Text>
+                      </Pressable>
+                    )}
+                    {!isFormMode && !snapshot.isFirstStep && (
+                      <Pressable
+                        style={[
+                          styles.btn,
+                          styles.btnBack,
+                          (snapshot.pending !== null || !snapshot.canMovePrevious) && styles.btnDisabled,
+                        ]}
+                        onPress={previous}
+                        disabled={snapshot.pending !== null || !snapshot.canMovePrevious}
+                        accessibilityRole="button"
+                        accessibilityLabel={text.back}
+                        accessibilityState={{
+                          disabled: snapshot.pending !== null || !snapshot.canMovePrevious,
+                        }}
+                      >
+                        <Text style={styles.btnBackText}>← {text.back}</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                  <View style={styles.footerRight}>
+                    {!isFormMode && !hideCancel && (
+                      <Pressable
+                        style={[
+                          styles.btn,
+                          styles.btnCancel,
+                          snapshot.pending !== null && styles.btnDisabled,
+                        ]}
+                        onPress={pressCancel}
+                        disabled={snapshot.pending !== null}
+                        accessibilityRole="button"
+                        accessibilityLabel={text.cancel}
+                        accessibilityState={{ disabled: snapshot.pending !== null }}
+                      >
+                        <Text style={styles.btnCancelText}>{text.cancel}</Text>
+                      </Pressable>
+                    )}
+                    {/* Next stays pressable when the guard would block: next() marks
                     the step attempted so the validation summary / blocking
                     reason can appear ("punish late"). Same as the other shells. */}
-                <Pressable
-                  style={[styles.btn, styles.btnPrimary, snapshot.pending !== null && styles.btnDisabled]}
-                  onPress={next}
-                  disabled={snapshot.pending !== null}
-                  accessibilityRole="button"
-                  // While busy the visible text is replaced by a spinner, so the
-                  // button needs a label of its own or there is nothing to
-                  // announce. `busy` is what makes a screen reader say so.
-                  accessibilityLabel={
-                    snapshot.pending !== null
-                      ? (text.loading ?? text.working)
-                      : snapshot.isLastStep && snapshot.nestingLevel === 0
-                        ? text.complete
-                        : text.next
-                  }
-                  accessibilityState={{
-                    disabled: snapshot.pending !== null,
-                    busy: snapshot.pending !== null,
-                  }}
-                >
-                  {snapshot.pending !== null && text.loading ? (
-                    <Text style={styles.btnPrimaryText}>{text.loading}</Text>
-                  ) : snapshot.pending !== null ? (
-                    <ActivityIndicator size="small" color="#ffffff" />
-                  ) : (
-                    <Text style={styles.btnPrimaryText}>
-                      {snapshot.isLastStep && snapshot.nestingLevel === 0 ? text.complete : `${text.next} →`}
-                    </Text>
-                  )}
-                </Pressable>
-              </View>
-            </View>
-          )
-        ) : null}
-      </KeyboardAvoidingView>
+                    <Pressable
+                      style={[styles.btn, styles.btnPrimary, snapshot.pending !== null && styles.btnDisabled]}
+                      onPress={next}
+                      disabled={snapshot.pending !== null}
+                      accessibilityRole="button"
+                      // While busy the visible text is replaced by a spinner, so the
+                      // button needs a label of its own or there is nothing to
+                      // announce. `busy` is what makes a screen reader say so.
+                      accessibilityLabel={
+                        snapshot.pending !== null
+                          ? (text.loading ?? text.working)
+                          : snapshot.isLastStep && snapshot.nestingLevel === 0
+                            ? text.complete
+                            : text.next
+                      }
+                      accessibilityState={{
+                        disabled: snapshot.pending !== null,
+                        busy: snapshot.pending !== null,
+                      }}
+                    >
+                      {snapshot.pending !== null && text.loading ? (
+                        <Text style={styles.btnPrimaryText}>{text.loading}</Text>
+                      ) : snapshot.pending !== null ? (
+                        <ActivityIndicator size="small" color="#ffffff" />
+                      ) : (
+                        <Text style={styles.btnPrimaryText}>
+                          {snapshot.isLastStep && snapshot.nestingLevel === 0
+                            ? text.complete
+                            : `${text.next} →`}
+                        </Text>
+                      )}
+                    </Pressable>
+                  </View>
+                </View>
+              )
+            ) : null}
+          </KeyboardAvoidingView>
+        </View>
+      </InsideShellContext.Provider>
     </PathContext.Provider>
   );
 });
@@ -955,6 +983,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#ffffff",
     borderRadius: 12,
     overflow: "hidden",
+  },
+  keyboardArea: {
+    flex: 1,
   },
   emptyState: {
     flex: 1,

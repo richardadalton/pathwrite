@@ -12,10 +12,10 @@
  */
 import { describe, expect, it, jest } from "@jest/globals";
 import { act, render, screen, userEvent } from "@testing-library/react-native";
-import { AccessibilityInfo, ActivityIndicator, Text } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, KeyboardAvoidingView, Text, View } from "react-native";
 import { PathEngine } from "@daltonr/pathwrite-core";
 import type { PathDefinition } from "@daltonr/pathwrite-core";
-import { PathShell } from "../src/index";
+import { PathProvider, PathShell } from "../src/index";
 
 const contentFor = (path: PathDefinition) =>
   Object.fromEntries(path.steps.map((s) => [`${path.id}:${s.id}`, <Text key={s.id}>Content {s.id}</Text>]));
@@ -446,5 +446,65 @@ describe("PathShell on real React Native — confirming a cancel", () => {
     await screen.findByTestId("pw-error");
     expect(announce).toHaveBeenCalledTimes(2);
     expect(announce.mock.calls[1][0]).toMatch(/Fehler: leaving.*offline/);
+  });
+});
+
+describe("PathShell on real React Native: the on-screen keyboard", () => {
+  /** What each shell on screen tells its KeyboardAvoidingView, outermost first. */
+  const avoiders = () =>
+    screen
+      .UNSAFE_getAllByType(KeyboardAvoidingView)
+      .map(({ props }) => ({ enabled: props.enabled, offset: props.keyboardVerticalOffset }));
+
+  /** Lay the outermost shell out with its top this far down the screen. */
+  const layOutAt = (top: number) => {
+    const root = screen.UNSAFE_getAllByType(View).find((v) => v.props.onLayout)!;
+    jest.spyOn(root.instance, "measureInWindow").mockImplementation((done: any) => done(16, top, 370, 640));
+    act(() => root.props.onLayout());
+  };
+
+  it("allows for whatever is above the shell, so the footer clears the keyboard", async () => {
+    render(<PathShell path={twoSteps} steps={contentFor(twoSteps)} />);
+    await screen.findByText("Content a");
+    layOutAt(116);
+    expect(avoiders()).toEqual([{ enabled: true, offset: 116 }]);
+  });
+
+  it("uses keyboardVerticalOffset instead when it is given", async () => {
+    render(<PathShell path={twoSteps} steps={contentFor(twoSteps)} keyboardVerticalOffset={0} />);
+    await screen.findByText("Content a");
+    layOutAt(116);
+    expect(avoiders()).toEqual([{ enabled: true, offset: 0 }]);
+  });
+
+  const inner: PathDefinition = { id: "inner", steps: [{ id: "x" }] };
+  const nested = (offset?: number) => (
+    <PathShell
+      path={twoSteps}
+      steps={{
+        "p:a": <PathShell path={inner} steps={contentFor(inner)} keyboardVerticalOffset={offset} />,
+        "p:b": <Text>Content b</Text>,
+      }}
+    />
+  );
+
+  it("leaves the keyboard to the outer shell when nested, unless told otherwise", async () => {
+    const { unmount } = render(nested());
+    await screen.findByText("Content x");
+    expect(avoiders().map((a) => a.enabled)).toEqual([true, false]);
+    unmount();
+    render(nested(40));
+    await screen.findByText("Content x");
+    expect(avoiders()[1]).toEqual({ enabled: true, offset: 40 });
+  });
+
+  it("still handles the keyboard under a PathProvider, which does not", async () => {
+    render(
+      <PathProvider path={twoSteps}>
+        <PathShell path={twoSteps} steps={contentFor(twoSteps)} />
+      </PathProvider>
+    );
+    await screen.findByText("Content a");
+    expect(avoiders()).toEqual([{ enabled: true, offset: 0 }]);
   });
 });
