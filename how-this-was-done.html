@@ -1,17 +1,25 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How the live claim demo works | Pathwrite</title>
+<meta name="description" content="How the live claim demo works, step by step.">
+<link rel="canonical" href="https://pathwrite.io/how-this-was-done.html">
+<meta property="og:type" content="website"><meta property="og:url" content="https://pathwrite.io/how-this-was-done.html"><meta property="og:site_name" content="Pathwrite">
+<meta property="og:title" content="How the live claim demo works | Pathwrite"><meta property="og:description" content="How the live claim demo works, step by step.">
+<meta property="og:image" content="https://pathwrite.io/assets/share.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Build a complex workflow once. Run it in every app.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="home.css">
 <link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
-<header class="top"><div class="wrap"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5 25.5 16 16 28.5 6.5 16Z" fill="none" stroke="#5a2fd9" stroke-width="5" stroke-linejoin="round"/></svg>Pathwrite</a><nav aria-label="Main"><a href="/">Home</a><a href="/#docs">Docs</a></nav></div></header>
-<main><section><div class="wrap article">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5 25.5 16 16 28.5 6.5 16Z" fill="none" stroke="#0f5c45" stroke-width="5" stroke-linejoin="round"/></svg>Pathwrite</a><button class="menu" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button><nav id="site-nav" aria-label="Main"><a href="/#why">Why Pathwrite</a><a href="/#uses">Uses</a><a href="/#developers">Developers</a><a href="/demos.html">Demos</a><a href="/compare.html">Compare</a><a href="https://github.com/richardadalton/pathwrite">GitHub</a></nav></div></header>
+<main id="main" class="page"><div class="wrap article">
 <h1>How the live claim demo works</h1>
-<p>The claim on the <a href="/">home page</a> is one Pathwrite engine with two screens drawn from it: a form and a chat. It uses the core package and the store package, and no framework.</p>
+<p>The claim on the <a href="/">home page</a> is one Pathwrite engine with two screens drawn from it: the form at the top of the page, and the text messages further down. It uses the core package and the store package, and no framework.</p>
 <h2>One path</h2>
 <p>The workflow is a plain object with four steps. Injuries is skipped unless the claim is for a car, and Cost waits for a policy check, which here is a function that pauses and returns a limit.</p>
 <pre tabindex="0"><code>const claimPath = {
@@ -33,12 +41,20 @@ function draw() {
   drawChat(snap);   // every step so far, as questions and answers
 }</code></pre>
 <p>The chat keeps no history. It is worked out from <code>snap.steps</code> and <code>snap.data</code> each time, so going back in the form takes the last answer out of the chat too.</p>
-<p>A choice in the form calls <code>engine.setData()</code>, and Next calls <code>engine.next()</code>. A reply in the chat does both. If a rule refuses, the engine stays where it is and the snapshot says why: <code>fieldErrors</code> for a field, or <code>blockingError</code> for the policy limit.</p>
+<p>An answer on either screen calls <code>engine.setData()</code>, then <code>engine.next()</code>. If a rule refuses, the engine stays where it is and the snapshot says why: <code>fieldErrors</code> for a field, or <code>blockingError</code> for the policy limit.</p>
 <h2>Saving</h2>
 <p>A <code>persistence()</code> observer saves each change to <code>localStorage</code>, and <code>restoreOrStart()</code> reads it back when the page loads. An app would use <code>HttpStore</code> in the same place, to save to its own server.</p>
 <h2>The source</h2>
 <p>The page loads the engine from this site, not from a CDN. Read <a href="assets/claim-demo.js">the demo's own code</a>, about 250 lines including both screens. If you use a framework, its Pathwrite package does the listening and drawing for you.</p>
-</div></section></main>
-<footer><div class="wrap"><p>&copy; 2026 Devjoy Ltd. MIT licence.</p><a href="/">Back to the home page</a></div></footer>
+</div></main>
+<footer><div class="wrap"><p>&copy; 2026 Devjoy Ltd. MIT licence.</p><a href="https://github.com/richardadalton/pathwrite/blob/main/docs/README.md">Documentation</a><a href="https://github.com/richardadalton/pathwrite">GitHub</a><a href="https://www.npmjs.com/package/@daltonr/pathwrite-core">npm</a></div></footer>
+<script>
+{
+  const nav = document.getElementById("site-nav"), menu = document.querySelector(".menu");
+  const open = (on) => (nav.classList.toggle("open", on), menu.setAttribute("aria-expanded", on));
+  menu.addEventListener("click", () => open(menu.getAttribute("aria-expanded") !== "true"));
+  nav.addEventListener("click", (e) => e.target.closest("a") && open(false));
+}
+</script>
 </body>
 </html>

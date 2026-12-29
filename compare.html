@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Pathwrite compares</title>
+<meta name="description" content="Pathwrite compared with Stepperize, SurveyJS, XState, Formik and React Hook Form.">
+<link rel="canonical" href="https://pathwrite.io/compare.html">
+<meta property="og:type" content="website"><meta property="og:url" content="https://pathwrite.io/compare.html"><meta property="og:site_name" content="Pathwrite">
+<meta property="og:title" content="How Pathwrite compares"><meta property="og:description" content="Pathwrite compared with Stepperize, SurveyJS, XState, Formik and React Hook Form.">
+<meta property="og:image" content="https://pathwrite.io/assets/share.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Build a complex workflow once. Run it in every app.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="home.css">
+<link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>document.documentElement.classList.add("js")</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5 25.5 16 16 28.5 6.5 16Z" fill="none" stroke="#0f5c45" stroke-width="5" stroke-linejoin="round"/></svg>Pathwrite</a><button class="menu" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button><nav id="site-nav" aria-label="Main"><a href="/#why">Why Pathwrite</a><a href="/#uses">Uses</a><a href="/#developers">Developers</a><a href="/demos.html">Demos</a><a href="/compare.html">Compare</a><a href="https://github.com/richardadalton/pathwrite">GitHub</a></nav></div></header>
+<main id="main" class="page"><div class="wrap"><h1>How it compares</h1><p class="lead">These are good libraries that solve different parts of the problem. If your app is React only and has one form, React Hook Form may be all you need. If you want non-developers to edit the questions, look at SurveyJS.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Comparison with other libraries"><table><thead><tr><th scope="col"><span hidden>Feature</span></th><th scope="col" class=ours>Pathwrite</th><th scope="col">Stepperize</th><th scope="col">SurveyJS</th><th scope="col">XState</th><th scope="col">Formik / RHF</th></tr></thead><tbody><tr><th scope="row">Framework-agnostic core</th><td class=ours>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+<tr><th scope="row">React, Vue, Angular, Svelte and Solid packages</th><td class=ours>Yes</td><td>Yes</td><td>3 of 5</td><td>4 of 5</td><td>React only</td></tr>
+<tr><th scope="row">React Native (iOS &amp; Android)</th><td class=ours>Yes, with UI</td><td>Logic only</td><td>Third-party only</td><td>Logic only</td><td>Yes</td></tr>
+<tr><th scope="row">Saving and resuming</th><td class=ours>Stores included</td><td>You store it</td><td>You store it</td><td>You store it</td><td>No</td></tr>
+<tr><th scope="row">Navigation guards</th><td class=ours>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+<tr><th scope="row">Field-level validation</th><td class=ours>Yes</td><td>Yes</td><td>Yes</td><td>No</td><td>Yes</td></tr>
+<tr><th scope="row">Conditional steps</th><td class=ours>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+<tr><th scope="row">Sub-flows that return to their parent</th><td class=ours>Yes</td><td>No</td><td>No</td><td>Yes</td><td>No</td></tr>
+<tr><th scope="row">Ready-made UI</th><td class=ours>Optional shell</td><td>Unstyled parts</td><td>Yes</td><td>No</td><td>No</td></tr>
+<tr><th scope="row">Steps are your own components</th><td class=ours>Yes</td><td>Yes</td><td>JSON questions</td><td>Yes</td><td>Yes</td></tr>
+<tr><th scope="row">Testable without UI</th><td class=ours>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>RHF only</td></tr>
+<tr><th scope="row">Wizard-specific API</th><td class=ours>Yes</td><td>Yes</td><td>Yes</td><td>No</td><td>No</td></tr>
+</tbody></table></div>
+<p class="foot">Checked in December 2026 against Stepperize 9, SurveyJS 3, XState 5, Formik 2 and React Hook Form (RHF) 7. &ldquo;You store it&rdquo; means the library gives you the state to save, and you write the storage code.</p>
+</div></main>
+<footer><div class="wrap"><p>&copy; 2026 Devjoy Ltd. MIT licence.</p><a href="https://github.com/richardadalton/pathwrite/blob/main/docs/README.md">Documentation</a><a href="https://github.com/richardadalton/pathwrite">GitHub</a><a href="https://www.npmjs.com/package/@daltonr/pathwrite-core">npm</a></div></footer>
+<script>
+{
+  const nav = document.getElementById("site-nav"), menu = document.querySelector(".menu");
+  const open = (on) => (nav.classList.toggle("open", on), menu.setAttribute("aria-expanded", on));
+  menu.addEventListener("click", () => open(menu.getAttribute("aria-expanded") !== "true"));
+  nav.addEventListener("click", (e) => e.target.closest("a") && open(false));
+}
+</script>
+</body>
+</html>

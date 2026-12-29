@@ -1,15 +1,23 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>React Native in the browser | Pathwrite</title>
+<meta name="description" content="React Native in the browser, step by step.">
+<link rel="canonical" href="https://pathwrite.io/how-rn-web-works.html">
+<meta property="og:type" content="website"><meta property="og:url" content="https://pathwrite.io/how-rn-web-works.html"><meta property="og:site_name" content="Pathwrite">
+<meta property="og:title" content="React Native in the browser | Pathwrite"><meta property="og:description" content="React Native in the browser, step by step.">
+<meta property="og:image" content="https://pathwrite.io/assets/share.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Build a complex workflow once. Run it in every app.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="home.css">
 <link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
-<header class="top"><div class="wrap"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5 25.5 16 16 28.5 6.5 16Z" fill="none" stroke="#5a2fd9" stroke-width="5" stroke-linejoin="round"/></svg>Pathwrite</a><nav aria-label="Main"><a href="/">Home</a><a href="/#docs">Docs</a></nav></div></header>
-<main><section><div class="wrap article">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5 25.5 16 16 28.5 6.5 16Z" fill="none" stroke="#0f5c45" stroke-width="5" stroke-linejoin="round"/></svg>Pathwrite</a><button class="menu" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button><nav id="site-nav" aria-label="Main"><a href="/#why">Why Pathwrite</a><a href="/#uses">Uses</a><a href="/#developers">Developers</a><a href="/demos.html">Demos</a><a href="/compare.html">Compare</a><a href="https://github.com/richardadalton/pathwrite">GitHub</a></nav></div></header>
+<main id="main" class="page"><div class="wrap article">
 <h1>React Native in the browser</h1>
 <p>How the <a href="apps/react-native-demos/demo-rn-showcase/dist/">React Native showcase</a> runs in a browser.</p>
 <h2>Summary</h2>
@@ -55,7 +63,15 @@ export default function App() {
       <li><strong>Native modules:</strong> any library that requires a native module (e.g. camera, biometrics) will not work on web. The Pathwrite adapter has no native dependencies, so this is not an issue here.</li>
       <li><strong>Bundle size:</strong> react-native-web ships the full RN primitives layer, so the bundle is larger than a typical web app (about 590 kB in this case).</li>
     </ul>
-</div></section></main>
-<footer><div class="wrap"><p>&copy; 2026 Devjoy Ltd. MIT licence.</p><a href="/">Back to the home page</a></div></footer>
+</div></main>
+<footer><div class="wrap"><p>&copy; 2026 Devjoy Ltd. MIT licence.</p><a href="https://github.com/richardadalton/pathwrite/blob/main/docs/README.md">Documentation</a><a href="https://github.com/richardadalton/pathwrite">GitHub</a><a href="https://www.npmjs.com/package/@daltonr/pathwrite-core">npm</a></div></footer>
+<script>
+{
+  const nav = document.getElementById("site-nav"), menu = document.querySelector(".menu");
+  const open = (on) => (nav.classList.toggle("open", on), menu.setAttribute("aria-expanded", on));
+  menu.addEventListener("click", () => open(menu.getAttribute("aria-expanded") !== "true"));
+  nav.addEventListener("click", (e) => e.target.closest("a") && open(false));
+}
+</script>
 </body>
 </html>
