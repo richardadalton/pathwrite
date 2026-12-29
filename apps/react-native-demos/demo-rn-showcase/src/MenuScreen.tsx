@@ -1,7 +1,7 @@
 import React from "react";
 import { SafeAreaView, ScrollView, View, Text, TouchableOpacity, StyleSheet } from "react-native";
 
-type Screen = "form" | "features" | "async";
+type Screen = "form" | "features" | "async" | "nested";
 
 interface Props {
   onSelect: (screen: Screen) => void;
@@ -34,6 +34,15 @@ const DEMOS: { id: Screen; title: string; description: string; tag: string }[] =
       "shouldSkip with accurate progress, labels.loading, and service injection " +
       "via usePathContext<TData, TServices>().",
     tag: "async guards · async shouldSkip · labels.loading · services",
+  },
+  {
+    id: "nested",
+    title: "Employee Onboarding",
+    description:
+      "A PathShell inside a step of another: a wizard whose second step is " +
+      "a set of tabs. restoreKey keeps the tabs' data and position, and " +
+      "validateWhen shows their errors when you press the wizard's Next.",
+    tag: "nested PathShell · tabs · restoreKey · validateWhen",
   },
 ];
 
