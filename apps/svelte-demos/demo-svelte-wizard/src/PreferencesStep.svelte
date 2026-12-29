@@ -44,6 +44,7 @@
         <label class="toggle">
           <input
             type="checkbox"
+            aria-label="Email Notifications"
             checked={ctx.snapshot.data.notifications}
             onchange={(e) => ctx.setData("notifications", e.currentTarget.checked)}
           />

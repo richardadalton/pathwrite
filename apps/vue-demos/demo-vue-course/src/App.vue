@@ -54,8 +54,7 @@ function resetCourse() {
       v-else
       :path="coursePath"
       :initial-data="INITIAL_DATA"
-      complete-label="Graduate"
-      cancel-label="Exit"
+      :labels="{ complete: 'Graduate', cancel: 'Exit' }"
       validation-display="inline"
       @complete="handleComplete"
     >

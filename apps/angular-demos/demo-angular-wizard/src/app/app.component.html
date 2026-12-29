@@ -19,8 +19,7 @@
     <pw-shell
       [path]="onboardingPath"
       [initialData]="initialData"
-      completeLabel="Complete Onboarding"
-      cancelLabel="Cancel"
+      [labels]="{ complete: 'Complete Onboarding' }"
       validationDisplay="inline"
       (cancel)="onCancel()"
     >

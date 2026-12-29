@@ -48,19 +48,13 @@ const stepTemplates = ALL_STEP_KEYS.map(
   standalone: true,
   imports: [PathShellComponent, PathStepDirective],
   template: `
-    <pw-shell
-      [path]="path"
-      [engine]="engine"
-      [autoStart]="false"
-      nextLabel="${SHELL_LABELS.nextLabel}"
-      completeLabel="${SHELL_LABELS.completeLabel}"
-      loadingLabel="${SHELL_LABELS.loadingLabel}"
-    >
+    <pw-shell [path]="path" [engine]="engine" [autoStart]="false" [labels]="labels">
       ${stepTemplates}
     </pw-shell>
   `,
 })
 class Host {
+  labels = SHELL_LABELS;
   path!: PathDefinition;
   engine!: PathEngine;
 }

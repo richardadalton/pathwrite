@@ -203,7 +203,7 @@ describe("PathShell on real React Native — disabled and busy while a navigatio
     expect(stringsOutsideText()).toEqual([]);
   });
 
-  it("shows ActivityIndicator in the busy Next without a loadingLabel, and the label with one", async () => {
+  it("shows ActivityIndicator in the busy Next without a loading label, and the label with one", async () => {
     const slow = slowLeave();
     const { unmount } = render(<PathShell path={slow.path} steps={contentFor(slow.path)} />);
     await screen.findByText("Content a");
@@ -215,7 +215,9 @@ describe("PathShell on real React Native — disabled and busy while a navigatio
     unmount();
 
     const labelled = slowLeave();
-    render(<PathShell path={labelled.path} steps={contentFor(labelled.path)} loadingLabel="Saving…" />);
+    render(
+      <PathShell path={labelled.path} steps={contentFor(labelled.path)} labels={{ loading: "Saving…" }} />
+    );
     await screen.findByText("Content a");
     await pressAndLeave(/^Next/);
     await flush();
@@ -305,6 +307,25 @@ describe("PathShell on real React Native — accessibility", () => {
     const second = screen.getByLabelText(/step 2 of 2.*upcoming/i);
     expect(first.props.accessible).toBe(true);
     expect(second.props.accessible).toBe(true);
+    // Whatever state the test ends in must obey the text rule.
+    expect(stringsOutsideText()).toEqual([]);
+  });
+
+  it("reads out the labels it is given for the spinner, the dots and the bar", async () => {
+    const slow = slowLeave();
+    const labels = {
+      working: "Bitte warten",
+      step: (n: number, total: number, status?: string) =>
+        `Schritt ${n} von ${total}${status ? " " + status : ""}`,
+    };
+    render(<PathShell path={slow.path} steps={contentFor(slow.path)} labels={labels} />);
+    expect(await screen.findByLabelText("Schritt 1 von 2 current")).toBeTruthy();
+    expect(screen.getByRole("progressbar").props.accessibilityValue.text).toBe("Schritt 1 von 2");
+    await pressAndLeave(/^Next/);
+    await flush();
+    expect(screen.getByLabelText("Bitte warten")).toBeTruthy();
+    act(() => slow.release());
+    await screen.findByText("Content b");
     // Whatever state the test ends in must obey the text rule.
     expect(stringsOutsideText()).toEqual([]);
   });
@@ -411,13 +432,19 @@ describe("PathShell on real React Native — confirming a cancel", () => {
         { id: "b" },
       ],
     };
-    render(<PathShell path={failing} steps={contentFor(failing)} />);
+    render(
+      <PathShell
+        path={failing}
+        steps={contentFor(failing)}
+        labels={{ errorMessage: (phase) => `Fehler: ${phase}` }}
+      />
+    );
     await userEvent.press(await screen.findByRole("button", { name: "Cancel" }));
     expect(announce.mock.calls).toEqual([["Discard this application?"]]);
     await userEvent.press(await screen.findByRole("button", { name: "Keep" }));
     await userEvent.press(await screen.findByRole("button", { name: /^Next/ }));
     await screen.findByTestId("pw-error");
     expect(announce).toHaveBeenCalledTimes(2);
-    expect(announce.mock.calls[1][0]).toContain("offline");
+    expect(announce.mock.calls[1][0]).toMatch(/Fehler: leaving.*offline/);
   });
 });

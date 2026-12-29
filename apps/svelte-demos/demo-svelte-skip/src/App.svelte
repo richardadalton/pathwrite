@@ -86,8 +86,7 @@
     <PathShell
       path={subscriptionPath}
       initialData={INITIAL_DATA}
-      completeLabel="Subscribe"
-      cancelLabel="Cancel"
+      labels={{ complete: "Subscribe" }}
       validationDisplay="inline"
       oncomplete={handleComplete}
       oncancel={handleCancel}

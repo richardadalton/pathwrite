@@ -28,7 +28,7 @@
     <h1>Job Application</h1>
     <p class="subtitle">
       Demonstrates async <code>canMoveNext</code> guards, async <code>shouldSkip</code>
-      with accurate progress, <code>loadingLabel</code>, and service injection via
+      with accurate progress, <code>labels.loading</code>, and service injection via
       <code>usePathContext&lt;TData, TServices&gt;()</code>.
     </p>
   </div>
@@ -45,8 +45,7 @@
       path={applicationPath}
       {services}
       initialData={INITIAL_DATA}
-      completeLabel="Submit Application"
-      loadingLabel="Please wait…"
+      labels={{ complete: "Submit Application", loading: "Please wait…" }}
       hideCancel={true}
       validationDisplay="inline"
       oncomplete={(data) => {

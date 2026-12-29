@@ -140,8 +140,7 @@ export default function App() {
         <PathShell
           path={approvalWorkflowPath}
           initialData={INITIAL_DATA}
-          completeLabel="Finalise"
-          cancelLabel="Cancel"
+          labels={{ complete: "Finalise" }}
           validationDisplay="inline"
           onComplete={handleComplete}
           onCancel={handleCancel}

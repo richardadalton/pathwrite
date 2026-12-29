@@ -314,8 +314,7 @@ export default function App() {
           <PathShell
             engine={engine()!}
             path={teamOnboardingPath}
-            completeLabel="Submit Onboarding"
-            cancelLabel="Cancel"
+            labels={{ complete: "Submit Onboarding" }}
             validationDisplay="inline"
             progressLayout="split"
             onComplete={handleComplete}

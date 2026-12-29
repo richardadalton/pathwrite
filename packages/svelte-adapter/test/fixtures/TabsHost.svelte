@@ -14,6 +14,6 @@
   path={twoTabs}
   restoreKey="inner"
   initialData={{ city: "Fresh" }}
-  nextLabel="InnerNext"
+  labels={{ next: "InnerNext" }}
   steps={{ "inner:inner-a": CityStep, "inner:inner-b": StepB }}
 />

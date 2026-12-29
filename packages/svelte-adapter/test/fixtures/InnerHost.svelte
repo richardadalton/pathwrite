@@ -9,7 +9,6 @@
   path={innerPath}
   restoreKey="inner"
   validationDisplay="summary"
-  nextLabel="InnerNext"
-  completeLabel="InnerComplete"
+  labels={{ next: "InnerNext", complete: "InnerComplete" }}
   steps={{ "inner:inner-a": StepA, "inner:inner-b": StepB }}
 />

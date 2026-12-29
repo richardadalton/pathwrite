@@ -153,23 +153,35 @@ In Vue, each step is a named slot (`<template #signup:details>`); in Angular, an
 | `onCancel` | `(data) => void` | Called when the path is cancelled. Receives the data at time of cancellation. |
 | `onEvent` | `(event) => void` | Called for every engine event. Forwarded to `usePath` internally. |
 
-### Label props
+### Labels
 
-The navigation buttons have sensible defaults. Override them all individually:
+Every text the shell writes itself is in one `labels` prop. Pass the ones to change:
 
-| Prop | Default |
-|---|---|
-| `backLabel` | `"Previous"` |
-| `nextLabel` | `"Next"` |
-| `completeLabel` | `"Complete"` |
-| `cancelLabel` | `"Cancel"` |
-| `keepLabel` | `"Keep"` |
-| `discardLabel` | `"Discard"` |
-| `loadingLabel` | `undefined` (spinner only) |
+```tsx
+<PathShell path={path} steps={steps} labels={{ next: "Continue", complete: "Send", loading: "Sending…" }} />
+```
 
-`keepLabel` and `discardLabel` name the buttons shown when a cancel needs confirming; see [Confirming a cancel](#confirming-a-cancel).
+The rest stay in English. To translate the shell, pass them all. The type is `ShellLabels`, which every adapter exports.
 
-`loadingLabel` is shown on the Next/Complete button while an async operation is in progress. If omitted, the button keeps its normal label and gains a CSS loading spinner class.
+| Label | Default | Where |
+|---|---|---|
+| `back` | `"Previous"` | The button that goes back a step. |
+| `next` | `"Next"` | The button that goes on. |
+| `complete` | `"Complete"` | The same button on the last step. |
+| `loading` | none | The same button while a navigation is under way. Without it, the button keeps its text and shows a spinner; React Native shows only the spinner. |
+| `cancel` | `"Cancel"` | The button that cancels the path. |
+| `keep`, `discard` | `"Keep"`, `"Discard"` | The two answers when a cancel needs confirming. See [Confirming a cancel](#confirming-a-cancel). |
+| `noActivePath`, `start` | `"No active path."`, `"Start"` | The empty state, and its button. |
+| `allDone`, `startOver` | `"All done."`, `"Start over"` | The built-in completion panel, and its button. |
+| `errorTitle` | `"Something went wrong."` | The error panel. |
+| `errorTitleRepeated` | `"Still having trouble."` | Its title once trying again has failed too. |
+| `errorMessage` | [`errorPhaseMessage`](../reference/core-api.md#errorphasemessagephase) | `(phase) => string`: what failed. The error's own message follows it. |
+| `retry` | `"Try again"` | The error panel's button. |
+| `fieldName` | [`formatFieldKey`](../reference/core-api.md#formatfieldkeykey) | `(key) => string`: a field's name in the list of errors and warnings. |
+| `working` | `"Working, please wait"` | React Native: read out while the Next button shows only a spinner. |
+| `step` | `"Step 2 of 5, current"` | React Native: `(number, total, status?) => string`, read out for a progress dot, and without a status for the whole bar. |
+
+Titles, validation messages and the `confirmCancel` question come from your path, so translate them there. A shell inside another shell's step does not take the outer one's labels: pass them to both.
 
 ### Layout and visibility props
 
@@ -235,7 +247,7 @@ The `renderFooter` prop replaces the entire navigation footer. It receives both 
         onClick={actions.next}
         disabled={snapshot.pending !== null}
       >
-        {snapshot.isLastStep ? "Submit" : "Continue →"}
+        {snapshot.isLastStep && snapshot.nestingLevel === 0 ? "Submit" : "Continue →"}
       </button>
     </div>
   )}
@@ -256,7 +268,7 @@ const applicationPath: PathDefinition = {
 };
 ```
 
-Pressing the shell's Cancel button now swaps the footer for the question, with two buttons. **Keep** brings the footer back, and so does Escape on the web. **Discard** cancels the path. The step stays on screen and can still be edited. Rename the buttons with `keepLabel` and `discardLabel`.
+Pressing the shell's Cancel button now swaps the footer for the question, with two buttons. **Keep** brings the footer back, and so does Escape on the web. **Discard** cancels the path. The step stays on screen and can still be edited. Rename the buttons with the `keep` and `discard` [labels](#labels).
 
 A sub-path needs a `confirmCancel` of its own; without one, its Cancel returns to the parent at once.
 
@@ -308,6 +320,21 @@ function EmailStep() {
 `PathShell` announces its own messages. On the web, the validation summary, the blocking error and the error panel are `role="alert"`, warnings are in a polite `role="status"` region, and the progress steps are a list whose current step has `aria-current="step"`. React Native uses its own equivalents.
 
 What you render yourself is yours to announce. With `validationDisplay="inline"`, give the message `role="alert"` and connect it to its input with `aria-describedby`. A custom header should mark its current step with `aria-current="step"`.
+
+### Keyboard focus
+
+A browser takes focus from a button that is disabled or removed, and the footer's buttons are disabled during every navigation. So the web shells put focus back:
+
+- **After a move,** on the new step's container, which is labelled with the step's `title`. A screen reader reads the title, and the next Tab reaches the first field. Give every step a title.
+- **After a refusal,** on the button that was pressed.
+- **After a failure,** on "Try again".
+- **After completing,** on the completion panel.
+
+Focus is left alone if the step takes it for a field of its own as it mounts, if it is in your custom header or elsewhere on the page, and until the user has been in the shell. So nothing moves when the page loads. If your step focuses a field, do it as the step mounts; HTML's `autofocus` attribute works only on page load.
+
+The supplied stylesheet hides the outline of a focused container, since it is not a control. With styles of your own, add `.pw-shell__body:focus { outline: none; }`.
+
+React Native has no keyboard focus to keep, and the shell does not move the screen reader's focus there.
 
 ### Styling
 
@@ -410,7 +437,7 @@ function MyWizard() {
       {/* render your step content */}
       <button onClick={previous} disabled={snapshot.isFirstStep}>Back</button>
       <button onClick={next}>
-        {snapshot.isLastStep ? "Submit" : "Next"}
+        {snapshot.isLastStep && snapshot.nestingLevel === 0 ? "Submit" : "Next"}
       </button>
     </div>
   );

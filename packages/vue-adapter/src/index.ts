@@ -29,12 +29,13 @@ import {
   PathSnapshot,
   ProgressLayout,
   RootProgress,
-  formatFieldKey,
-  errorPhaseMessage,
+  shellLabels,
+  type ShellLabels,
   type CancelQuestion,
   cancelQuestionApplies,
   confirmThenCancel,
   createCancelPrompt,
+  createFocusKeeper,
   nestedShellState,
   restoreNestedShell,
 } from "@daltonr/pathwrite-core";
@@ -307,11 +308,8 @@ export const PathShell = defineComponent({
      */
     restoreKey: { type: String, default: undefined },
     autoStart: { type: Boolean, default: true },
-    backLabel: { type: String, default: "Previous" },
-    nextLabel: { type: String, default: "Next" },
-    completeLabel: { type: String, default: "Complete" },
-    loadingLabel: { type: String, default: undefined },
-    cancelLabel: { type: String, default: "Cancel" },
+    /** Texts to use instead of the shell's own, for wording or translation. See {@link ShellLabels}. */
+    labels: { type: Object as PropType<Partial<ShellLabels>>, default: undefined },
     /**
      * How to ask before the Cancel button cancels a path that has a
      * `confirmCancel` question. Only `true` cancels. By default the shell asks
@@ -322,10 +320,6 @@ export const PathShell = defineComponent({
       type: Function as PropType<(message: string, snapshot: PathSnapshot) => boolean | Promise<boolean>>,
       default: undefined,
     },
-    /** Label for the button that keeps the path, in the panel that asks a `confirmCancel` question. Defaults to "Keep". */
-    keepLabel: { type: String, default: "Keep" },
-    /** Label for the button that cancels the path, in the same panel. Defaults to "Discard". */
-    discardLabel: { type: String, default: "Discard" },
     hideCancel: { type: Boolean, default: false },
     hideProgress: { type: Boolean, default: false },
     /** If true, hide the footer (navigation buttons). The error panel is still shown on async failure regardless of this prop. */
@@ -450,6 +444,13 @@ export const PathShell = defineComponent({
     const prompt = createCancelPrompt((q) => (question.value = q));
     watch(snapshot, (snap) => prompt.update(snap as PathSnapshot | null), { flush: "sync" });
     onBeforeUnmount(() => prompt.answer(false));
+    // A move disables or replaces the button that was pressed, which loses focus.
+    const root = shallowRef<HTMLElement | null>(null);
+    const focusKeeper = createFocusKeeper();
+    const keepFocus = () => focusKeeper.update(root.value, snapshot.value as PathSnapshot | null);
+    onMounted(keepFocus);
+    watch(snapshot, keepFocus, { flush: "post" });
+    onBeforeUnmount(focusKeeper.stop);
     // The app's own cancels stay direct; only the shell's Cancel buttons ask.
     const pressCancel = () => confirmThenCancel(currentEngine(), props.confirm ?? prompt.ask);
     // Focus moves to Keep, the harmless choice, and back to Cancel after it.
@@ -467,13 +468,14 @@ export const PathShell = defineComponent({
 
     return () => {
       const snap = snapshot.value as PathSnapshot | null;
+      const text = shellLabels(props.labels);
 
       if (!snap) {
         return h(
           "div",
-          { class: "pw-shell" },
+          { ref: root, class: "pw-shell" },
           h("div", { class: "pw-shell__empty" }, [
-            h("p", "No active path."),
+            h("p", text.noActivePath),
             !props.autoStart
               ? h(
                   "button",
@@ -482,7 +484,7 @@ export const PathShell = defineComponent({
                     class: "pw-shell__start-btn",
                     onClick: () => start(props.path, props.initialData),
                   },
-                  "Start"
+                  text.start
                 )
               : null,
           ])
@@ -494,7 +496,7 @@ export const PathShell = defineComponent({
 
       if (snap.status === "completed") {
         const showCompletionProgress = !effectiveHideProgress && snap.stepCount > 1;
-        return h("div", { class: "pw-shell" }, [
+        return h("div", { ref: root, class: "pw-shell" }, [
           showCompletionProgress && renderVueHeader(snap),
           h(
             "div",
@@ -502,7 +504,7 @@ export const PathShell = defineComponent({
             slots.completion
               ? slots.completion({ snapshot: snap })
               : h("div", { class: "pw-shell__completion" }, [
-                  h("p", { class: "pw-shell__completion-message" }, "All done."),
+                  h("p", { class: "pw-shell__completion-message" }, text.allDone),
                   h(
                     "button",
                     {
@@ -510,7 +512,7 @@ export const PathShell = defineComponent({
                       class: "pw-shell__completion-restart",
                       onClick: () => restart(),
                     },
-                    "Start over"
+                    text.startOver
                   ),
                 ])
           ),
@@ -534,7 +536,7 @@ export const PathShell = defineComponent({
 
       const hasWarnings = Object.keys(snap.fieldWarnings).length > 0;
 
-      return h("div", { class: shellClass }, [
+      return h("div", { ref: root, class: shellClass }, [
         // Root progress — persistent top-level bar visible during sub-paths
         showRoot && renderVueRootProgress(snap.rootProgress!),
         // Header — progress (active path)
@@ -543,7 +545,7 @@ export const PathShell = defineComponent({
             ? slots.header({ snapshot: snap })
             : (snap.stepCount > 1 || snap.nestingLevel > 0) && renderVueHeader(snap)),
         // Body — step content
-        h("div", { class: "pw-shell__body" }, stepContent ?? []),
+        h("div", { class: "pw-shell__body", role: "group", "aria-label": snap.stepTitle }, stepContent ?? []),
         // Validation messages — suppressed when validationDisplay="inline"
         props.validationDisplay !== "inline" && showErrors.value && Object.keys(snap.fieldErrors).length > 0
           ? h(
@@ -555,7 +557,7 @@ export const PathShell = defineComponent({
                 Object.entries(snap.fieldErrors).map(([key, msg]) =>
                   h("li", { key, class: "pw-shell__validation-item" }, [
                     key !== "_"
-                      ? h("span", { class: "pw-shell__validation-label" }, formatFieldKey(key))
+                      ? h("span", { class: "pw-shell__validation-label" }, text.fieldName(key))
                       : null,
                     msg,
                   ])
@@ -577,7 +579,7 @@ export const PathShell = defineComponent({
                     Object.entries(snap.fieldWarnings).map(([key, msg]) =>
                       h("li", { key, class: "pw-shell__warnings-item" }, [
                         key !== "_"
-                          ? h("span", { class: "pw-shell__warnings-label" }, formatFieldKey(key))
+                          ? h("span", { class: "pw-shell__warnings-label" }, text.fieldName(key))
                           : null,
                         msg,
                       ])
@@ -592,20 +594,19 @@ export const PathShell = defineComponent({
           : null,
         // Error panel — replaces footer when an async operation has failed
         snap.status === "error" && snap.error
-          ? renderVueErrorPanel(snap, actions)
+          ? renderVueErrorPanel(snap, actions, text)
           : // Footer — navigation
             !effectiveHideFooter
             ? slots.footer
               ? slots.footer({ snapshot: snap, actions })
               : cancelQuestionApplies(question.value, snap)
                 ? renderVueConfirmPanel(question.value.message, snap, {
-                    keepLabel: props.keepLabel,
-                    discardLabel: props.discardLabel,
+                    text,
                     keepRef: (el) => (keepButton.value = el),
                     onKeep: keep,
                     onDiscard: () => prompt.answer(true),
                   })
-                : renderVueFooter(snap, actions, props, pressCancel, (el) => (cancelButton.value = el))
+                : renderVueFooter(snap, actions, text, props, pressCancel, (el) => (cancelButton.value = el))
             : null,
       ]);
     };
@@ -688,12 +689,12 @@ function renderVueHeader(snapshot: PathSnapshot): VNode {
 // Error panel
 // ---------------------------------------------------------------------------
 
-function renderVueErrorPanel(snapshot: PathSnapshot, actions: PathShellActions): VNode {
+function renderVueErrorPanel(snapshot: PathSnapshot, actions: PathShellActions, text: ShellLabels): VNode {
   const { error } = snapshot;
   if (!error) return h("div", null);
   const escalated = error.retryCount >= 2;
-  const title = escalated ? "Still having trouble." : "Something went wrong.";
-  const phaseMsg = errorPhaseMessage(error.phase);
+  const title = escalated ? text.errorTitleRepeated : text.errorTitle;
+  const phaseMsg = text.errorMessage(error.phase);
 
   return h("div", { class: "pw-shell__error", role: "alert" }, [
     h("div", { class: "pw-shell__error-title" }, title),
@@ -702,7 +703,7 @@ function renderVueErrorPanel(snapshot: PathSnapshot, actions: PathShellActions):
       h(
         "button",
         { type: "button", class: "pw-shell__btn pw-shell__btn--retry", onClick: actions.retry },
-        "Try again"
+        text.retry
       ),
     ]),
   ]);
@@ -716,8 +717,7 @@ function renderVueConfirmPanel(
   message: string,
   snapshot: PathSnapshot,
   panel: {
-    keepLabel: string;
-    discardLabel: string;
+    text: ShellLabels;
     keepRef: (el: HTMLButtonElement | null) => void;
     onKeep: () => void;
     onDiscard: () => void;
@@ -751,7 +751,7 @@ function renderVueConfirmPanel(
             class: "pw-shell__btn pw-shell__btn--keep",
             onClick: panel.onKeep,
           },
-          panel.keepLabel
+          panel.text.keep
         ),
         h(
           "button",
@@ -761,7 +761,7 @@ function renderVueConfirmPanel(
             disabled: snapshot.pending !== null,
             onClick: panel.onDiscard,
           },
-          panel.discardLabel
+          panel.text.discard
         ),
       ]),
     ]
@@ -775,12 +775,8 @@ function renderVueConfirmPanel(
 function renderVueFooter(
   snapshot: PathSnapshot,
   actions: PathShellActions,
+  text: ShellLabels,
   props: {
-    backLabel: string;
-    nextLabel: string;
-    completeLabel: string;
-    loadingLabel?: string;
-    cancelLabel: string;
     hideCancel: boolean;
     layout: "wizard" | "form" | "auto" | "tabs";
   },
@@ -810,7 +806,7 @@ function renderVueFooter(
               ref: (el) => cancelRef(el as HTMLButtonElement | null),
               onClick: onCancel,
             },
-            props.cancelLabel
+            text.cancel
           )
         : null,
       // Wizard mode: Back on the left
@@ -823,7 +819,7 @@ function renderVueFooter(
               disabled: snapshot.pending !== null || !snapshot.canMovePrevious,
               onClick: actions.previous,
             },
-            props.backLabel
+            text.back
           )
         : null,
     ]),
@@ -839,7 +835,7 @@ function renderVueFooter(
               ref: (el) => cancelRef(el as HTMLButtonElement | null),
               onClick: onCancel,
             },
-            props.cancelLabel
+            text.cancel
           )
         : null,
       // Both modes: Submit on the right
@@ -853,11 +849,11 @@ function renderVueFooter(
           disabled: snapshot.pending !== null,
           onClick: actions.next,
         },
-        snapshot.pending !== null && props.loadingLabel
-          ? props.loadingLabel
-          : snapshot.isLastStep
-            ? props.completeLabel
-            : props.nextLabel
+        snapshot.pending !== null && text.loading
+          ? text.loading
+          : snapshot.isLastStep && snapshot.nestingLevel === 0
+            ? text.complete
+            : text.next
       ),
     ]),
   ]);
@@ -880,6 +876,7 @@ export type {
   RootProgress,
   SerializedPathState,
   RestoreKeyValue,
+  ShellLabels,
 } from "@daltonr/pathwrite-core";
 
 export { PathEngine, confirmThenCancel } from "@daltonr/pathwrite-core";

@@ -59,8 +59,7 @@
     <pw-shell
       [path]="subscriptionPath"
       [initialData]="initialData"
-      completeLabel="Subscribe"
-      cancelLabel="Cancel"
+      [labels]="{ complete: 'Subscribe' }"
       validationDisplay="inline"
       (complete)="onComplete($event)"
       (cancel)="onCancel()"

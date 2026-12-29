@@ -56,9 +56,8 @@ export function FormDemo({ onBack }: Props) {
             ref={shellRef}
             path={contactPath}
             initialData={INITIAL_DATA}
-            completeLabel="Send Message"
+            labels={{ complete: "Send Message", cancel: "Discard" }}
             validationDisplay="inline"
-            cancelLabel="Discard"
             layout="form"
             onComplete={handleComplete}
             onCancel={handleCancel}

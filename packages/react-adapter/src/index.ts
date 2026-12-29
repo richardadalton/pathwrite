@@ -37,12 +37,13 @@ import {
   PathSnapshot,
   ProgressLayout,
   RootProgress,
-  formatFieldKey,
-  errorPhaseMessage,
+  shellLabels,
+  type ShellLabels,
   type CancelQuestion,
   cancelQuestionApplies,
   confirmThenCancel,
   createCancelPrompt,
+  createFocusKeeper,
   nestedShellState,
   restoreNestedShell,
 } from "@daltonr/pathwrite-core";
@@ -527,16 +528,8 @@ export interface PathShellProps {
   onCancel?: (data: PathData) => void;
   /** Called for every engine event. */
   onEvent?: (event: PathEvent) => void;
-  /** Label for the Previous button. Defaults to `"Previous"`. */
-  backLabel?: string;
-  /** Label for the Next button. Defaults to `"Next"`. */
-  nextLabel?: string;
-  /** Label for the Complete button (shown on the last step). Defaults to `"Complete"`. */
-  completeLabel?: string;
-  /** Label shown on the Next/Complete button while an async operation is in progress. Defaults to `undefined` (button shows a CSS spinner but keeps its label). */
-  loadingLabel?: string;
-  /** Label for the Cancel button. Defaults to `"Cancel"`. */
-  cancelLabel?: string;
+  /** Texts to use instead of the shell's own, for wording or translation. See {@link ShellLabels}. */
+  labels?: Partial<ShellLabels>;
   /**
    * How to ask before the Cancel button cancels a path that has a
    * `confirmCancel` question. Only `true` cancels. By default the shell asks
@@ -544,10 +537,6 @@ export interface PathShellProps {
    * own. Not used for a `cancel` you call yourself.
    */
   confirm?: (message: string, snapshot: PathSnapshot) => boolean | Promise<boolean>;
-  /** Label for the button that keeps the path, in the panel that asks a `confirmCancel` question. Defaults to "Keep". */
-  keepLabel?: string;
-  /** Label for the button that cancels the path, in the same panel. Defaults to "Discard". */
-  discardLabel?: string;
   /** If true, hide the Cancel button. Defaults to `false`. */
   hideCancel?: boolean;
   /** If true, hide the progress indicator. Also hidden automatically when the path has only one step. Defaults to `false`. */
@@ -661,14 +650,8 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     onComplete,
     onCancel,
     onEvent,
-    backLabel = "Previous",
-    nextLabel = "Next",
-    completeLabel = "Complete",
-    loadingLabel,
-    cancelLabel = "Cancel",
+    labels,
     confirm,
-    keepLabel = "Keep",
-    discardLabel = "Discard",
     hideCancel = false,
     hideProgress = false,
     hideFooter = false,
@@ -737,6 +720,11 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   const [prompt] = useState(() => createCancelPrompt(setQuestion));
   useEffect(() => prompt.update(snapshot), [snapshot]);
   useEffect(() => () => prompt.answer(false), []);
+  // A move disables or replaces the button that was pressed, which loses focus.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [focusKeeper] = useState(createFocusKeeper);
+  useEffect(() => focusKeeper.update(rootRef.current, snapshot), [snapshot]);
+  useEffect(() => focusKeeper.stop, []);
   // The app's own cancels stay direct; only the shell's Cancel buttons ask.
   const pressCancel = () => confirmThenCancel(engine, confirm ?? prompt.ask);
   const asking = cancelQuestionApplies(question, snapshot) ? question : null;
@@ -772,6 +760,8 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     ? (steps[`${snapshot.pathId}:${snapshot.formId ?? snapshot.stepId}`] ?? null)
     : null;
 
+  const text = shellLabels(labels);
+
   const contextValue: PathContextValue = { path: pathReturn, services: services ?? null, validateWhen };
 
   const effectiveHideProgress = hideProgress || layout === "tabs";
@@ -799,11 +789,11 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
       { value: contextValue },
       createElement(
         "div",
-        { className: cls("pw-shell", className) },
+        { ref: rootRef, className: cls("pw-shell", className) },
         createElement(
           "div",
           { className: "pw-shell__empty" },
-          createElement("p", null, "No active path."),
+          createElement("p", null, text.noActivePath),
           !autoStart &&
             createElement(
               "button",
@@ -812,7 +802,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
                 className: "pw-shell__start-btn",
                 onClick: () => start(pathDef, initialData),
               },
-              "Start"
+              text.start
             )
         )
       )
@@ -826,7 +816,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
       { value: contextValue },
       createElement(
         "div",
-        { className: cls("pw-shell", className) },
+        { ref: rootRef, className: cls("pw-shell", className) },
         showCompletionProgress && defaultHeader(snapshot),
         createElement(
           "div",
@@ -835,7 +825,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
             createElement(
               "div",
               { className: "pw-shell__completion" },
-              createElement("p", { className: "pw-shell__completion-message" }, "All done."),
+              createElement("p", { className: "pw-shell__completion-message" }, text.allDone),
               createElement(
                 "button",
                 {
@@ -843,7 +833,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
                   className: "pw-shell__completion-restart",
                   onClick: () => restart(),
                 },
-                "Start over"
+                text.startOver
               )
             )
         )
@@ -890,6 +880,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
       createElement(
         "div",
         {
+          ref: rootRef,
           className: cls(
             "pw-shell",
             progressLayout !== "merged" && `pw-shell--progress-${progressLayout}`,
@@ -904,7 +895,11 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
             ? renderHeader(snapshot)
             : (snapshot.stepCount > 1 || snapshot.nestingLevel > 0) && defaultHeader(snapshot)),
         // Body — step content
-        createElement("div", { className: "pw-shell__body" }, stepContent),
+        createElement(
+          "div",
+          { className: "pw-shell__body", role: "group", "aria-label": snapshot.stepTitle },
+          stepContent
+        ),
         // Validation messages — suppressed when validationDisplay="inline", or when all fields are claimed inline
         validationDisplay !== "inline" &&
           showErrors &&
@@ -920,7 +915,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
                   "li",
                   { key, className: "pw-shell__validation-item" },
                   key !== "_" &&
-                    createElement("span", { className: "pw-shell__validation-label" }, formatFieldKey(key)),
+                    createElement("span", { className: "pw-shell__validation-label" }, text.fieldName(key)),
                   msg
                 )
               )
@@ -942,7 +937,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
                     "li",
                     { key, className: "pw-shell__warnings-item" },
                     key !== "_" &&
-                      createElement("span", { className: "pw-shell__warnings-label" }, formatFieldKey(key)),
+                      createElement("span", { className: "pw-shell__warnings-label" }, text.fieldName(key)),
                     msg
                   )
                 )
@@ -959,25 +954,20 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
           ),
         // Error panel — replaces footer when an async operation has failed
         snapshot.status === "error" && snapshot.error
-          ? defaultErrorPanel(snapshot, actions)
+          ? defaultErrorPanel(snapshot, actions, text)
           : // Footer — navigation buttons
             !effectiveHideFooter
             ? renderFooter
               ? renderFooter(snapshot, actions)
               : asking
                 ? defaultConfirmPanel(asking.message, snapshot, {
-                    keepLabel,
-                    discardLabel,
+                    text,
                     keepRef,
                     onKeep: keep,
                     onDiscard: () => prompt.answer(true),
                   })
                 : defaultFooter(snapshot, actions, {
-                    backLabel,
-                    nextLabel,
-                    completeLabel,
-                    loadingLabel,
-                    cancelLabel,
+                    text,
                     hideCancel,
                     layout,
                     onCancel: pressCancel,
@@ -1073,12 +1063,16 @@ function defaultHeader(snapshot: PathSnapshot): ReactElement {
 // Default error panel
 // ---------------------------------------------------------------------------
 
-function defaultErrorPanel(snapshot: PathSnapshot, actions: PathShellActions): ReactElement {
+function defaultErrorPanel(
+  snapshot: PathSnapshot,
+  actions: PathShellActions,
+  text: ShellLabels
+): ReactElement {
   const { error } = snapshot;
   if (!error) return createElement("div", null);
   const escalated = error.retryCount >= 2;
-  const title = escalated ? "Still having trouble." : "Something went wrong.";
-  const phaseMsg = errorPhaseMessage(error.phase);
+  const title = escalated ? text.errorTitleRepeated : text.errorTitle;
+  const phaseMsg = text.errorMessage(error.phase);
 
   return createElement(
     "div",
@@ -1100,7 +1094,7 @@ function defaultErrorPanel(snapshot: PathSnapshot, actions: PathShellActions): R
           className: "pw-shell__btn pw-shell__btn--retry",
           onClick: actions.retry,
         },
-        "Try again"
+        text.retry
       )
     )
   );
@@ -1114,8 +1108,7 @@ function defaultConfirmPanel(
   message: string,
   snapshot: PathSnapshot,
   panel: {
-    keepLabel: string;
-    discardLabel: string;
+    text: ShellLabels;
     keepRef: Ref<HTMLButtonElement>;
     onKeep: () => void;
     onDiscard: () => void;
@@ -1150,7 +1143,7 @@ function defaultConfirmPanel(
           className: "pw-shell__btn pw-shell__btn--keep",
           onClick: panel.onKeep,
         },
-        panel.keepLabel
+        panel.text.keep
       ),
       createElement(
         "button",
@@ -1160,7 +1153,7 @@ function defaultConfirmPanel(
           disabled: snapshot.pending !== null,
           onClick: panel.onDiscard,
         },
-        panel.discardLabel
+        panel.text.discard
       )
     )
   );
@@ -1170,12 +1163,8 @@ function defaultConfirmPanel(
 // Default footer (navigation buttons)
 // ---------------------------------------------------------------------------
 
-interface FooterLabels {
-  backLabel: string;
-  nextLabel: string;
-  completeLabel: string;
-  loadingLabel?: string;
-  cancelLabel: string;
+interface FooterOptions {
+  text: ShellLabels;
   hideCancel: boolean;
   layout: "wizard" | "form" | "auto" | "tabs";
   onCancel: () => void;
@@ -1185,15 +1174,15 @@ interface FooterLabels {
 function defaultFooter(
   snapshot: PathSnapshot,
   actions: PathShellActions,
-  labels: FooterLabels
+  options: FooterOptions
 ): ReactElement {
   // Auto-detect layout: single-step top-level paths use "form", everything else uses "wizard"
   const resolvedLayout =
-    labels.layout === "auto" || labels.layout === "tabs"
+    options.layout === "auto" || options.layout === "tabs"
       ? snapshot.stepCount === 1 && snapshot.nestingLevel === 0
         ? "form"
         : "wizard"
-      : labels.layout;
+      : options.layout;
 
   const isFormMode = resolvedLayout === "form";
 
@@ -1205,17 +1194,17 @@ function defaultFooter(
       { className: "pw-shell__footer-left" },
       // Form mode: Cancel on the left
       isFormMode &&
-        !labels.hideCancel &&
+        !options.hideCancel &&
         createElement(
           "button",
           {
             type: "button",
             className: "pw-shell__btn pw-shell__btn--cancel",
             disabled: snapshot.pending !== null,
-            ref: labels.cancelRef,
-            onClick: labels.onCancel,
+            ref: options.cancelRef,
+            onClick: options.onCancel,
           },
-          labels.cancelLabel
+          options.text.cancel
         ),
       // Wizard mode: Back on the left
       !isFormMode &&
@@ -1228,7 +1217,7 @@ function defaultFooter(
             disabled: snapshot.pending !== null || !snapshot.canMovePrevious,
             onClick: actions.previous,
           },
-          labels.backLabel
+          options.text.back
         )
     ),
     createElement(
@@ -1236,17 +1225,17 @@ function defaultFooter(
       { className: "pw-shell__footer-right" },
       // Wizard mode: Cancel on the right
       !isFormMode &&
-        !labels.hideCancel &&
+        !options.hideCancel &&
         createElement(
           "button",
           {
             type: "button",
             className: "pw-shell__btn pw-shell__btn--cancel",
             disabled: snapshot.pending !== null,
-            ref: labels.cancelRef,
-            onClick: labels.onCancel,
+            ref: options.cancelRef,
+            onClick: options.onCancel,
           },
-          labels.cancelLabel
+          options.text.cancel
         ),
       // Both modes: Submit on the right
       createElement(
@@ -1260,11 +1249,11 @@ function defaultFooter(
           disabled: snapshot.pending !== null,
           onClick: actions.next,
         },
-        snapshot.pending !== null && labels.loadingLabel
-          ? labels.loadingLabel
-          : snapshot.isLastStep
-            ? labels.completeLabel
-            : labels.nextLabel
+        snapshot.pending !== null && options.text.loading
+          ? options.text.loading
+          : snapshot.isLastStep && snapshot.nestingLevel === 0
+            ? options.text.complete
+            : options.text.next
       )
     )
   );
@@ -1294,6 +1283,7 @@ export type {
   RootProgress,
   SerializedPathState,
   RestoreKeyValue,
+  ShellLabels,
   StepChoice,
   StepStatus,
 } from "@daltonr/pathwrite-core";

@@ -5,6 +5,9 @@ import { defineServices, ServiceUnavailableError } from "@daltonr/pathwrite-core
 // Helpers
 // ---------------------------------------------------------------------------
 
+/** An answer as it is kept in storage. */
+const stored = (value: unknown, savedAt = Date.now()) => JSON.stringify({ savedAt, value });
+
 function makeStorage(): {
   store: Record<string, string>;
   getItem: (k: string) => string | null;
@@ -221,12 +224,15 @@ describe("defineServices — sync storage", () => {
     const svc = defineServices({ getRoles: { fn, cache: "auto" } }, { storage, keyPrefix: "test:" });
 
     await svc.getRoles();
-    expect(storage.store["test:getRoles"]).toBe(JSON.stringify(["role-1"]));
+    expect(JSON.parse(storage.store["test:getRoles"])).toEqual({
+      savedAt: expect.any(Number),
+      value: ["role-1"],
+    });
   });
 
-  it("rehydrates memory cache from storage on creation", async () => {
+  it("answers from storage without calling fn", async () => {
     const storage = makeStorage();
-    storage.store["pw-svc:getRoles"] = JSON.stringify(["cached-role"]);
+    storage.store["pw-svc:getRoles"] = stored(["cached-role"]);
 
     const fn = vi.fn().mockResolvedValue(["fresh-role"]);
     const svc = defineServices({ getRoles: { fn, cache: "auto" } }, { storage });
@@ -260,12 +266,12 @@ describe("defineServices — async storage", () => {
     const svc = defineServices({ getProfile: { fn, cache: "auto" } }, { storage, keyPrefix: "rn:" });
 
     await svc.getProfile();
-    expect(storage.store["rn:getProfile"]).toBe(JSON.stringify({ id: 1 }));
+    expect(JSON.parse(storage.store["rn:getProfile"]).value).toEqual({ id: 1 });
   });
 
   it("reads from async storage on cache miss", async () => {
     const storage = makeAsyncStorage();
-    storage.store["pw-svc:getProfile"] = JSON.stringify({ id: 99 });
+    storage.store["pw-svc:getProfile"] = stored({ id: 99 });
 
     const fn = vi.fn().mockResolvedValue({ id: 1 });
     const svc = defineServices({ getProfile: { fn, cache: "auto" } }, { storage });
@@ -344,7 +350,7 @@ describe("defineServices — type shape", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Edge cases (review): async storage pre-hydration, reserved names,
+// Edge cases (review): async storage, reserved names,
 // undefined results, failing cache storage
 // ---------------------------------------------------------------------------
 
@@ -367,16 +373,16 @@ describe("defineServices — edge cases", () => {
   }
   const flush = () => new Promise((r) => setTimeout(r, 0));
 
-  it("pre-hydrates from an async storage without discarding the promise (and without an unhandled rejection)", async () => {
-    const storage = makeAsyncStorage({ "pw-svc:config": JSON.stringify({ theme: "dark" }) });
+  it("answers from what an async storage held before it was created", async () => {
+    const storage = makeAsyncStorage({ "pw-svc:config": stored({ theme: "dark" }) });
     const fn = vi.fn(async () => ({ theme: "fresh" }));
     const svc = defineServices({ config: { fn, cache: "auto" } }, { storage });
     await flush();
-    expect(await svc.config()).toEqual({ theme: "dark" }); // served from the hydrated cache
+    expect(await svc.config()).toEqual({ theme: "dark" });
     expect(fn).not.toHaveBeenCalled();
   });
 
-  it("a rejecting async storage during pre-hydration is swallowed", async () => {
+  it("a rejecting async storage is a miss, not an unhandled rejection", async () => {
     const rejections: unknown[] = [];
     const onRejection = (e: unknown) => rejections.push(e);
     process.on("unhandledRejection", onRejection);
@@ -393,10 +399,8 @@ describe("defineServices — edge cases", () => {
     }
   });
 
-  it("rejects a method named prefetch at definition time", () => {
-    expect(() => defineServices({ prefetch: { fn: async () => 1, cache: "none" } } as any)).toThrow(
-      /prefetch/
-    );
+  it.each(["prefetch", "clear"])("rejects a method named %s at definition time", (name) => {
+    expect(() => defineServices({ [name]: { fn: async () => 1, cache: "none" } } as any)).toThrow(name);
   });
 
   it("does not persist an undefined result as the string 'undefined'", async () => {
@@ -431,5 +435,78 @@ describe("defineServices — edge cases", () => {
     expect(withDefault).toHaveBeenCalledTimes(1);
     expect(withRest).toHaveBeenCalledTimes(1);
     expect(required).not.toHaveBeenCalled();
+  });
+});
+
+describe("defineServices — maxAgeMs", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  /** Services whose answers are numbered, over `storage`. */
+  function counting(storage?: ReturnType<typeof makeStorage> | ReturnType<typeof makeAsyncStorage>) {
+    let calls = 0;
+    return defineServices({ rate: { fn: async () => ++calls, cache: "auto", maxAgeMs: 1000 } }, { storage });
+  }
+
+  it("asks again once the answer is too old", async () => {
+    const svc = counting();
+    expect(await svc.rate()).toBe(1);
+    vi.advanceTimersByTime(999);
+    expect(await svc.rate()).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(await svc.rate()).toBe(2);
+    expect(await svc.rate()).toBe(2);
+  });
+
+  it.each([
+    ["sync", makeStorage],
+    ["async", makeAsyncStorage],
+  ])("counts the age of an answer in %s storage from when it was given", async (_name, make) => {
+    const storage = make();
+    storage.store["pw-svc:rate"] = stored("old", Date.now() - 600);
+    const svc = counting(storage);
+    expect(await svc.rate()).toBe("old");
+    vi.advanceTimersByTime(400);
+    expect(await svc.rate()).toBe(1);
+    expect(JSON.parse(storage.store["pw-svc:rate"])).toEqual({ savedAt: Date.now(), value: 1 });
+  });
+});
+
+describe("defineServices — clear()", () => {
+  it("forgets one answer, in memory and in storage, and leaves the others", async () => {
+    const storage = makeAsyncStorage();
+    let asks = 0;
+    const fn = async (id: number) => `user ${id}, ask ${++asks}`;
+    const svc = defineServices({ getUser: { fn, cache: "auto" } }, { storage });
+    await svc.getUser(7);
+    await svc.getUser(8);
+    await svc.clear("getUser", 7);
+    expect(Object.keys(storage.store)).toEqual(["pw-svc:getUser:[8]"]);
+    expect(await svc.getUser(8)).toBe("user 8, ask 2");
+    expect(await svc.getUser(7)).toBe("user 7, ask 3");
+  });
+
+  it("does not keep the answer to a call that was under way", async () => {
+    const storage = makeStorage();
+    const answers: ((value: string) => void)[] = [];
+    const fn = vi.fn(() => new Promise<string>((resolve) => answers.push(resolve)));
+    const svc = defineServices({ getRole: { fn, cache: "auto" } }, { storage });
+    const before = svc.getRole();
+    await vi.waitFor(() => expect(fn).toHaveBeenCalledTimes(1));
+    await svc.clear("getRole");
+    const after = svc.getRole();
+    await vi.waitFor(() => expect(fn).toHaveBeenCalledTimes(2));
+    answers[1]("admin");
+    expect(await after).toBe("admin");
+    answers[0]("viewer");
+    expect(await before).toBe("viewer");
+    expect(await svc.getRole()).toBe("admin");
+    expect(JSON.parse(storage.store["pw-svc:getRole"]).value).toBe("admin");
+  });
+
+  it("rejects if the storage could not remove it", async () => {
+    const storage = { ...makeAsyncStorage(), removeItem: () => Promise.reject(new Error("storage down")) };
+    const svc = defineServices({ getRole: { fn: async () => "admin", cache: "auto" } }, { storage });
+    await expect(svc.clear("getRole")).rejects.toThrow("storage down");
   });
 });

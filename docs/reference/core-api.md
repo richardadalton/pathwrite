@@ -27,7 +27,7 @@ interface PathSnapshot<TData = PathData> { ... }
 | `progress` | `number` | Navigation progress as a fraction: `stepIndex / (stepCount - 1)`. Range `0.0` → `1.0`. `1` for a single-step path, and `1` whenever `status === "completed"`. |
 | `steps` | `StepSummary[]` | Summary of every visible step with its status. Source of truth for progress indicators. |
 | `isFirstStep` | `boolean` | `true` when `stepIndex === 0`. |
-| `isLastStep` | `boolean` | `true` when on the final step. Always `false` when a sub-path is active. |
+| `isLastStep` | `boolean` | `true` on the last step of the active path. In a sub-path, that is the sub-path, as for `isFirstStep` and `stepIndex`. For a button that says "Submit", check `nestingLevel === 0` too. |
 | `nestingLevel` | `number` | `0` for a top-level path; increments by 1 for each nested sub-path. |
 | `rootProgress` | `RootProgress \| undefined` | Progress summary of the root (top-level) path. Present only when `nestingLevel > 0`. |
 | `status` | `PathStatus` | The engine's settled state: `"idle"`, `"completed"` or `"error"`. See the status table below. |
@@ -366,7 +366,7 @@ Cancel the active path or sub-path. Only acts when no navigation is pending and 
 
 `cancel()` never asks for confirmation, even when the path has a `confirmCancel` question. To ask first, use [`confirmThenCancel`](#confirmthencancelengine-confirm).
 
-For a top-level path: clears the engine (`snapshot()` becomes `null`), emits `cancelled`, then awaits `onCancel` if defined.
+For a top-level path: clears the engine (`snapshot()` becomes `null`), emits `cancelled`, then awaits `onCancel` if defined. If `onCancel` throws, `cancel()` rejects with the error: the path is gone, so there is no `snapshot.error` to put it in.
 
 For a sub-path: a navigation that pops it and restores the parent, emitting `stateChanged` with cause `"cancel"`. It emits first with `pending: { action: "cancel", phase: "leaving" }` while the sub-path is still showing and the parent step's `onSubPathCancel` runs, then once the parent is committed. No `cancelled` or `resumed` event is emitted. If `onSubPathCancel` throws, nothing is committed: the user stays in the sub-path with `status === "error"`, and `retry()` re-issues the cancel.
 
@@ -430,7 +430,7 @@ engine.startSubPath(
 ): Promise<void>
 ```
 
-Push a sub-path on top of the current active path. The parent is paused and preserved on the stack. Throws if no path is active; dropped (like any navigation) while a navigation is pending, so it cannot be launched from inside a hook such as `onEnter`. The parent stays on screen, with `pending: { action: "startSubPath", phase: "entering" }`, until the sub-path's first `onEnter` finishes and the sub-path commits. If that `onEnter` throws, the sub-path is never pushed and the parent step shows the error. The optional `meta` object is passed back unchanged to `onSubPathComplete` and `onSubPathCancel` on the parent step.
+Push a sub-path on top of the current active path. The parent is paused and preserved on the stack. Throws if no path is active; dropped (like any navigation) while a navigation is pending, so it cannot be launched from inside a hook such as `onEnter`. Calling it while `status === "error"` clears the error, as any navigation does. The parent stays on screen, with `pending: { action: "startSubPath", phase: "entering" }`, until the sub-path's first `onEnter` finishes and the sub-path commits. If that `onEnter` throws, the sub-path is never pushed and the parent step shows the error. The optional `meta` object is passed back unchanged to `onSubPathComplete` and `onSubPathCancel` on the parent step.
 
 ---
 
@@ -440,7 +440,7 @@ Push a sub-path on top of the current active path. The parent is paused and pres
 engine.suspend(): Promise<void>
 ```
 
-Pause the path with the intent to return later. Only acts when the engine is settled (no navigation pending, and `status` is `"idle"` or `"error"`); otherwise it resolves without doing anything. It clears `snapshot.error` and any pending retry, sets `status` to `"idle"`, emits `stateChanged` with cause `"suspend"` carrying the cleared snapshot, then emits a `suspended` event (`{ type: "suspended", pathId, data }`). All other state and data are left intact — nothing is torn down.
+Pause the path with the intent to return later. Only acts when a path is active and the engine is settled (no navigation pending, and `status` is `"idle"` or `"error"`); otherwise it resolves without doing anything. It clears `snapshot.error` and any pending retry, sets `status` to `"idle"`, emits `stateChanged` with cause `"suspend"` carrying the cleared snapshot, then emits a `suspended` event (`{ type: "suspended", pathId, data }`). All other state and data are left intact — nothing is torn down.
 
 Use it for a "Leave" button of your own; the shells have none. It does not save anything. Listen for `suspended` to dismiss the UI (close the modal, navigate away); a persistence observer keeps the saved state, and `restoreOrStart()` from `@daltonr/pathwrite-store` resumes it when the user returns.
 
@@ -732,9 +732,21 @@ await confirmThenCancel(engine, (message) => window.confirm(message));
 
 If you are writing a shell, `createCancelPrompt(onChange)` holds the state behind the built-in Keep / Discard panel, and `cancelQuestionApplies(question, snapshot)` says whether to draw it. Both are exported from core.
 
+For a shell on the web, `createFocusKeeper()` keeps [keyboard focus](../developer-guide/02-adapters.md#keyboard-focus) in place as the path moves. Call `update(root, snapshot)` each time a new snapshot has been drawn, and `stop()` on unmount. `root` is the shell's element; the step's container in it must have the class `pw-shell__body`, and the button that retries `pw-shell__btn--retry`.
+
 For `restoreKey`, `nestedShellState(event, engine, path)` gives what to store in the outer path after an event, and `restoreNestedShell(path, stored)` rebuilds the engine from it.
 
 `closeUnlistedSubPaths(state, definitions)` returns `state` without any open sub-path that `definitions` does not lead to, so that `fromState()` can restore the rest. It warns in the console when it closes one. `restoreOrStart()` and `restoreNestedShell()` use it.
+
+---
+
+### `shellLabels(labels?)`
+
+```typescript
+function shellLabels(labels?: Partial<ShellLabels>): ShellLabels
+```
+
+Fills in the English text for every label that is missing or `undefined`. The shells call it on their `labels` prop; call it in a shell of your own to take the same prop. [Every label](../developer-guide/02-adapters.md#labels) is listed in the adapters guide.
 
 ---
 
@@ -744,7 +756,7 @@ For `restoreKey`, `nestedShellState(event, engine, path)` gives what to store in
 function errorPhaseMessage(phase: PendingPhase): string
 ```
 
-Converts an `error.phase` value (`PendingPhase`) from `snapshot.error` into a human-readable fallback message. Used by `PathShell` to populate the error panel when no custom message is provided.
+Converts an `error.phase` value (`PendingPhase`) from `snapshot.error` into a human-readable fallback message. `PathShell` shows it in the error panel, unless its `labels` have an `errorMessage` of their own.
 
 | Phase | Message |
 |---|---|
@@ -768,7 +780,7 @@ const message = errorPhaseMessage(snapshot.error.phase);
 function formatFieldKey(key: string): string
 ```
 
-Converts a camelCase or lowercase field key into a display label: `"firstName"` → `"First Name"`, `"email"` → `"Email"`. Used by the shells to label entries in the automatic `fieldErrors` / `fieldWarnings` summary; call it when building your own.
+Converts a camelCase or lowercase field key into a display label: `"firstName"` → `"First Name"`, `"email"` → `"Email"`. The shells use it in the automatic `fieldErrors` / `fieldWarnings` summary, unless their `labels` have a `fieldName` of their own; call it when building your own.
 
 ---
 
@@ -780,12 +792,15 @@ Converts a camelCase or lowercase field key into a display label: `"firstName"` 
 
 ```typescript
 function defineServices<T extends Record<string, (...args: any[]) => Promise<any>>>(
-  config:   { [K in keyof T]: { fn: T[K]; cache: "auto" | "none"; retry?: number } },
+  config:   { [K in keyof T]: { fn: T[K]; cache: "auto" | "none"; maxAgeMs?: number; retry?: number } },
   options?: { storage?: SyncServiceStorage | AsyncServiceStorage; keyPrefix?: string }
-): T & { prefetch(manifest?): Promise<void> }
+): T & {
+  prefetch(manifest?): Promise<void>;
+  clear(method, ...args): Promise<void>;
+}
 ```
 
-Wraps a set of async functions with caching (`cache: "auto"` memoises the first result per argument list and deduplicates concurrent calls; `"none"` always calls through), optional retry with exponential back-off, and an optional persistent cache (`localStorage`, React Native `AsyncStorage`, or anything with the same `getItem` / `setItem` / `removeItem` shape). `keyPrefix` defaults to `"pw-svc:"`. `services.prefetch()` warms every zero-argument `"auto"` method; pass a manifest to warm specific argument lists.
+Wraps a set of async functions with caching (`cache: "auto"` memoises the first result per argument list and deduplicates concurrent calls; `"none"` always calls through), optional retry with exponential back-off, and an optional persistent cache (`localStorage`, React Native `AsyncStorage`, or anything with the same `getItem` / `setItem` / `removeItem` shape). `keyPrefix` defaults to `"pw-svc:"`. `services.prefetch()` warms every zero-argument `"auto"` method; pass a manifest to warm specific argument lists. `maxAgeMs` limits how long an answer is used; without it, one in `storage` is kept until `services.clear(method, ...args)` removes it.
 
 ### `ServiceUnavailableError`
 

@@ -150,6 +150,7 @@ import type { OnboardingData } from "../onboarding.types";
         <label class="toggle">
           <input
             type="checkbox"
+            aria-label="Email Notifications"
             [checked]="data.notifications !== false"
             (change)="path.setData('notifications', $any($event.target).checked)"
           />

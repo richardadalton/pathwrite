@@ -43,14 +43,14 @@ When the user clicks Next on the eligibility step:
 4. If it resolves `{ allowed: false, reason }`, the engine sets `blockingError` to the reason, clears `pending`, and stays on the current step.
 5. If it throws, nothing commits: the user stays on the eligibility step and `status` becomes `"error"` (covered below).
 
-The `loadingLabel` prop on `PathShell` controls what the Next button shows while a navigation is pending:
+The `loading` label on `PathShell` controls what the Next button shows while a navigation is pending:
 
 ```tsx
 <PathShell
   path={applicationPath}
   initialData={initialData}
   onComplete={handleComplete}
-  loadingLabel="Checking eligibility…"
+  labels={{ loading: "Checking eligibility…" }}
   steps={{
     "application:personal-details":  <PersonalDetailsStep />,
     "application:eligibility-check": <EligibilityStep />,
@@ -134,7 +134,7 @@ Inputs do not need to be disabled. `setData()` is allowed while a navigation is 
 
 The final step is the exception. `onComplete` gets the data as it was when the last `next()` began, so an edit made while the path is completing is not submitted, and the completed path does not show it. If your last step has a slow guard or `onComplete`, disable its inputs while `pending !== null`. [Overlapping calls](../reference/core-api.md#overlapping-calls) lists what every call does while a navigation is in flight.
 
-The `PathShell` handles all of this automatically. It disables its buttons while `pending !== null`, and when `loadingLabel` is provided it shows that label on the Next button for the same duration.
+The `PathShell` handles all of this automatically. It disables its buttons while `pending !== null`, and when a `loading` label is provided it shows that label on the Next button for the same duration.
 
 To wait for the engine to settle (in tests, on the server, or before reading state for persistence), use `await engine.settled()`. It resolves with the snapshot once `pending` is `null`, and resolves immediately if nothing is in flight.
 

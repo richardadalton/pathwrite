@@ -38,7 +38,7 @@ export function FeaturesDemo({ onBack }: Props) {
           ref={shellRef}
           path={mainPath}
           initialData={INITIAL_DATA}
-          completeLabel="Finish ✓"
+          labels={{ complete: "Finish ✓" }}
           validationDisplay="inline"
           hideCancel
           onComplete={() => shellRef.current?.restart()}

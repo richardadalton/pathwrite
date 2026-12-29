@@ -93,8 +93,7 @@
     <pw-shell
       [path]="addressPath"
       [initialData]="initialData"
-      completeLabel="Save Address"
-      cancelLabel="Cancel"
+      [labels]="{ complete: 'Save Address' }"
       validationDisplay="inline"
       (complete)="onComplete($event)"
       (cancel)="onCancel()"

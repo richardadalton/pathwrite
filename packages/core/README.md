@@ -93,7 +93,7 @@ Returned by `engine.snapshot()`. All properties are read-only.
 | `canMoveNext` | `boolean` | Evaluated result of the current step's `canMoveNext` guard. |
 | `canMovePrevious` | `boolean` | Evaluated result of the current step's `canMovePrevious` guard. |
 | `isFirstStep` | `boolean` | `true` when `stepIndex === 0`. |
-| `isLastStep` | `boolean` | `true` when on the final step of a top-level path (always `false` inside a sub-path). |
+| `isLastStep` | `boolean` | `true` on the last step of the active path, which is the sub-path when one is open. |
 | `status` | `PathStatus` | The settled state: `"idle"` (on a step), `"completed"` (path finished, engine still active with `stayOnFinal`) or `"error"` (a navigation failed and committed nothing). |
 | `pending` | `{ action; phase } \| null` | The navigation in flight, or `null` when settled. `phase` is `"validating"`, `"leaving"`, `"entering"` or `"completing"`. Every other field shows the last committed state until the navigation commits. Disable navigation while `pending !== null`. |
 | `blockingError` | `string \| null` | Reason string from a guard that returned `{ allowed: false, reason }`; `null` when there is none. |

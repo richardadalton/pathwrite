@@ -103,14 +103,8 @@ Step content is supplied through the `steps` prop: a record of Svelte components
 | `progressLayout` | `"merged" \| "split" \| "rootOnly" \| "activeOnly"` | `"merged"` | How the root and sub-path progress bars are arranged while a sub-path is active. |
 | `hideProgress` | `boolean` | `false` | Hide the progress indicator. Also hidden automatically for single-step paths. |
 | `hideFooter` | `boolean` | `false` | Hide the footer (navigation buttons). The error panel is still shown on async failure. |
-| `backLabel` | `string` | `"Previous"` | Previous button label. |
-| `nextLabel` | `string` | `"Next"` | Next button label. |
-| `completeLabel` | `string` | `"Complete"` | Complete button label (last step). |
-| `loadingLabel` | `string` | `undefined` | Label for the Next/Complete button while an async operation is in progress. When unset, the button keeps its label and shows a CSS spinner. |
-| `cancelLabel` | `string` | `"Cancel"` | Cancel button label. |
+| `labels` | `Partial<ShellLabels>` | English | The shell's own texts, for wording or translation: `{ next: "Continue", cancel: "Exit" }`. Any you leave out stay in English. See [every label](https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/02-adapters.md#labels). |
 | `confirm` | `(message: string, snapshot: PathSnapshot) => boolean \| Promise<boolean>` | — | Your own dialog for a path with a [`confirmCancel`](https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/02-adapters.md#confirming-a-cancel) question, in place of the shell's Keep / Discard panel. Only `true` cancels. |
-| `keepLabel` | `string` | `"Keep"` | Label for the button that keeps the path, in that panel. |
-| `discardLabel` | `string` | `"Discard"` | Label for the button that cancels it, in that panel. |
 | `hideCancel` | `boolean` | `false` | Hide the Cancel button. |
 | `validateWhen` | `boolean` | `false` | While `true` (including already at mount), the shell's summary and its steps show errors before the user attempts Next; step components read `usePathContext().showErrors`. Bind to the outer snapshot's `hasAttemptedNext` when this shell is nested inside a step of an outer shell. It does not change the engine. |
 | `restoreKey` | `string` | — | Keep this shell's state in the nearest outer `PathShell`'s data under this key, as `{ data, serializedState }` (`RestoreKeyValue`), updated on every change. On remount the shell restores from `serializedState`: same step, data and attempted state, and no `onEnter` / `onLeave` re-runs. An open sub-path is reopened too, if the path lists it in `subPaths`. The outer path reads inner values from `data[restoreKey].data`. Without usable stored state (none yet, a value written before 0.13, or a definition the state no longer fits), the shell starts afresh from `initialData`. No-op on a shell with no outer `PathShell`. |
@@ -138,7 +132,7 @@ You can also replace the built-in header and footer with custom snippets:
   {#snippet footer(snap, actions)}
     <button onclick={actions.previous} disabled={snap.isFirstStep}>Back</button>
     <button onclick={actions.next} disabled={snap.pending !== null}>
-      {snap.isLastStep ? "Submit" : "Continue"}
+      {snap.isLastStep && snap.nestingLevel === 0 ? "Submit" : "Continue"}
     </button>
   {/snippet}
 </PathShell>

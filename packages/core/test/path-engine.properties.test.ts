@@ -99,7 +99,7 @@ describe("PathEngine (property) — navigation invariants", () => {
     );
   });
 
-  it("isLastStep ↔ stepIndex === stepCount - 1 at the top level", async () => {
+  it("isLastStep ↔ stepIndex === stepCount - 1", async () => {
     await fc.assert(
       fc.asyncProperty(arbPlainPath, arbActions, async (path, actions) => {
         const engine = new PathEngine();
@@ -110,7 +110,7 @@ describe("PathEngine (property) — navigation invariants", () => {
           else await engine.previous();
           const snap = engine.snapshot();
           if (snap) {
-            expect(snap.isLastStep).toBe(snap.stepIndex === snap.stepCount - 1 && snap.nestingLevel === 0);
+            expect(snap.isLastStep).toBe(snap.stepIndex === snap.stepCount - 1);
           }
         }
       })

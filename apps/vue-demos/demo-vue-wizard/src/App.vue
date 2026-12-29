@@ -35,8 +35,7 @@ function handleCancel() {
       v-if="!isCancelled"
       :path="onboardingPath"
       :initial-data="INITIAL_DATA"
-      complete-label="Complete Onboarding"
-      cancel-label="Cancel"
+      :labels="{ complete: 'Complete Onboarding' }"
       validation-display="inline"
       @cancel="handleCancel"
     >

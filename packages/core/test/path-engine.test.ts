@@ -233,7 +233,7 @@ describe("PathEngine — snapshot", () => {
     expect(engine.snapshot()?.isFirstStep).toBe(false);
   });
 
-  it("isLastStep is true only on the last step of a top-level path", async () => {
+  it("isLastStep is true only on the last step", async () => {
     const engine = new PathEngine();
     await engine.start(twoStepPath());
     expect(engine.snapshot()?.isLastStep).toBe(false);
@@ -241,12 +241,13 @@ describe("PathEngine — snapshot", () => {
     expect(engine.snapshot()?.isLastStep).toBe(true);
   });
 
-  it("isLastStep is false on the last step of a sub-path", async () => {
+  it("isFirstStep and isLastStep are about the sub-path when one is open", async () => {
     const engine = new PathEngine();
     await engine.start(twoStepPath("parent"));
     await engine.startSubPath(twoStepPath("sub"));
+    expect(engine.snapshot()).toMatchObject({ isFirstStep: true, isLastStep: false });
     await engine.next();
-    expect(engine.snapshot()?.isLastStep).toBe(false);
+    expect(engine.snapshot()).toMatchObject({ isFirstStep: false, isLastStep: true, nestingLevel: 1 });
   });
 
   it("nestingLevel is 0 for a top-level path and increments per nesting level", async () => {
@@ -5255,12 +5256,24 @@ describe("PathEngine — suspend() only acts on a settled engine", () => {
     expect(engine.snapshot()?.stepId).toBe("b");
   });
 
-  it("still emits suspended when no path is active (the engine is idle)", async () => {
+  it("does nothing when no path is active", async () => {
     const engine = new PathEngine();
     const events: PathEvent[] = [];
     engine.subscribe((e) => events.push(e));
     await engine.suspend();
-    expect(events.filter((e) => e.type === "suspended")).toHaveLength(1);
+    expect(events).toEqual([]);
+  });
+
+  it("startSubPath() after a failed navigation clears the error and goes ahead, as every move does", async () => {
+    const engine = new PathEngine();
+    const onLeave = () => {
+      throw new Error("boom");
+    };
+    await engine.start({ id: "p", steps: [{ id: "a", onLeave }, { id: "b" }] });
+    await engine.next();
+    expect(engine.snapshot()?.status).toBe("error");
+    await engine.startSubPath({ id: "sub", steps: [{ id: "s" }] });
+    expect(engine.snapshot()).toMatchObject({ pathId: "sub", stepId: "s", status: "idle", error: null });
   });
 
   it("suspends from error: announces the cleared snapshot with stateChanged before suspended", async () => {

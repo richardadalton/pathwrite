@@ -46,8 +46,7 @@
     <pw-shell
       [path]="contactFormPath"
       [initialData]="{ name: '', email: '', subject: '', message: '' }"
-      completeLabel="Send Message"
-      cancelLabel="Discard"
+      [labels]="{ complete: 'Send Message', cancel: 'Discard' }"
       validationDisplay="inline"
       (complete)="onSubmit($event)"
       (cancel)="onCancel()"

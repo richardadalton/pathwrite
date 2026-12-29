@@ -73,8 +73,7 @@
     <pw-shell
       [path]="approvalWorkflowPath"
       [initialData]="initialData"
-      completeLabel="Finalise"
-      cancelLabel="Cancel"
+      [labels]="{ complete: 'Finalise' }"
       validationDisplay="inline"
       (complete)="onComplete($event)"
       (cancel)="onCancel()"

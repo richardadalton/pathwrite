@@ -98,8 +98,7 @@ function startOver() {
       v-else
       :path="addressPath"
       :initial-data="INITIAL_DATA"
-      complete-label="Save Address"
-      cancel-label="Cancel"
+      :labels="{ complete: 'Save Address' }"
       validation-display="inline"
       @complete="handleComplete"
       @cancel="handleCancel"

@@ -39,7 +39,7 @@ const slots = [...new Set(describedSteps(claim))];
     <PathShell
       v-else
       :path="claim"
-      complete-label="Submit claim"
+      :labels="{ complete: 'Submit claim' }"
       validation-display="inline"
       @complete="outcome = 'submitted'"
       @cancel="outcome = 'cancelled'"

@@ -31,8 +31,8 @@ import {
   PathSnapshot,
   ProgressLayout,
   RootProgress,
-  formatFieldKey,
-  errorPhaseMessage,
+  shellLabels,
+  type ShellLabels,
   CancelQuestion,
   cancelQuestionApplies,
   confirmThenCancel,
@@ -377,16 +377,8 @@ export interface PathShellProps {
   onCancel?: (data: PathData) => void;
   /** Called for every engine event. */
   onEvent?: (event: PathEvent) => void;
-  /** Label for the Previous button. Defaults to "Previous". */
-  backLabel?: string;
-  /** Label for the Next button. Defaults to "Next". */
-  nextLabel?: string;
-  /** Label for the Complete button (last step). Defaults to "Complete". */
-  completeLabel?: string;
-  /** Label shown on the Next/Complete button while an async operation is in progress. When undefined, an ActivityIndicator spinner is shown instead. */
-  loadingLabel?: string;
-  /** Label for the Cancel button. Defaults to "Cancel". */
-  cancelLabel?: string;
+  /** Texts to use instead of the shell's own, for wording or translation. See {@link ShellLabels}. */
+  labels?: Partial<ShellLabels>;
   /**
    * How to ask before the Cancel button cancels a path that has a
    * `confirmCancel` question. Only `true` cancels. By default the shell asks
@@ -394,10 +386,6 @@ export interface PathShellProps {
    * own. Not used for a `cancel` you call yourself.
    */
   confirm?: (message: string, snapshot: PathSnapshot) => boolean | Promise<boolean>;
-  /** Label for the button that keeps the path, in the panel that asks a `confirmCancel` question. Defaults to "Keep". */
-  keepLabel?: string;
-  /** Label for the button that cancels the path, in the same panel. Defaults to "Discard". */
-  discardLabel?: string;
   /** If true, hide the Cancel button. */
   hideCancel?: boolean;
   /** If true, hide the progress dots. Also hidden automatically when the path has only one step. */
@@ -460,14 +448,6 @@ export interface PathShellProps {
 }
 
 /**
- * A screen-reader label for one progress dot. Rendered, these are just circled
- * numbers and a tick; announced without a label they are a row of loose digits
- * with no indication of where the user is.
- */
-const stepDotLabel = (index: number, total: number, status: string): string =>
-  `Step ${index + 1} of ${total}, ${status}`;
-
-/**
  * Default UI shell for React Native. Renders a progress dot indicator,
  * step content, and navigation buttons.
  *
@@ -494,14 +474,8 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     onComplete,
     onCancel,
     onEvent,
-    backLabel = "Previous",
-    nextLabel = "Next",
-    completeLabel = "Complete",
-    loadingLabel,
-    cancelLabel = "Cancel",
+    labels,
     confirm,
-    keepLabel = "Keep",
-    discardLabel = "Discard",
     hideCancel = false,
     hideProgress = false,
     progressLayout = "merged",
@@ -532,6 +506,8 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   // mount or arriving later — always takes precedence and is adopted by usePath.
   const [ownEngine] = useState(() => restoredEngine ?? new PathEngine());
   const engine = externalEngine ?? ownEngine;
+
+  const text = shellLabels(labels);
 
   const pathReturn = usePath({
     engine,
@@ -578,7 +554,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   const errorPhase = snapshot?.error?.phase;
   const announcement =
     asking?.message ??
-    (errorMessage !== null && errorPhase ? `${errorPhaseMessage(errorPhase)} ${errorMessage}`.trim() : null);
+    (errorMessage !== null && errorPhase ? `${text.errorMessage(errorPhase)} ${errorMessage}`.trim() : null);
   useEffect(() => {
     if (announcement && Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(announcement);
   }, [announcement]);
@@ -617,15 +593,15 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
       <PathContext.Provider value={contextValue}>
         <View style={[styles.shell, style]}>
           <View style={styles.emptyState}>
-            <Text style={styles.emptyText}>No active path.</Text>
+            <Text style={styles.emptyText}>{text.noActivePath}</Text>
             {!autoStart && (
               <Pressable
                 style={styles.btnPrimary}
                 onPress={() => start(pathDef, initialData)}
                 accessibilityRole="button"
-                accessibilityLabel="Start"
+                accessibilityLabel={text.start}
               >
-                <Text style={styles.btnPrimaryText}>Start</Text>
+                <Text style={styles.btnPrimaryText}>{text.start}</Text>
               </Pressable>
             )}
           </View>
@@ -653,7 +629,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
             // accessibility element; a plain View's label is ignored and its
             // child ("1") is read instead.
             accessible
-            accessibilityLabel={stepDotLabel(i, snap.steps.length, step.status)}
+            accessibilityLabel={text.step(i + 1, snap.steps.length, step.status)}
           >
             <Text style={[styles.dotLabel, step.status === "upcoming" && styles.dotLabelUpcoming]}>
               {step.status === "completed" ? "✓" : String(i + 1)}
@@ -675,7 +651,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
           now: Math.round(snap.progress * 100),
           min: 0,
           max: 100,
-          text: `Step ${snap.stepIndex + 1} of ${snap.stepCount}`,
+          text: text.step(snap.stepIndex + 1, snap.stepCount),
         }}
       >
         <View style={[styles.trackFill, { width: `${snap.progress * 100}%` }]} />
@@ -696,7 +672,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
               step.status === "current" && styles.dotCurrent,
             ]}
             accessible
-            accessibilityLabel={stepDotLabel(i, root.steps.length, step.status)}
+            accessibilityLabel={text.step(i + 1, root.steps.length, step.status)}
           >
             <Text style={[styles.dotLabel, step.status === "upcoming" && styles.dotLabelUpcoming]}>
               {step.status === "completed" ? "✓" : String(i + 1)}
@@ -717,14 +693,14 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
           {!effectiveHideProgress && snapshot.stepCount > 1 && renderDots(snapshot)}
           {completionContent ?? (
             <View style={styles.completionPanel}>
-              <Text style={styles.completionMessage}>All done.</Text>
+              <Text style={styles.completionMessage}>{text.allDone}</Text>
               <Pressable
                 style={styles.btnPrimary}
                 onPress={() => restart()}
                 accessibilityRole="button"
-                accessibilityLabel="Start over"
+                accessibilityLabel={text.startOver}
               >
-                <Text style={styles.btnPrimaryText}>Start over</Text>
+                <Text style={styles.btnPrimaryText}>{text.startOver}</Text>
               </Pressable>
             </View>
           )}
@@ -787,7 +763,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
           >
             {Object.entries(snapshot.fieldErrors).map(([key, msg]) => (
               <Text key={key} style={styles.validationItem}>
-                {key !== "_" && <Text style={styles.validationLabel}>{formatFieldKey(key)}: </Text>}
+                {key !== "_" && <Text style={styles.validationLabel}>{text.fieldName(key)}: </Text>}
                 {msg}
               </Text>
             ))}
@@ -799,7 +775,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
           <View style={styles.warnings} testID="pw-warnings" accessibilityLiveRegion="polite">
             {Object.entries(snapshot.fieldWarnings).map(([key, msg]) => (
               <Text key={key} style={styles.warningItem}>
-                {key !== "_" && <Text style={styles.warningLabel}>{formatFieldKey(key)}: </Text>}
+                {key !== "_" && <Text style={styles.warningLabel}>{text.fieldName(key)}: </Text>}
                 {msg}
               </Text>
             ))}
@@ -830,11 +806,9 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
                 accessibilityLiveRegion="assertive"
                 accessibilityRole="alert"
               >
-                <Text style={styles.errorTitle}>
-                  {escalated ? "Still having trouble." : "Something went wrong."}
-                </Text>
+                <Text style={styles.errorTitle}>{escalated ? text.errorTitleRepeated : text.errorTitle}</Text>
                 <Text style={styles.errorMessage}>
-                  {errorPhaseMessage(err.phase)}
+                  {text.errorMessage(err.phase)}
                   {err.message ? ` ${err.message}` : ""}
                 </Text>
                 <View style={styles.errorActions}>
@@ -842,9 +816,9 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
                     style={[styles.btn, styles.btnRetry]}
                     onPress={retry}
                     accessibilityRole="button"
-                    accessibilityLabel="Try again"
+                    accessibilityLabel={text.retry}
                   >
-                    <Text style={styles.btnPrimaryText}>Try again</Text>
+                    <Text style={styles.btnPrimaryText}>{text.retry}</Text>
                   </Pressable>
                 </View>
               </View>
@@ -866,19 +840,19 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
                   style={[styles.btn, styles.btnBack]}
                   onPress={() => prompt.answer(false)}
                   accessibilityRole="button"
-                  accessibilityLabel={keepLabel}
+                  accessibilityLabel={text.keep}
                 >
-                  <Text style={styles.btnBackText}>{keepLabel}</Text>
+                  <Text style={styles.btnBackText}>{text.keep}</Text>
                 </Pressable>
                 <Pressable
                   style={[styles.btn, styles.btnRetry, snapshot.pending !== null && styles.btnDisabled]}
                   onPress={() => prompt.answer(true)}
                   disabled={snapshot.pending !== null}
                   accessibilityRole="button"
-                  accessibilityLabel={discardLabel}
+                  accessibilityLabel={text.discard}
                   accessibilityState={{ disabled: snapshot.pending !== null }}
                 >
-                  <Text style={styles.btnPrimaryText}>{discardLabel}</Text>
+                  <Text style={styles.btnPrimaryText}>{text.discard}</Text>
                 </Pressable>
               </View>
             </View>
@@ -891,10 +865,10 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
                     onPress={pressCancel}
                     disabled={snapshot.pending !== null}
                     accessibilityRole="button"
-                    accessibilityLabel={cancelLabel}
+                    accessibilityLabel={text.cancel}
                     accessibilityState={{ disabled: snapshot.pending !== null }}
                   >
-                    <Text style={styles.btnCancelText}>{cancelLabel}</Text>
+                    <Text style={styles.btnCancelText}>{text.cancel}</Text>
                   </Pressable>
                 )}
                 {!isFormMode && !snapshot.isFirstStep && (
@@ -907,12 +881,12 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
                     onPress={previous}
                     disabled={snapshot.pending !== null || !snapshot.canMovePrevious}
                     accessibilityRole="button"
-                    accessibilityLabel={backLabel}
+                    accessibilityLabel={text.back}
                     accessibilityState={{
                       disabled: snapshot.pending !== null || !snapshot.canMovePrevious,
                     }}
                   >
-                    <Text style={styles.btnBackText}>← {backLabel}</Text>
+                    <Text style={styles.btnBackText}>← {text.back}</Text>
                   </Pressable>
                 )}
               </View>
@@ -923,10 +897,10 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
                     onPress={pressCancel}
                     disabled={snapshot.pending !== null}
                     accessibilityRole="button"
-                    accessibilityLabel={cancelLabel}
+                    accessibilityLabel={text.cancel}
                     accessibilityState={{ disabled: snapshot.pending !== null }}
                   >
-                    <Text style={styles.btnCancelText}>{cancelLabel}</Text>
+                    <Text style={styles.btnCancelText}>{text.cancel}</Text>
                   </Pressable>
                 )}
                 {/* Next stays pressable when the guard would block: next() marks
@@ -942,23 +916,23 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
                   // announce. `busy` is what makes a screen reader say so.
                   accessibilityLabel={
                     snapshot.pending !== null
-                      ? (loadingLabel ?? "Working, please wait")
-                      : snapshot.isLastStep
-                        ? completeLabel
-                        : nextLabel
+                      ? (text.loading ?? text.working)
+                      : snapshot.isLastStep && snapshot.nestingLevel === 0
+                        ? text.complete
+                        : text.next
                   }
                   accessibilityState={{
                     disabled: snapshot.pending !== null,
                     busy: snapshot.pending !== null,
                   }}
                 >
-                  {snapshot.pending !== null && loadingLabel ? (
-                    <Text style={styles.btnPrimaryText}>{loadingLabel}</Text>
+                  {snapshot.pending !== null && text.loading ? (
+                    <Text style={styles.btnPrimaryText}>{text.loading}</Text>
                   ) : snapshot.pending !== null ? (
                     <ActivityIndicator size="small" color="#ffffff" />
                   ) : (
                     <Text style={styles.btnPrimaryText}>
-                      {snapshot.isLastStep ? completeLabel : `${nextLabel} →`}
+                      {snapshot.isLastStep && snapshot.nestingLevel === 0 ? text.complete : `${text.next} →`}
                     </Text>
                   )}
                 </Pressable>
@@ -1213,6 +1187,7 @@ export type {
   RootProgress,
   SerializedPathState,
   RestoreKeyValue,
+  ShellLabels,
   StepChoice,
   StepStatus,
 } from "@daltonr/pathwrite-core";

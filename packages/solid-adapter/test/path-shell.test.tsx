@@ -142,7 +142,7 @@ describe("PathShell (Solid) — rendering", () => {
   });
 
   it("applies custom nextLabel", async () => {
-    mountShell({ nextLabel: "Continue" });
+    mountShell({ labels: { next: "Continue" } });
     await tick();
     expect(container.querySelector(".pw-shell__btn--next")?.textContent).toBe("Continue");
   });
@@ -876,16 +876,14 @@ describe("PathShell (Solid) — restoreKey remount fidelity", () => {
       () => (
         <PathShell
           path={outer}
-          nextLabel="OuterNext"
-          backLabel="OuterBack"
+          labels={{ next: "OuterNext", back: "OuterBack" }}
           steps={{
             "outer:host": () => (
               <PathShell
                 path={inner}
                 restoreKey="inner"
                 validationDisplay="summary"
-                nextLabel="InnerNext"
-                completeLabel="InnerComplete"
+                labels={{ next: "InnerNext", complete: "InnerComplete" }}
                 steps={{
                   "inner:inner-a": () => <div>Inner Content A</div>,
                   "inner:inner-b": () => <div>Inner Content B</div>,
@@ -943,7 +941,7 @@ describe("PathShell (Solid) — restoreKey remount fidelity", () => {
           path={twoTabs}
           restoreKey="inner"
           initialData={{ city: "Fresh" }}
-          nextLabel="InnerNext"
+          labels={{ next: "InnerNext" }}
           steps={{ "inner:inner-a": () => <InnerA />, "inner:inner-b": () => <div>Inner Content B</div> }}
         />
       );
@@ -1148,15 +1146,14 @@ describe("PathShell (Solid) — restoreKey with a sub-path", () => {
       () => (
         <PathShell
           path={outer}
-          nextLabel="OuterNext"
-          backLabel="OuterBack"
+          labels={{ next: "OuterNext", back: "OuterBack" }}
           steps={{
             "outer:host": () => (
               <PathShell
                 path={details}
                 restoreKey="details"
                 initialData={{ name: "Ted" }}
-                nextLabel="InnerNext"
+                labels={{ next: "InnerNext" }}
                 steps={{ "details:form": () => <Details />, "product:sku": () => <Product /> }}
               />
             ),

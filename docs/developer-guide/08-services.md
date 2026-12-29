@@ -192,12 +192,14 @@ export const hiringServices = defineServices(
 );
 ```
 
-`defineServices` accepts a config map where each entry declares the underlying function and two options:
+`defineServices` accepts a config map where each entry declares the underlying function and its options:
 
 **`cache`** controls whether the result is stored after the first successful call.
 
 - `"auto"` — the result is cached after the first call. Subsequent calls with the same serialised arguments are served from memory without hitting the network. Two concurrent calls for the same arguments are deduplicated into a single in-flight request; the second caller waits on the same promise. This is the right choice for any read-only reference data that is stable for the session.
 - `"none"` — the function is always called through. No caching, no deduplication. Use this for write operations like `submitApplication`, where side effects must not be swallowed or replayed.
+
+**`maxAgeMs`** limits how long a cached answer is used. After that, the function is called again. Without it, an answer in `storage` is used for good, on every later visit too, so set it for anything that can change.
 
 **`retry`** sets the number of additional attempts on failure. Retries use exponential back-off starting at 200 ms. When all attempts are exhausted, `defineServices` throws a `ServiceUnavailableError`. If that error propagates out of a guard, the engine catches it and moves to the `"error"` status, surfacing a retry UI to the user.
 
@@ -210,6 +212,15 @@ import { ServiceUnavailableError } from "@daltonr/pathwrite-core";
 ```
 
 You do not need to catch `ServiceUnavailableError` inside your guards. The engine's error recovery mechanism handles it. The user sees the shell's built-in error panel — "Something went wrong. Try again" — and clicking the button re-runs the guard from the top.
+
+### Clearing an answer
+
+When you know an answer is out of date, for example because the user has just changed it, clear it. The next call runs the function again:
+
+```typescript
+await hiringServices.clear("getRoles");
+await hiringServices.clear("checkEligibility", "emp-7"); // only the answer for this argument
+```
 
 ### Prefetching
 

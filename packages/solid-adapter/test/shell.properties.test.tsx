@@ -30,7 +30,9 @@ function solidShellDriver(): ShellDriver {
       setEngine = (e) => set(() => e);
       const steps = Object.fromEntries(keys.map((k) => [k, () => <div {...{ [STEP_ATTR]: k }}>{k}</div>]));
       dispose = render(
-        () => <PathShell path={path} engine={current()} autoStart={false} steps={steps} {...SHELL_LABELS} />,
+        () => (
+          <PathShell path={path} engine={current()} autoStart={false} steps={steps} labels={SHELL_LABELS} />
+        ),
         container
       );
     },

@@ -30,7 +30,8 @@ const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 function reactShellDriver(): ShellDriver {
   let view: RenderResult | null = null;
   let props: { path: PathDefinition; engine: PathEngine; steps: Record<string, unknown> } | null = null;
-  const element = () => createElement(PathShell, { ...props!, ...SHELL_LABELS, autoStart: false } as never);
+  const element = () =>
+    createElement(PathShell, { ...props!, labels: SHELL_LABELS, autoStart: false } as never);
   return {
     async mount(engine, path, keys) {
       const steps = Object.fromEntries(keys.map((k) => [k, createElement("div", { [STEP_ATTR]: k }, k)]));

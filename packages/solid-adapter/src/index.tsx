@@ -22,12 +22,13 @@ import {
   PathSnapshot,
   ProgressLayout,
   RootProgress,
-  formatFieldKey,
-  errorPhaseMessage,
+  shellLabels,
+  type ShellLabels,
   type CancelQuestion,
   cancelQuestionApplies,
   confirmThenCancel,
   createCancelPrompt,
+  createFocusKeeper,
   nestedShellState,
   restoreNestedShell,
 } from "@daltonr/pathwrite-core";
@@ -306,11 +307,8 @@ export interface PathShellProps {
   onEvent?: (event: PathEvent) => void;
   renderHeader?: (snapshot: PathSnapshot) => ReturnType<Component>;
   renderFooter?: (snapshot: PathSnapshot, actions: PathShellActions) => ReturnType<Component>;
-  backLabel?: string;
-  nextLabel?: string;
-  completeLabel?: string;
-  loadingLabel?: string;
-  cancelLabel?: string;
+  /** Texts to use instead of the shell's own, for wording or translation. See {@link ShellLabels}. */
+  labels?: Partial<ShellLabels>;
   /**
    * How to ask before the Cancel button cancels a path that has a
    * `confirmCancel` question. Only `true` cancels. By default the shell asks
@@ -318,10 +316,6 @@ export interface PathShellProps {
    * own. Not used for a `cancel` you call yourself.
    */
   confirm?: (message: string, snapshot: PathSnapshot) => boolean | Promise<boolean>;
-  /** Label for the button that keeps the path, in the panel that asks a `confirmCancel` question. Defaults to "Keep". */
-  keepLabel?: string;
-  /** Label for the button that cancels the path, in the same panel. Defaults to "Discard". */
-  discardLabel?: string;
   hideCancel?: boolean;
   hideProgress?: boolean;
   /** If true, hide the footer (navigation buttons). The error panel is still shown on async failure regardless of this prop. */
@@ -452,6 +446,11 @@ export const PathShell: Component<PathShellProps> = (props) => {
     const q = question();
     return cancelQuestionApplies(q, snapshot()) ? q : null;
   });
+  // A move disables or replaces the button that was pressed, which loses focus.
+  let root: HTMLDivElement | undefined;
+  const focusKeeper = createFocusKeeper();
+  createEffect(() => focusKeeper.update(root, snapshot()));
+  onCleanup(focusKeeper.stop);
   // The app's own cancels stay direct; only the shell's Cancel buttons ask.
   const pressCancel = () => void confirmThenCancel(currentEngine(), props.confirm ?? prompt.ask);
   // After Keep, focus goes back to the Cancel button that asked.
@@ -463,6 +462,7 @@ export const PathShell: Component<PathShellProps> = (props) => {
 
   // Convenience — non-null snapshot, only valid inside <Show when={snapshot()}>
   const snap = () => snapshot()!;
+  const text = createMemo(() => shellLabels(props.labels));
 
   const shellClass = () => {
     const base = "pw-shell";
@@ -555,23 +555,23 @@ export const PathShell: Component<PathShellProps> = (props) => {
       <Show
         when={snapshot()}
         fallback={
-          <div class="pw-shell">
+          <div class="pw-shell" ref={(el) => (root = el)}>
             <div class="pw-shell__empty">
-              <p>No active path.</p>
+              <p>{text().noActivePath}</p>
               <Show when={props.autoStart === false}>
                 <button
                   type="button"
                   class="pw-shell__start-btn"
                   onClick={() => start(props.path, props.initialData ?? {})}
                 >
-                  Start
+                  {text().start}
                 </button>
               </Show>
             </div>
           </div>
         }
       >
-        <div class={shellClass()}>
+        <div class={shellClass()} ref={(el) => (root = el)}>
           {/* Root progress — persistent top-level bar visible during sub-paths */}
           <Show when={showRoot()}>
             <SolidRootProgress root={snap().rootProgress!} />
@@ -587,9 +587,9 @@ export const PathShell: Component<PathShellProps> = (props) => {
                 props.completionContent(snap())
               ) : (
                 <div class="pw-shell__completion">
-                  <p class="pw-shell__completion-message">All done.</p>
+                  <p class="pw-shell__completion-message">{text().allDone}</p>
                   <button type="button" class="pw-shell__completion-restart" onClick={() => restart()}>
-                    Start over
+                    {text().startOver}
                   </button>
                 </div>
               )}
@@ -597,7 +597,7 @@ export const PathShell: Component<PathShellProps> = (props) => {
           </Show>
           {/* Body — step content (hidden when completed) */}
           <Show when={snap().status !== "completed"}>
-            <div class="pw-shell__body">
+            <div class="pw-shell__body" role="group" aria-label={snap().stepTitle}>
               <StepContent />
             </div>
             {/* Validation messages */}
@@ -610,7 +610,7 @@ export const PathShell: Component<PathShellProps> = (props) => {
                     {(key) => (
                       <li class="pw-shell__validation-item">
                         <Show when={key !== "_"}>
-                          <span class="pw-shell__validation-label">{formatFieldKey(key)}</span>
+                          <span class="pw-shell__validation-label">{text().fieldName(key)}</span>
                         </Show>
                         {snap().fieldErrors[key]}
                       </li>
@@ -630,7 +630,7 @@ export const PathShell: Component<PathShellProps> = (props) => {
                       {(key) => (
                         <li class="pw-shell__warnings-item">
                           <Show when={key !== "_"}>
-                            <span class="pw-shell__warnings-label">{formatFieldKey(key)}</span>
+                            <span class="pw-shell__warnings-label">{text().fieldName(key)}</span>
                           </Show>
                           {snap().fieldWarnings[key]}
                         </li>
@@ -660,11 +660,7 @@ export const PathShell: Component<PathShellProps> = (props) => {
                         <SolidFooter
                           snapshot={snap()}
                           actions={actions}
-                          backLabel={props.backLabel ?? "Previous"}
-                          nextLabel={props.nextLabel ?? "Next"}
-                          completeLabel={props.completeLabel ?? "Complete"}
-                          loadingLabel={props.loadingLabel}
-                          cancelLabel={props.cancelLabel ?? "Cancel"}
+                          text={text()}
                           hideCancel={props.hideCancel ?? false}
                           layout={resolvedFooterLayout()}
                           onCancel={pressCancel}
@@ -675,8 +671,7 @@ export const PathShell: Component<PathShellProps> = (props) => {
                       <SolidConfirmPanel
                         message={asking()!.message}
                         busy={snap().pending !== null}
-                        keepLabel={props.keepLabel ?? "Keep"}
-                        discardLabel={props.discardLabel ?? "Discard"}
+                        text={text()}
                         onKeep={keep}
                         onDiscard={() => prompt.answer(true)}
                       />
@@ -685,7 +680,7 @@ export const PathShell: Component<PathShellProps> = (props) => {
                 </Show>
               }
             >
-              <SolidErrorPanel snapshot={snap()} actions={actions} />
+              <SolidErrorPanel snapshot={snap()} actions={actions} text={text()} />
             </Show>
           </Show>
           {/* end status !== completed */}
@@ -755,11 +750,11 @@ function SolidHeader(props: { snapshot: PathSnapshot }) {
 // Error panel
 // ---------------------------------------------------------------------------
 
-function SolidErrorPanel(props: { snapshot: PathSnapshot; actions: PathShellActions }) {
+function SolidErrorPanel(props: { snapshot: PathSnapshot; actions: PathShellActions; text: ShellLabels }) {
   const error = () => props.snapshot.error!;
   const escalated = () => error().retryCount >= 2;
-  const title = () => (escalated() ? "Still having trouble." : "Something went wrong.");
-  const phaseMsg = () => errorPhaseMessage(error().phase);
+  const title = () => (escalated() ? props.text.errorTitleRepeated : props.text.errorTitle);
+  const phaseMsg = () => props.text.errorMessage(error().phase);
 
   return (
     <div class="pw-shell__error" role="alert">
@@ -770,7 +765,7 @@ function SolidErrorPanel(props: { snapshot: PathSnapshot; actions: PathShellActi
       </div>
       <div class="pw-shell__error-actions">
         <button type="button" class="pw-shell__btn pw-shell__btn--retry" onClick={props.actions.retry}>
-          Try again
+          {props.text.retry}
         </button>
       </div>
     </div>
@@ -784,8 +779,7 @@ function SolidErrorPanel(props: { snapshot: PathSnapshot; actions: PathShellActi
 function SolidConfirmPanel(props: {
   message: string;
   busy: boolean;
-  keepLabel: string;
-  discardLabel: string;
+  text: ShellLabels;
   onKeep: () => void;
   onDiscard: () => void;
 }) {
@@ -812,7 +806,7 @@ function SolidConfirmPanel(props: {
           class="pw-shell__btn pw-shell__btn--keep"
           onClick={() => props.onKeep()}
         >
-          {props.keepLabel}
+          {props.text.keep}
         </button>
         <button
           type="button"
@@ -820,7 +814,7 @@ function SolidConfirmPanel(props: {
           disabled={props.busy}
           onClick={() => props.onDiscard()}
         >
-          {props.discardLabel}
+          {props.text.discard}
         </button>
       </div>
     </div>
@@ -834,11 +828,7 @@ function SolidConfirmPanel(props: {
 function SolidFooter(props: {
   snapshot: PathSnapshot;
   actions: PathShellActions;
-  backLabel: string;
-  nextLabel: string;
-  completeLabel: string;
-  loadingLabel?: string;
-  cancelLabel: string;
+  text: ShellLabels;
   hideCancel: boolean;
   layout: "wizard" | "form";
   onCancel: () => void;
@@ -847,11 +837,11 @@ function SolidFooter(props: {
   const isFormMode = () => props.layout === "form";
   const isLoading = () => props.snapshot.pending !== null;
   const submitLabel = () =>
-    isLoading() && props.loadingLabel
-      ? props.loadingLabel
-      : props.snapshot.isLastStep
-        ? props.completeLabel
-        : props.nextLabel;
+    isLoading() && props.text.loading
+      ? props.text.loading
+      : props.snapshot.isLastStep && props.snapshot.nestingLevel === 0
+        ? props.text.complete
+        : props.text.next;
 
   return (
     <div class="pw-shell__footer">
@@ -865,7 +855,7 @@ function SolidFooter(props: {
             ref={(el) => props.cancelRef(el)}
             onClick={() => props.onCancel()}
           >
-            {props.cancelLabel}
+            {props.text.cancel}
           </button>
         </Show>
         {/* Wizard mode: Back on the left */}
@@ -876,7 +866,7 @@ function SolidFooter(props: {
             disabled={isLoading() || !props.snapshot.canMovePrevious}
             onClick={props.actions.previous}
           >
-            {props.backLabel}
+            {props.text.back}
           </button>
         </Show>
       </div>
@@ -890,7 +880,7 @@ function SolidFooter(props: {
             ref={(el) => props.cancelRef(el)}
             onClick={() => props.onCancel()}
           >
-            {props.cancelLabel}
+            {props.text.cancel}
           </button>
         </Show>
         {/* Both modes: Submit on the right */}
@@ -924,6 +914,7 @@ export type {
   RootProgress,
   SerializedPathState,
   RestoreKeyValue,
+  ShellLabels,
 } from "@daltonr/pathwrite-core";
 
 export { PathEngine, confirmThenCancel } from "@daltonr/pathwrite-core";

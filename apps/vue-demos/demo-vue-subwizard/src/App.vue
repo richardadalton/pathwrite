@@ -120,8 +120,7 @@ const overallStatus = (data: DocumentData) => {
       v-else
       :path="approvalWorkflowPath"
       :initial-data="INITIAL_DATA"
-      complete-label="Finalise"
-      cancel-label="Cancel"
+      :labels="{ complete: 'Finalise' }"
       validation-display="inline"
       @complete="handleComplete"
       @cancel="handleCancel"

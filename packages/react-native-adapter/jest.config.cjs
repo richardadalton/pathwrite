@@ -16,8 +16,8 @@ module.exports = {
   // Tests run against source, as the Vitest suites do.
   moduleNameMapper: {
     "^@daltonr/pathwrite-core$": "<rootDir>/../core/src/index.ts",
-    // Core's source imports this by the name it has once built, as TypeScript
-    // requires. The built package, which apps load, really has a services.js.
-    "^\\./services\\.js$": "<rootDir>/../core/src/services.ts",
+    // Core's source imports these by the names they have once built, as TypeScript
+    // requires. The built package, which apps load, really has these .js files.
+    "^\\./(services|shell-labels|shell-focus)\\.js$": "<rootDir>/../core/src/$1.ts",
   },
 };

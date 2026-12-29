@@ -97,7 +97,9 @@ The interesting part is `request`, which joins two reasons for giving up, the ap
 ```source packages/store/src/index.ts HttpStore.request
 ```
 
-The `finally` matters. Without it, a finished request would leave behind a timer and a listener on the app's signal, one for every save.
+A save is often made just as the user leaves, and a browser drops the requests of a page that's gone. `keepalive` asks it to finish them. Browsers refuse that for more than 64 KB at once, so the store counts what's open, and sends anything over the limit in the ordinary way.
+
+The `finally` matters. Without it, a finished request would leave behind a timer and a listener on the app's signal, one for every save, and would still be counted as open.
 
 `fetch` resolves as soon as the headers arrive, before the body has. So the response is read *inside* `request`, by the `handle` function it's given. Read afterwards, it would have no time limit, and a server that stalled half-way through would leave the app waiting for ever.
 
@@ -112,12 +114,12 @@ Two calls at once made one request between them, which failed and was tried agai
 
 ```source packages/core/src/services.ts defineServices
 from: async function callMethod(
-to: if (inFlight.has(key)) return inFlight.get(key);
+to: inFlight.set(key, promise);
 ```
 
-It looks in memory, then in storage, then for a request that's already on its way, and only then calls the function. The key is the method's name and its arguments as JSON, so arguments should be plain values.
+It looks in memory, then for a call that's already on its way, then in storage, and only then calls the function. The key is the method's name and its arguments as JSON, so arguments should be plain values.
 
-There's no expiry. With `storage`, an answer is kept until something else clears it, so don't use that for anything that changes.
+An answer lasts for `maxAgeMs`, counted from when it was given, so one read from storage isn't treated as new. Without that option it's kept until the app calls `clear()`. If `clear()` comes while a call is under way, `isWanted` stops its answer from being kept.
 
 ## What you can rely on
 

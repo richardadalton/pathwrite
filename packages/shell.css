@@ -261,6 +261,13 @@
 /* ------------------------------------------------------------------ */
 /* Body — step content                                                */
 /* ------------------------------------------------------------------ */
+/* Focused by the shell after a move, so that a screen reader reads its label
+   and Tab goes on from there. It is not a control, so it shows no outline. */
+.pw-shell__body:focus,
+.pw-shell__empty:focus {
+  outline: none;
+}
+
 .pw-shell__body {
   background: var(--pw-color-bg);
   border: 1px solid var(--pw-color-border);

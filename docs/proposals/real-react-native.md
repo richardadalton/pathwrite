@@ -57,7 +57,7 @@ Then a written list of where the stub and React Native differ, each one either f
 - **Navigation:** start, Next, Back, Cancel, completion panel, empty state, a sub-path and its return, driven by pressing the real `Pressable`s.
 - **Disabled and busy states:** during an async guard, Next, Back and Cancel are disabled, a press on them does nothing, and the button reports busy. Next stays pressable on an invalid step ("punish late").
 - **Accessibility:** roles, labels and states through the testing library's role and state queries (`getByRole("button", { name })`, `toBeDisabled`, `toBeBusy`), the error panel's alert role and live region, and the progress bar's value.
-- **The busy spinner:** `ActivityIndicator` is rendered while pending without a `loadingLabel`, which the stub cannot show.
+- **The busy spinner:** `ActivityIndicator` is rendered while pending without a `loading` label, which the stub cannot show.
 - **Text:** every string the shell renders sits inside `<Text>`.
 
 That is roughly 20 tests, many of them ports of existing stub tests, so each pair asserts the same thing against both.
