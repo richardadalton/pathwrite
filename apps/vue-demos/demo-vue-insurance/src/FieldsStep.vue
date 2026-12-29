@@ -17,6 +17,7 @@ const itemsOf = (subPath: SubPathInfo) => {
   while ((item = subPath.edit?.(data.value, items.length + 1))) items.push(item);
   return items;
 };
+const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const summary = (item: PathData) => Object.values(item).slice(0, 2).join(", ");
 </script>
 
@@ -30,7 +31,9 @@ const summary = (item: PathData) => Object.values(item).slice(0, 2).join(", ");
         @change="setData(String(name), ($event.target as HTMLSelectElement).value)"
       >
         <option value="" disabled>Choose…</option>
-        <option v-for="option in field.options" :key="option">{{ option }}</option>
+        <option v-for="option in field.options" :key="option" :value="option">
+          {{ capitalised(option) }}
+        </option>
       </select>
       <input
         v-else

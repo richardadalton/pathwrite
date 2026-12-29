@@ -27,8 +27,8 @@ const slots = [...new Set(describedSteps(claim))];
   <main class="page">
     <h1>Car insurance claim</h1>
     <p class="subtitle">
-      The same workflow package Claude runs as a conversation, as a Vue form. Policies: 1001 comprehensive,
-      1002 third party only, 1003 fails once.
+      A made-up insurer with three policies to try: 1001 is comprehensive, 1002 covers other people only, and
+      the lookup for 1003 fails the first time.
     </p>
 
     <section v-if="outcome" class="result">

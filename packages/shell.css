@@ -117,20 +117,6 @@
   padding: 20px 24px 16px;
 }
 
-.pw-shell__root-progress .pw-shell__steps {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-
-.pw-shell__root-progress .pw-shell__step {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-}
-
 /* Merge root progress + sub-path header into a single card */
 .pw-shell__root-progress + .pw-shell__header {
   margin-top: calc(-1 * var(--pw-shell-gap));
@@ -186,9 +172,11 @@
   padding: 20px 24px 16px;
 }
 
+/* Equal columns. Steps that do not fit start another row, in line with the first. */
 .pw-shell__steps {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 12px 4px;
   margin-bottom: 12px;
 }
 
@@ -197,7 +185,7 @@
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  flex: 1;
+  min-width: 0;
 }
 
 .pw-shell__step-dot {
@@ -231,7 +219,8 @@
   font-size: 12px;
   color: var(--pw-color-muted);
   text-align: center;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
 
 .pw-shell__step--current .pw-shell__step-label {
@@ -241,6 +230,75 @@
 
 .pw-shell__step--completed .pw-shell__step-label {
   color: var(--pw-color-text);
+}
+
+/*
+ * Too many steps to name them all: one row of dots, with the name of the current
+ * step under it. The other names are hidden from sight, not from screen readers.
+ * That is eight steps or more, or four or more on a phone.
+ */
+.pw-shell__steps:has(> :nth-child(8)) {
+  position: relative;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding-bottom: 24px;
+}
+
+.pw-shell__steps:has(> :nth-child(8)) .pw-shell__step-dot {
+  box-sizing: border-box;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  font-size: 11px;
+  overflow: hidden;
+}
+
+.pw-shell__steps:has(> :nth-child(8)) .pw-shell__step-label {
+  position: absolute;
+  inset: auto 0 0;
+}
+
+.pw-shell__steps:has(> :nth-child(8)) .pw-shell__step:not(.pw-shell__step--current) .pw-shell__step-label {
+  inset: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .pw-shell__steps:has(> :nth-child(4)) {
+    position: relative;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    padding-bottom: 24px;
+  }
+
+  .pw-shell__steps:has(> :nth-child(4)) .pw-shell__step-dot {
+    box-sizing: border-box;
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    font-size: 11px;
+    overflow: hidden;
+  }
+
+  .pw-shell__steps:has(> :nth-child(4)) .pw-shell__step-label {
+    position: absolute;
+    inset: auto 0 0;
+  }
+
+  .pw-shell__steps:has(> :nth-child(4)) .pw-shell__step:not(.pw-shell__step--current) .pw-shell__step-label {
+    inset: auto;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* Track / fill */

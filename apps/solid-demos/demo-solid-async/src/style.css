@@ -241,6 +241,7 @@ body {
   margin: 0;
 }
 .hint code {
+  overflow-wrap: anywhere;
   font-size: 12px;
   background: #e5e7eb;
   padding: 1px 4px;

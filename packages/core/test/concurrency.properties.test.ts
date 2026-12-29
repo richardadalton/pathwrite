@@ -479,7 +479,7 @@ describe("overlapping calls: known defects", () => {
     expect(engine.snapshot()?.pathId).toBe("B");
   });
 
-  it("B4: settled() resolves when previous() cancels the path and onCancel rejects", async () => {
+  it("B4: settled() resolves when previous() finds every earlier step skipped", async () => {
     const leave = deferred();
     const engine = new PathEngine();
     await engine.start({
@@ -488,15 +488,14 @@ describe("overlapping calls: known defects", () => {
         { id: "a", shouldSkip: () => true },
         { id: "b", onLeave: () => leave.promise },
       ],
-      onCancel: () => Promise.reject(new Error("onCancel failed")),
     });
     const previous = engine.previous();
     let settled = false;
     void engine.settled().then(() => (settled = true));
     leave.resolve();
-    await expect(previous).rejects.toThrow("onCancel failed");
+    await previous;
     await flush();
-    expect(engine.snapshot()).toBeNull();
+    expect(engine.snapshot()?.stepId).toBe("b");
     expect(settled).toBe(true);
   });
 

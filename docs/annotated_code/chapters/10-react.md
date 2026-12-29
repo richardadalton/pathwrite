@@ -104,7 +104,7 @@ to: : null
 
 An error comes first, and hides everything else, even a footer of your own. The user can't sensibly press Next while the last press is unresolved. Then your footer, then the question about cancelling, then the ordinary buttons.
 
-The footer hides Back when `isFirstStep` is true, so the shell never offers the kind of Back that would cancel the path (chapter 5). Every footer button is disabled while `pending` isn't null. That isn't needed for safety, because the engine ignores a second Next anyway. It tells the user that the first one was heard.
+The footer hides Back when `isFirstStep` is true, so the shell doesn't offer a Back that has nowhere to go (chapter 5). Every footer button is disabled while `pending` isn't null. That isn't needed for safety, because the engine ignores a second Next anyway. It tells the user that the first one was heard.
 
 The error panel changes its tone if trying again doesn't help:
 
