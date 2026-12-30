@@ -58,6 +58,31 @@ await engine.goToStepChecked("review");
 
 This is the right choice for a stepper UI that lets users click ahead to any already-valid step — you want the guard to run, but you do not need `shouldSkip` to re-evaluate the intermediate steps.
 
+### Reopening finished work
+
+A form that was submitted may come back: a reviewer asks for a change, or the user wants to edit it. Every answer is there already, so don't make them press Next through all of it. Start the path with the saved data, then go to the step that needs attention:
+
+```typescript
+await engine.start(claimPath, savedClaim);
+await engine.goToStep("damage"); // the step that the reviewer commented on
+```
+
+With `restoreOrStart()`, do it only when `restored` is `false`. A restored draft is already where the user left it.
+
+The steps before it show as completed in `snapshot.steps`, so a step list can link to them. To let the user return to the end without going through the steps after it, offer a button that calls `goToStepChecked("review")`. It checks the step they are on, and no others.
+
+That leaves one thing to check. A changed answer can make a later step incomplete, or bring in one that used to be skipped, and a jump goes past both. So have the last step check the whole form before it is sent:
+
+```typescript
+{
+  id: "review",
+  canMoveNext: ({ data }) => {
+    const missing = incompleteSections(data); // your own function, from the same rules as the steps
+    return missing.length === 0 || { allowed: false, reason: `Still to complete: ${missing.join(", ")}.` };
+  },
+}
+```
+
 ---
 
 ## What happens at a step boundary

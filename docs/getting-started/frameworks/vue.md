@@ -8,7 +8,7 @@ Pathwrite's Vue adapter wraps `@daltonr/pathwrite-core` and exposes path state a
 npm install @daltonr/pathwrite-core @daltonr/pathwrite-vue
 ```
 
-All core types are re-exported from the Vue package:
+The types you need to write components are re-exported from the Vue package. Import the rest, such as `PathObserver` and `PathStore`, from `@daltonr/pathwrite-core`:
 
 ```ts
 import {
@@ -119,7 +119,7 @@ It also returns `showErrors`, a computed ref: whether to show field errors now. 
 | `engine` | `PathEngine` | — | An externally-managed engine (e.g. from `restoreOrStart()`). When provided, `PathShell` skips its own `start()`. May be provided after mount (e.g. once an async `restoreOrStart()` resolves): the shell adopts it, re-subscribing and re-seeding from the new engine. Set `autoStart` to `false` if the shell should not start its own path in the meantime. |
 | `restoreKey` | `string` | — | Keep this shell's state in the nearest outer `PathShell`'s data under this key, as `{ data, serializedState }` (`RestoreKeyValue`), updated on every change. On remount the shell restores from `serializedState`: same step, data and attempted state, and no `onEnter` / `onLeave` re-runs. An open sub-path is reopened too, if the path lists it in `subPaths`. The outer path reads inner values from `data[restoreKey].data`. Without usable stored state (none yet, a value written before 0.13, or a definition the state no longer fits), the shell starts afresh from `initialData`. No-op on a shell with no outer `PathShell`. |
 | `autoStart` | `boolean` | `true` | Start the path automatically on mount. |
-| `labels` | `Partial<ShellLabels>` | English | The shell's own texts, for wording or translation: `{ next: "Continue", cancel: "Exit" }`. Any you leave out stay in English. See [every label](../../developer-guide/02-adapters.md#labels). |
+| `labels` | `ShellLabelsProp` | English | The shell's own texts, for wording or translation: `{ next: "Continue", cancel: "Exit" }`. Any you leave out stay in English. A function of the snapshot gives different ones for each path or step. See [every label](../../developer-guide/02-adapters.md#labels). |
 | `confirm` | `(message: string, snapshot: PathSnapshot) => boolean \| Promise<boolean>` | — | Your own dialog for a path with a [`confirmCancel`](../../developer-guide/02-adapters.md#confirming-a-cancel) question, in place of the shell's Keep / Discard panel. Only `true` cancels. |
 | `hideCancel` | `boolean` | `false` | Hide the Cancel button. |
 | `hideProgress` | `boolean` | `false` | Hide the progress indicator. Also hidden automatically for single-step top-level paths. |

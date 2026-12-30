@@ -32,7 +32,7 @@ import {
   ProgressLayout,
   RootProgress,
   shellLabels,
-  type ShellLabels,
+  type ShellLabelsProp,
   CancelQuestion,
   cancelQuestionApplies,
   confirmThenCancel,
@@ -380,8 +380,12 @@ export interface PathShellProps {
   onCancel?: (data: PathData) => void;
   /** Called for every engine event. */
   onEvent?: (event: PathEvent) => void;
-  /** Texts to use instead of the shell's own, for wording or translation. See {@link ShellLabels}. */
-  labels?: Partial<ShellLabels>;
+  /**
+   * Texts to use instead of the shell's own, for wording or translation. See {@link ShellLabels}.
+   * A function gives different ones for each path or step: it is called with the snapshot,
+   * or `null` while no path is running.
+   */
+  labels?: ShellLabelsProp;
   /**
    * How to ask before the Cancel button cancels a path that has a
    * `confirmCancel` question. Only `true` cancels. By default the shell asks
@@ -518,8 +522,6 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   const [ownEngine] = useState(() => restoredEngine ?? new PathEngine());
   const engine = externalEngine ?? ownEngine;
 
-  const text = shellLabels(labels);
-
   const pathReturn = usePath({
     engine,
     onEvent(event) {
@@ -546,6 +548,8 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     retry,
     suspend,
   } = pathReturn;
+
+  const text = shellLabels(labels, snapshot);
 
   useImperativeHandle(ref, () => ({
     restart: () => restart(),
@@ -1224,6 +1228,8 @@ export type {
   ShellLabels,
   StepChoice,
   StepStatus,
+  ShellLabelsProp,
+  StepSummary,
 } from "@daltonr/pathwrite-core";
 // A value export, like the React adapter — `new PathEngine()` without a second import.
 export { PathEngine, confirmThenCancel } from "@daltonr/pathwrite-core";

@@ -180,6 +180,22 @@ The rest stay in English. To translate the shell, pass them all. The type is `Sh
 | `working` | `"Working, please wait"` | React Native: read out while the Next button shows only a spinner. |
 | `step` | `"Step 2 of 5, current"` | React Native: `(number, total, status?) => string`, read out for a progress dot, and without a status for the whole bar. |
 
+**Different labels for a sub-path or a step.** Pass a function. It is called with the snapshot, or with `null` while no path is running, and returns the labels to change:
+
+```tsx
+<PathShell
+  path={myPath}
+  steps={mySteps}
+  labels={(snapshot) =>
+    snapshot && snapshot.nestingLevel > 0
+      ? { next: snapshot.isLastStep ? "Save" : "Continue", cancel: "Close" }
+      : { next: "Continue", complete: "Send claim" }
+  }
+/>
+```
+
+The last step of a sub-path uses `next`, because the main path goes on after it. The type of the prop is `ShellLabelsProp`.
+
 Titles, validation messages and the `confirmCancel` question come from your path, so translate them there. A shell inside another shell's step does not take the outer one's labels: pass them to both.
 
 ### Layout and visibility props

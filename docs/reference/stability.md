@@ -26,7 +26,7 @@ New options, events and fields can be added at any time, so ignore an event type
 - The default look and wording of `PathShell`, and the HTML inside it. If your app or your tests need exact wording, set it with `labels`.
 - Behaviour that contradicts these docs. That is a bug, and it gets fixed. If a fix could affect working apps, the changelog says so.
 
-A security problem that cannot be fixed any other way is the one exception to the promises above.
+A security problem that cannot be fixed any other way is the one exception to the promises above. To report one, see the [security policy](../../SECURITY.md).
 
 ## Saved drafts
 

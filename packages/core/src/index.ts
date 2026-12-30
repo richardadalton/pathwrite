@@ -373,11 +373,12 @@ export interface StepSummary {
 export type ProgressLayout = "merged" | "split" | "rootOnly" | "activeOnly";
 
 /**
- * Summary of the root (top-level) path's progress. Present on `PathSnapshot`
- * only when `nestingLevel > 0` — i.e. a sub-path is active.
+ * Summary of the progress of a path that has a sub-path open, for
+ * `snapshot.rootProgress` and `snapshot.parents`.
  *
- * Shells use this to keep the top-level progress bar visible while navigating
- * a sub-path, so users never lose sight of where they are in the main flow.
+ * Shells use the root's to keep the top-level progress bar visible while
+ * navigating a sub-path, so users never lose sight of where they are in the
+ * main flow.
  */
 export interface RootProgress {
   pathId: string;
@@ -426,6 +427,12 @@ export interface PathSnapshot<TData extends PathData = PathData> {
    * progress bar above the sub-path's own progress bar.
    */
   rootProgress?: RootProgress;
+  /**
+   * The paths that are waiting for the active one, from the root down to the
+   * path that opened it. Empty at the top level. `parents[0]` is the same as
+   * `rootProgress`. Use it for a trail such as "Controls > Price limit".
+   */
+  parents: RootProgress[];
   /**
    * The engine's settled state: `"idle"`, `"completed"` or `"error"`.
    * - `status === "error"` — show the retry / suspend error UI
@@ -1324,7 +1331,10 @@ export class PathEngine<TData extends PathData = PathData> {
     const effectiveStep = this.getEffectiveStep(active);
     const isCompleted = this._status === "completed";
     const progress = PathEngine.progressOf(active, isCompleted);
-    const root = this.pathStack[0];
+    const parents = this.pathStack.map((path) => ({
+      pathId: path.definition.id,
+      ...PathEngine.progressOf(path),
+    }));
 
     return {
       pathId: active.definition.id,
@@ -1338,7 +1348,8 @@ export class PathEngine<TData extends PathData = PathData> {
       isFirstStep: isCompleted ? false : progress.stepIndex === 0,
       isLastStep: isCompleted || progress.stepIndex === progress.stepCount - 1,
       nestingLevel: this.pathStack.length,
-      rootProgress: root && { pathId: root.definition.id, ...PathEngine.progressOf(root) },
+      rootProgress: parents[0],
+      parents,
       status: this._status,
       pending: this._pending,
       error: this._error,
@@ -2420,7 +2431,7 @@ export function restoreNestedShell(path: PathDefinition, stored: unknown): PathE
 
 export { assertPath, checkPath } from "./check-path.js";
 export { errorPhaseMessage, formatFieldKey, shellLabels } from "./shell-labels.js";
-export type { ShellLabels } from "./shell-labels.js";
+export type { ShellLabels, ShellLabelsProp } from "./shell-labels.js";
 export { createFocusKeeper } from "./shell-focus.js";
 export type { FocusKeeper } from "./shell-focus.js";
 export { defineServices, ServiceUnavailableError } from "./services.js";

@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { PathEngine } from "@daltonr/pathwrite-core";
-import type { PathDefinition, ShellLabels } from "@daltonr/pathwrite-core";
+import type { PathDefinition, ShellLabels, ShellLabelsProp } from "@daltonr/pathwrite-core";
 import type { ConfirmShellDriver } from "./confirm-cancel-shell";
 
 /**
@@ -125,6 +125,30 @@ export function describeShellLabels(shell: string, makeDriver: () => ConfirmShel
       expect(states.failedAgain).toContain("Still having trouble.");
       expect(states.question).toMatch(/Keep.*Discard/s);
       expect(states.completed).toMatch(/All done\..*Start over/s);
+    });
+
+    it("can be a function, which follows the open path and step", async () => {
+      const labels: ShellLabelsProp = (snapshot) => {
+        if (!snapshot) return { start: "«begin»" };
+        const { nestingLevel, isLastStep } = snapshot;
+        return nestingLevel > 0 ? { next: isLastStep ? "«save»" : "«more»", cancel: "«close»" } : {};
+      };
+      const path: PathDefinition = { id: "app", steps: [{ id: "one" }, { id: "two" }] };
+      const child: PathDefinition = { id: "child", steps: [{ id: "a" }, { id: "b" }] };
+      const engine = new PathEngine();
+      driver = makeDriver();
+      await driver.mount(engine, path, { labels });
+      const after = async (action: () => unknown) => {
+        await action();
+        await driver!.flush();
+        return Array.from(driver!.root().querySelectorAll("button"), (b) => b.textContent).join(" ");
+      };
+
+      expect(await after(() => {})).toContain("«begin»");
+      expect(await after(() => engine.start(path, {}))).toMatch(/Cancel.*Next/);
+      expect(await after(() => engine.startSubPath(child, {}))).toMatch(/«close».*«more»/);
+      expect(await after(() => engine.next())).toMatch(/«close».*«save»/);
+      expect(await after(() => engine.next())).toMatch(/Cancel.*Next/);
     });
   });
 }

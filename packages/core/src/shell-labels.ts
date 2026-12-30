@@ -1,4 +1,4 @@
-import type { PendingPhase, StepStatus } from "./index.js";
+import type { PathSnapshot, PendingPhase, StepStatus } from "./index.js";
 
 /**
  * Every text a `PathShell` shows or has a screen reader say, apart from what
@@ -45,6 +45,14 @@ export interface ShellLabels {
 }
 
 /**
+ * A shell's `labels` prop: the texts to change, or a function that gives them
+ * for the path and step on show. The function is called with `null` while no
+ * path is running.
+ */
+export type ShellLabelsProp =
+  Partial<ShellLabels> | ((snapshot: PathSnapshot | null) => Partial<ShellLabels>);
+
+/**
  * Converts a camelCase or lowercase field key to a display label.
  * `"firstName"` → `"First Name"`, `"email"` → `"Email"`.
  * Used by shells to render labeled field-error summaries.
@@ -76,9 +84,13 @@ export function errorPhaseMessage(phase: PendingPhase): string {
   }
 }
 
-/** `labels` with the English text for each one that is missing or `undefined`. */
-export function shellLabels(labels: Partial<ShellLabels> = {}): ShellLabels {
-  const given = Object.fromEntries(Object.entries(labels).filter(([, text]) => text !== undefined));
+/**
+ * `labels` with the English text for each one that is missing or `undefined`.
+ * If `labels` is a function, it is called with `snapshot`.
+ */
+export function shellLabels(labels: ShellLabelsProp = {}, snapshot: PathSnapshot | null = null): ShellLabels {
+  const chosen = typeof labels === "function" ? labels(snapshot) : labels;
+  const given = Object.fromEntries(Object.entries(chosen).filter(([, text]) => text !== undefined));
   return {
     back: "Previous",
     next: "Next",

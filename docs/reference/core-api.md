@@ -30,6 +30,7 @@ interface PathSnapshot<TData extends PathData = PathData> { ... }
 | `isLastStep` | `boolean` | `true` on the last step of the active path. In a sub-path, that is the sub-path, as for `isFirstStep` and `stepIndex`. For a button that says "Submit", check `nestingLevel === 0` too. |
 | `nestingLevel` | `number` | `0` for a top-level path; increments by 1 for each nested sub-path. |
 | `rootProgress` | `RootProgress \| undefined` | Progress summary of the root (top-level) path. Present only when `nestingLevel > 0`. |
+| `parents` | `RootProgress[]` | Progress summary of every path that is waiting for the active one, from the root down to the path that opened it. Empty at the top level. `parents[0]` equals `rootProgress`. |
 | `status` | `PathStatus` | The engine's settled state: `"idle"`, `"completed"` or `"error"`. See the status table below. |
 | `pending` | `PendingNavigation \| null` | The navigation in flight, as `{ action, phase }`, or `null` when the engine is settled. Every other field describes the last committed state, so during a navigation they still describe the step the user is on. See [`PendingNavigation`](#pendingnavigation). |
 | `canMovePrevious` | `boolean` | Synchronous evaluation of the current step's `canMovePrevious` guard. |
@@ -109,7 +110,7 @@ interface RootProgress {
 }
 ```
 
-Available as `snapshot.rootProgress` when `nestingLevel > 0`. Always reflects the bottom of the sub-path stack (the root path), even when deeply nested.
+Available as `snapshot.rootProgress` when `nestingLevel > 0`. Always reflects the bottom of the sub-path stack (the root path), even when deeply nested. `snapshot.parents` has the same summary for every waiting path.
 
 ---
 
@@ -757,10 +758,10 @@ For `restoreKey`, `nestedShellState(event, engine, path)` gives what to store in
 
 ---
 
-### `shellLabels(labels?)`
+### `shellLabels(labels?, snapshot?)`
 
 ```typescript
-function shellLabels(labels?: Partial<ShellLabels>): ShellLabels
+function shellLabels(labels?: ShellLabelsProp, snapshot?: PathSnapshot | null): ShellLabels
 ```
 
 Fills in the English text for every label that is missing or `undefined`. The shells call it on their `labels` prop; call it in a shell of your own to take the same prop. [Every label](../developer-guide/02-adapters.md#labels) is listed in the adapters guide.
