@@ -82,6 +82,7 @@ export declare const GlobalNav: any;
 export declare const MyProgressBar: any;
 export declare const NameStep: any;
 export declare const OfferStep: any;
+export declare const PaymentForm: any;
 export declare const PersonalDetailsStep: any;
 export declare const PersonalTab: any;
 export declare const PlanStep: any;

@@ -1,3 +1,5 @@
+import { assertPath } from "./check-path.js";
+
 export type PathData = Record<string, unknown>;
 
 /**
@@ -955,9 +957,12 @@ export class PathEngine<TData extends PathData = PathData> {
    *
    * Safe to call while a hook or guard of the old path is still running: the
    * old navigation is abandoned when it resumes and never touches the new path.
+   *
+   * @throws If the path has a mistake that `checkPath()` finds, such as two steps
+   *         with one id. A path that is already active is left as it was.
    */
   public start(path: PathDefinition<TData>, initialData: Partial<TData> = {}): Promise<void> {
-    this.assertPathHasSteps(path);
+    assertPath(path);
     this._rootPath = path;
     this._rootInitialData = initialData;
     if (!this.teardownForStart()) return Promise.resolve();
@@ -1033,6 +1038,8 @@ export class PathEngine<TData extends PathData = PathData> {
    *                    hooks. Use to identify which collection item triggered
    *                    the sub-path without embedding that information in the
    *                    sub-path's own data.
+   * @throws If no path is active, or the sub-path has a mistake that
+   *         `checkPath()` finds. The parent is left as it was.
    */
   public startSubPath(
     path: PathDefinition,
@@ -1040,6 +1047,7 @@ export class PathEngine<TData extends PathData = PathData> {
     meta?: Record<string, unknown>
   ): Promise<void> {
     this.requireActivePath();
+    assertPath(path);
     return this._navigate("startSubPath", "entering", "start", (d) =>
       this.startSubPathOp(d, path, initialData, meta)
     );
@@ -1825,12 +1833,6 @@ export class PathEngine<TData extends PathData = PathData> {
     return this.activePath;
   }
 
-  private assertPathHasSteps(path: PathDefinition): void {
-    if (!path.steps || path.steps.length === 0) {
-      throw new Error(`Path "${path.id}" must have at least one step.`);
-    }
-  }
-
   /**
    * Announces events to every subscriber, in the order they were emitted.
    *
@@ -2377,6 +2379,7 @@ export function restoreNestedShell(path: PathDefinition, stored: unknown): PathE
   }
 }
 
+export { assertPath, checkPath } from "./check-path.js";
 export { errorPhaseMessage, formatFieldKey, shellLabels } from "./shell-labels.js";
 export type { ShellLabels } from "./shell-labels.js";
 export { createFocusKeeper } from "./shell-focus.js";

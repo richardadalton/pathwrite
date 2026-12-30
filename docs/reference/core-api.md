@@ -314,7 +314,7 @@ Set `hasPersistence: true` when a `PathStore` is attached and will save progress
 engine.start(def: PathDefinition<TData>, data?: Partial<TData>): Promise<void>
 ```
 
-Start or restart a path. Throws if the definition has no steps. Commits the first step immediately and emits `stateChanged` with cause `"start"` and `pending: { action: "start", phase: "entering" }`, then emits again with `pending: null` once the first step's `onEnter` completes. If that `onEnter` throws, the first step stays committed with the error, and `retry()` re-runs it. If a `shouldSkip` throws before the first step is found, the step it belongs to is committed with the error, and `retry()` looks for the first step again. In both cases the promise resolves, as it does for `next()`: read `snapshot.error`.
+Start or restart a path. Throws if the definition has a mistake that [`checkPath()`](#checkpathpath) finds, such as no steps, or two with the same `id`; a path that is already active is then left as it was. Commits the first step immediately and emits `stateChanged` with cause `"start"` and `pending: { action: "start", phase: "entering" }`, then emits again with `pending: null` once the first step's `onEnter` completes. If that `onEnter` throws, the first step stays committed with the error, and `retry()` re-runs it. If a `shouldSkip` throws before the first step is found, the step it belongs to is committed with the error, and `retry()` looks for the first step again. In both cases the promise resolves, as it does for `next()`: read `snapshot.error`.
 
 If a path is already active (or completed), calling `start()` replaces it — sub-path stack included — without firing any lifecycle hooks on the old path. The old path stays committed, and on screen, until the new path's first step has been found (which may take an async `shouldSkip`): `start()` first emits `stateChanged` over the old path with `pending: { action: "start", phase: "entering" }`, and the snapshot never becomes `null` in between. It never nests; use `startSubPath()` for that. Safe to call while a hook or guard of the old path is still running: the abandoned navigation never touches the new path. Clears `blockingError`, `hasAttemptedNext`, `hasValidated`, and any pending error / retry.
 
@@ -432,7 +432,7 @@ engine.startSubPath(
 ): Promise<void>
 ```
 
-Push a sub-path on top of the current active path. The parent is paused and preserved on the stack. Throws if no path is active; dropped (like any navigation) while a navigation is pending, so it cannot be launched from inside a hook such as `onEnter`. Calling it while `status === "error"` clears the error, as any navigation does. The parent stays on screen, with `pending: { action: "startSubPath", phase: "entering" }`, until the sub-path's first `onEnter` finishes and the sub-path commits. If that `onEnter` throws, the sub-path is never pushed and the parent step shows the error. The optional `meta` object is passed back unchanged to `onSubPathComplete` and `onSubPathCancel` on the parent step.
+Push a sub-path on top of the current active path. The parent is paused and preserved on the stack. Throws if no path is active, or if the definition has a mistake that [`checkPath()`](#checkpathpath) finds; dropped (like any navigation) while a navigation is pending, so it cannot be launched from inside a hook such as `onEnter`. Calling it while `status === "error"` clears the error, as any navigation does. The parent stays on screen, with `pending: { action: "startSubPath", phase: "entering" }`, until the sub-path's first `onEnter` finishes and the sub-path commits. If that `onEnter` throws, the sub-path is never pushed and the parent step shows the error. The optional `meta` object is passed back unchanged to `onSubPathComplete` and `onSubPathCancel` on the parent step.
 
 ---
 
@@ -537,7 +537,7 @@ PathEngine.fromState<TData extends PathData = PathData>(
 ): PathEngine<TData>
 ```
 
-Reconstruct a working engine from serialized state. The engine is already positioned on the correct step — no `start()` call is needed. Throws if `state.version` is unsupported or if a path ID in the state (active path or any stack entry) is neither in `pathDefinitions` nor in the `subPaths` of a path that is, at any depth. `exportState()` reads committed state only, so a state exported mid-navigation describes the step the user was on, not the one being entered. `"completed"` is kept and `"error"` is dropped (the failed navigation cannot be serialized for retry). States saved by older versions may carry a transient `_status` such as `"entering"`; it comes back as `"idle"`. Pass the same `observers` you would use on a fresh engine:
+Reconstruct a working engine from serialized state. The engine is already positioned on the correct step — no `start()` call is needed. Throws if `state.version` is unsupported or if a path ID in the state (active path or any stack entry) is neither in `pathDefinitions` nor in the `subPaths` of a path that is, at any depth. The definitions are not checked for mistakes, so that one never costs a user their draft. `exportState()` reads committed state only, so a state exported mid-navigation describes the step the user was on, not the one being entered. `"completed"` is kept and `"error"` is dropped (the failed navigation cannot be serialized for retry). States saved by older versions may carry a transient `_status` such as `"entering"`; it comes back as `"idle"`. Pass the same `observers` you would use on a fresh engine:
 
 ```typescript
 import { PathEngine } from "@daltonr/pathwrite-core";
@@ -685,6 +685,16 @@ Shared by every adapter's `PathShell` as its `progressLayout` prop. Controls how
 ---
 
 ## Utility functions
+
+### `checkPath(path)`
+
+```typescript
+function checkPath<TData extends PathData = PathData>(path: PathDefinition<TData>): string[]
+```
+
+Looks for mistakes in how a path is put together, in it and in every sub-path it lists in `subPaths`, and returns a sentence for each, or `[]`. It calls none of the path's functions. `start()`, `startSubPath()` and the store's `restoreOrStart()` check for the same mistakes and throw, so call it only in a test of a workflow that has no app yet. See [Mistakes in a definition](../developer-guide/03-defining-paths.md#mistakes-in-a-definition).
+
+---
 
 ### `matchesStrategy(strategy, event)`
 

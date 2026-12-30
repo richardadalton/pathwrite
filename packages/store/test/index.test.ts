@@ -777,6 +777,15 @@ describe("restoreOrStart — an unusable record never stops the app starting", (
     return { ...result, errors };
   }
 
+  it("a mistake in the path itself is reported before the store is touched, so the draft is kept", async () => {
+    const store = { load: vi.fn(), save: vi.fn(), delete: vi.fn() };
+    const broken: PathDefinition = { id: "p", steps: [{ id: "a" }, { id: "a" }] };
+    await expect(restoreOrStart({ store, key: "k", path: broken })).rejects.toThrow(
+      'Path "p" has more than one step with the id "a"'
+    );
+    for (const method of [store.load, store.save, store.delete]) expect(method).not.toHaveBeenCalled();
+  });
+
   function expectFresh(r: { engine: PathEngine; restored: boolean }) {
     expect(r.restored).toBe(false);
     expect(r.engine.snapshot()?.stepId).toBe("a");

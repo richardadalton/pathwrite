@@ -18,6 +18,6 @@ module.exports = {
     "^@daltonr/pathwrite-core$": "<rootDir>/../core/src/index.ts",
     // Core's source imports these by the names they have once built, as TypeScript
     // requires. The built package, which apps load, really has these .js files.
-    "^\\./(services|shell-labels|shell-focus)\\.js$": "<rootDir>/../core/src/$1.ts",
+    "^\\./(check-path|services|shell-labels|shell-focus)\\.js$": "<rootDir>/../core/src/$1.ts",
   },
 };
