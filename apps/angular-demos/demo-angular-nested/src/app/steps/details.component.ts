@@ -52,7 +52,7 @@ import { RolesTabComponent } from "../tabs/roles-tab.component";
           [initialData]="DETAILS_INITIAL"
           restoreKey="details"
           layout="tabs"
-          [validateWhen]="outerSnapshot()?.hasAttemptedNext"
+          [validateWhen]="outerSnapshot()?.hasAttemptedNext ?? false"
           validationDisplay="inline"
         >
           <ng-template pwStep="employee-details:personal">

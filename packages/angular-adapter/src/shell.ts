@@ -20,7 +20,7 @@ import {
   ElementRef,
   signal,
 } from "@angular/core";
-import { CommonModule } from "@angular/common";
+import { AsyncPipe, NgClass, NgTemplateOutlet } from "@angular/common";
 import { Subject } from "rxjs";
 import { takeUntil } from "rxjs/operators";
 import {
@@ -30,7 +30,6 @@ import {
   PathEvent,
   PathSnapshot,
   ProgressLayout,
-  StepSummary,
   shellLabels,
   type ShellLabels,
   CancelQuestion,
@@ -184,269 +183,256 @@ export class PathShellCompletionDirective {
 @Component({
   selector: "pw-shell",
   standalone: true,
-  imports: [CommonModule],
+  imports: [AsyncPipe, NgClass, NgTemplateOutlet],
   providers: [PathFacade],
   changeDetection: ChangeDetectionStrategy.Default,
   template: `
-    <!-- Empty state -->
-    <div class="pw-shell" *ngIf="!(facade.state$ | async)">
-      <div class="pw-shell__empty" *ngIf="!started">
-        <p>{{ text.noActivePath }}</p>
-        <button *ngIf="!autoStart" type="button" class="pw-shell__start-btn" (click)="doStart()">
-          {{ text.start }}
-        </button>
-      </div>
-    </div>
-
-    <!-- Active path -->
-    <div
-      class="pw-shell"
-      [ngClass]="progressLayout !== 'merged' ? 'pw-shell--progress-' + progressLayout : ''"
-      *ngIf="facade.state$ | async as s"
-    >
-      <!-- Root progress — persistent top-level bar visible during sub-paths -->
+    @if (facade.state$ | async; as s) {
+      <!-- Active path -->
       <div
-        class="pw-shell__root-progress"
-        *ngIf="!effectiveHideProgress && s.rootProgress && progressLayout !== 'activeOnly'"
+        class="pw-shell"
+        [ngClass]="progressLayout !== 'merged' ? 'pw-shell--progress-' + progressLayout : ''"
       >
-        <div class="pw-shell__steps" role="list">
-          <div
-            *ngFor="let step of s.rootProgress!.steps; let i = index; trackBy: trackByStepId"
-            class="pw-shell__step"
-            [ngClass]="'pw-shell__step--' + step.status"
-            role="listitem"
-            [attr.aria-current]="step.status === 'current' ? 'step' : null"
-          >
-            <span class="pw-shell__step-dot">{{ step.status === "completed" ? "✓" : i + 1 }}</span>
-            <span class="pw-shell__step-label">{{ step.title ?? step.id }}</span>
-          </div>
-        </div>
-        <div class="pw-shell__track">
-          <div class="pw-shell__track-fill" [style.width.%]="s.rootProgress!.progress * 100"></div>
-        </div>
-      </div>
-
-      <!-- Header — custom or default progress indicator. hideProgress / layout="tabs"
-           hide both; only the default one additionally hides for a single-step path. -->
-      <ng-container *ngIf="customHeader; else defaultHeader">
-        <ng-container *ngIf="!effectiveHideProgress">
-          <ng-container
-            *ngTemplateOutlet="customHeader.templateRef; context: { $implicit: s }"
-          ></ng-container>
-        </ng-container>
-      </ng-container>
-      <ng-template #defaultHeader>
-        <div
-          class="pw-shell__header"
-          *ngIf="
-            !effectiveHideProgress && (s.stepCount > 1 || s.nestingLevel > 0) && progressLayout !== 'rootOnly'
-          "
-        >
-          <div class="pw-shell__steps" role="list">
-            <div
-              *ngFor="let step of s.steps; let i = index; trackBy: trackByStepId"
-              class="pw-shell__step"
-              [ngClass]="'pw-shell__step--' + step.status"
-              role="listitem"
-              [attr.aria-current]="step.status === 'current' ? 'step' : null"
-            >
-              <span class="pw-shell__step-dot">{{ step.status === "completed" ? "✓" : i + 1 }}</span>
-              <span class="pw-shell__step-label">{{ step.title ?? step.id }}</span>
+        <!-- Root progress — persistent top-level bar visible during sub-paths -->
+        @if (!effectiveHideProgress && s.rootProgress && progressLayout !== "activeOnly") {
+          <div class="pw-shell__root-progress">
+            <div class="pw-shell__steps" role="list">
+              @for (step of s.rootProgress.steps; track step.id; let i = $index) {
+                <div
+                  class="pw-shell__step"
+                  [ngClass]="'pw-shell__step--' + step.status"
+                  role="listitem"
+                  [attr.aria-current]="step.status === 'current' ? 'step' : null"
+                >
+                  <span class="pw-shell__step-dot">{{ step.status === "completed" ? "✓" : i + 1 }}</span>
+                  <span class="pw-shell__step-label">{{ step.title ?? step.id }}</span>
+                </div>
+              }
+            </div>
+            <div class="pw-shell__track">
+              <div class="pw-shell__track-fill" [style.width.%]="s.rootProgress.progress * 100"></div>
             </div>
           </div>
-          <div class="pw-shell__track">
-            <div class="pw-shell__track-fill" [style.width.%]="s.progress * 100"></div>
-          </div>
-        </div>
-      </ng-template>
+        }
 
-      <!-- Completion panel — shown when path finishes with stayOnFinal -->
-      <ng-container *ngIf="s.status === 'completed'; else activeContent">
-        <div class="pw-shell__body">
-          <ng-container *ngIf="customCompletion; else defaultCompletion">
+        <!-- Header — custom or default progress indicator. hideProgress / layout="tabs"
+             hide both; only the default one additionally hides for a single-step path. -->
+        @if (!effectiveHideProgress) {
+          @if (customHeader) {
             <ng-container
-              *ngTemplateOutlet="customCompletion.templateRef; context: { $implicit: s }"
+              *ngTemplateOutlet="customHeader.templateRef; context: { $implicit: s }"
             ></ng-container>
-          </ng-container>
-          <ng-template #defaultCompletion>
-            <div class="pw-shell__completion">
-              <p class="pw-shell__completion-message">{{ text.allDone }}</p>
-              <button type="button" class="pw-shell__completion-restart" (click)="facade.restart()">
-                {{ text.startOver }}
-              </button>
+          } @else if ((s.stepCount > 1 || s.nestingLevel > 0) && progressLayout !== "rootOnly") {
+            <div class="pw-shell__header">
+              <div class="pw-shell__steps" role="list">
+                @for (step of s.steps; track step.id; let i = $index) {
+                  <div
+                    class="pw-shell__step"
+                    [ngClass]="'pw-shell__step--' + step.status"
+                    role="listitem"
+                    [attr.aria-current]="step.status === 'current' ? 'step' : null"
+                  >
+                    <span class="pw-shell__step-dot">{{ step.status === "completed" ? "✓" : i + 1 }}</span>
+                    <span class="pw-shell__step-label">{{ step.title ?? step.id }}</span>
+                  </div>
+                }
+              </div>
+              <div class="pw-shell__track">
+                <div class="pw-shell__track-fill" [style.width.%]="s.progress * 100"></div>
+              </div>
             </div>
-          </ng-template>
-        </div>
-      </ng-container>
+          }
+        }
 
-      <!-- Active step content -->
-      <ng-template #activeContent>
-        <!-- Body — step content -->
-        <div class="pw-shell__body" role="group" [attr.aria-label]="s.stepTitle ?? null">
-          <ng-container *ngFor="let stepDir of stepDirectives">
-            <ng-container *ngIf="stepDir.key === activeStepKey(s)">
-              <ng-container *ngTemplateOutlet="stepDir.templateRef; injector: shellInjector"></ng-container>
-            </ng-container>
-          </ng-container>
-        </div>
-
-        <!-- Validation messages — suppressed when validationDisplay="inline" -->
-        <div
-          role="alert"
-          *ngIf="validationDisplay !== 'inline' && facade.showErrors() && fieldEntries(s).length > 0"
-        >
-          <ul class="pw-shell__validation">
-            <li
-              *ngFor="let entry of fieldEntries(s); trackBy: trackByFieldKey"
-              class="pw-shell__validation-item"
-            >
-              <span *ngIf="entry[0] !== '_'" class="pw-shell__validation-label">{{
-                text.fieldName(entry[0])
-              }}</span
-              >{{ entry[1] }}
-            </li>
-          </ul>
-        </div>
-
-        <!-- Warning messages — non-blocking, shown immediately (no hasAttemptedNext gate).
-             A polite live region is only read out if it was there before its content,
-             so it is always present. Out of the flow while empty, to take no gap. -->
-        <div
-          role="status"
-          *ngIf="validationDisplay !== 'inline'"
-          [style.position]="warningEntries(s).length > 0 ? null : 'absolute'"
-        >
-          <ul class="pw-shell__warnings" *ngIf="warningEntries(s).length > 0">
-            <li
-              *ngFor="let entry of warningEntries(s); trackBy: trackByFieldKey"
-              class="pw-shell__warnings-item"
-            >
-              <span *ngIf="entry[0] !== '_'" class="pw-shell__warnings-label">{{
-                text.fieldName(entry[0])
-              }}</span
-              >{{ entry[1] }}
-            </li>
-          </ul>
-        </div>
-
-        <!-- Blocking error — guard returned { allowed: false, reason } -->
-        <p
-          class="pw-shell__blocking-error"
-          role="alert"
-          *ngIf="validationDisplay !== 'inline' && facade.showErrors() && s.blockingError"
-        >
-          {{ s.blockingError }}
-        </p>
-
-        <!-- Error panel — replaces footer when an async operation has failed -->
-        <div
-          class="pw-shell__error"
-          role="alert"
-          *ngIf="s.status === 'error' && s.error; else footerOrCustom"
-        >
-          <div class="pw-shell__error-title">
-            {{ s.error!.retryCount >= 2 ? text.errorTitleRepeated : text.errorTitle }}
+        @if (s.status === "completed") {
+          <!-- Completion panel — shown when path finishes with stayOnFinal -->
+          <div class="pw-shell__body">
+            @if (customCompletion) {
+              <ng-container
+                *ngTemplateOutlet="customCompletion.templateRef; context: { $implicit: s }"
+              ></ng-container>
+            } @else {
+              <div class="pw-shell__completion">
+                <p class="pw-shell__completion-message">{{ text.allDone }}</p>
+                <button type="button" class="pw-shell__completion-restart" (click)="facade.restart()">
+                  {{ text.startOver }}
+                </button>
+              </div>
+            }
           </div>
-          <div class="pw-shell__error-message">
-            {{ text.errorMessage(s.error!.phase) }}{{ s.error!.message ? " " + s.error!.message : "" }}
+        } @else {
+          <!-- Body — step content -->
+          <div class="pw-shell__body" role="group" [attr.aria-label]="s.stepTitle ?? null">
+            @for (stepDir of stepDirectives; track stepDir) {
+              @if (stepDir.key === activeStepKey(s)) {
+                <ng-container *ngTemplateOutlet="stepDir.templateRef; injector: shellInjector"></ng-container>
+              }
+            }
           </div>
-          <div class="pw-shell__error-actions">
-            <button type="button" class="pw-shell__btn pw-shell__btn--retry" (click)="facade.retry()">
-              {{ text.retry }}
-            </button>
-          </div>
-        </div>
-        <!-- Footer — custom or default navigation buttons -->
-        <ng-template #footerOrCustom>
-          <ng-container *ngIf="!effectiveHideFooter">
-            <ng-container *ngIf="customFooter; else confirmOrFooter">
+
+          <!-- Validation messages — suppressed when validationDisplay="inline". The message is in an
+               ng-container because text of its own line would gain a space after the label. -->
+          @if (validationDisplay !== "inline" && facade.showErrors() && fieldEntries(s).length > 0) {
+            <div role="alert">
+              <ul class="pw-shell__validation">
+                @for (entry of fieldEntries(s); track entry[0]) {
+                  <li class="pw-shell__validation-item">
+                    @if (entry[0] !== "_") {
+                      <span class="pw-shell__validation-label">{{ text.fieldName(entry[0]) }}</span>
+                    }
+                    <ng-container>{{ entry[1] }}</ng-container>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+
+          <!-- Warning messages — non-blocking, shown immediately (no hasAttemptedNext gate).
+               A polite live region is only read out if it was there before its content,
+               so it is always present. Out of the flow while empty, to take no gap. -->
+          @if (validationDisplay !== "inline") {
+            <div role="status" [style.position]="warningEntries(s).length > 0 ? null : 'absolute'">
+              @if (warningEntries(s).length > 0) {
+                <ul class="pw-shell__warnings">
+                  @for (entry of warningEntries(s); track entry[0]) {
+                    <li class="pw-shell__warnings-item">
+                      @if (entry[0] !== "_") {
+                        <span class="pw-shell__warnings-label">{{ text.fieldName(entry[0]) }}</span>
+                      }
+                      <ng-container>{{ entry[1] }}</ng-container>
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+
+          <!-- Blocking error — guard returned { allowed: false, reason } -->
+          @if (validationDisplay !== "inline" && facade.showErrors() && s.blockingError) {
+            <p class="pw-shell__blocking-error" role="alert">{{ s.blockingError }}</p>
+          }
+
+          @if (s.status === "error" && s.error) {
+            <!-- Error panel — replaces footer when an async operation has failed -->
+            <div class="pw-shell__error" role="alert">
+              <div class="pw-shell__error-title">
+                {{ s.error.retryCount >= 2 ? text.errorTitleRepeated : text.errorTitle }}
+              </div>
+              <div class="pw-shell__error-message">
+                {{ text.errorMessage(s.error.phase) }}{{ s.error.message ? " " + s.error.message : "" }}
+              </div>
+              <div class="pw-shell__error-actions">
+                <button type="button" class="pw-shell__btn pw-shell__btn--retry" (click)="facade.retry()">
+                  {{ text.retry }}
+                </button>
+              </div>
+            </div>
+          } @else if (!effectiveHideFooter) {
+            <!-- Footer — custom or default navigation buttons -->
+            @if (customFooter) {
               <ng-container
                 *ngTemplateOutlet="customFooter.templateRef; context: { $implicit: s, actions: shellActions }"
               ></ng-container>
-            </ng-container>
-          </ng-container>
-        </ng-template>
-      </ng-template>
-      <!-- Confirm panel — asks the path's confirmCancel question in place of the footer -->
-      <ng-template #confirmOrFooter>
-        <div
-          *ngIf="askingAbout(s) as message; else defaultFooter"
-          class="pw-shell__confirm"
-          role="group"
-          [attr.aria-label]="message"
-          (keydown.escape)="keepOnEscape($event)"
-        >
-          <p class="pw-shell__confirm-message">{{ message }}</p>
-          <div class="pw-shell__confirm-actions">
-            <button type="button" class="pw-shell__btn pw-shell__btn--keep" (click)="keep()">
-              {{ text.keep }}
-            </button>
-            <button
-              type="button"
-              class="pw-shell__btn pw-shell__btn--discard"
-              [disabled]="s.pending !== null"
-              (click)="prompt.answer(true)"
-            >
-              {{ text.discard }}
-            </button>
+            } @else {
+              @if (askingAbout(s); as message) {
+                <!-- Confirm panel — asks the path's confirmCancel question in place of the footer -->
+                <div
+                  class="pw-shell__confirm"
+                  role="group"
+                  [attr.aria-label]="message"
+                  (keydown.escape)="keepOnEscape($event)"
+                >
+                  <p class="pw-shell__confirm-message">{{ message }}</p>
+                  <div class="pw-shell__confirm-actions">
+                    <button type="button" class="pw-shell__btn pw-shell__btn--keep" (click)="keep()">
+                      {{ text.keep }}
+                    </button>
+                    <button
+                      type="button"
+                      class="pw-shell__btn pw-shell__btn--discard"
+                      [disabled]="s.pending !== null"
+                      (click)="prompt.answer(true)"
+                    >
+                      {{ text.discard }}
+                    </button>
+                  </div>
+                </div>
+              } @else {
+                <div class="pw-shell__footer">
+                  <div class="pw-shell__footer-left">
+                    <!-- Form mode: Cancel on the left -->
+                    @if (getResolvedLayout(s) === "form" && !hideCancel) {
+                      <button
+                        type="button"
+                        class="pw-shell__btn pw-shell__btn--cancel"
+                        [disabled]="s.pending !== null"
+                        (click)="pressCancel()"
+                      >
+                        {{ text.cancel }}
+                      </button>
+                    }
+                    <!-- Wizard mode: Back on the left -->
+                    @if (getResolvedLayout(s) === "wizard" && !s.isFirstStep) {
+                      <button
+                        type="button"
+                        class="pw-shell__btn pw-shell__btn--back"
+                        [disabled]="s.pending !== null || !s.canMovePrevious"
+                        (click)="facade.previous()"
+                      >
+                        {{ text.back }}
+                      </button>
+                    }
+                  </div>
+                  <div class="pw-shell__footer-right">
+                    <!-- Wizard mode: Cancel on the right -->
+                    @if (getResolvedLayout(s) === "wizard" && !hideCancel) {
+                      <button
+                        type="button"
+                        class="pw-shell__btn pw-shell__btn--cancel"
+                        [disabled]="s.pending !== null"
+                        (click)="pressCancel()"
+                      >
+                        {{ text.cancel }}
+                      </button>
+                    }
+                    <!-- Both modes: Submit on the right -->
+                    <button
+                      type="button"
+                      class="pw-shell__btn pw-shell__btn--next"
+                      [class.pw-shell__btn--loading]="s.pending !== null"
+                      [disabled]="s.pending !== null"
+                      (click)="facade.next()"
+                    >
+                      {{
+                        s.pending !== null && text.loading
+                          ? text.loading
+                          : s.isLastStep && s.nestingLevel === 0
+                            ? text.complete
+                            : text.next
+                      }}
+                    </button>
+                  </div>
+                </div>
+              }
+            }
+          }
+        }
+      </div>
+    } @else {
+      <!-- Empty state -->
+      <div class="pw-shell">
+        @if (!started) {
+          <div class="pw-shell__empty">
+            <p>{{ text.noActivePath }}</p>
+            @if (!autoStart) {
+              <button type="button" class="pw-shell__start-btn" (click)="doStart()">
+                {{ text.start }}
+              </button>
+            }
           </div>
-        </div>
-      </ng-template>
-      <ng-template #defaultFooter>
-        <div class="pw-shell__footer">
-          <div class="pw-shell__footer-left">
-            <!-- Form mode: Cancel on the left -->
-            <button
-              *ngIf="getResolvedLayout(s) === 'form' && !hideCancel"
-              type="button"
-              class="pw-shell__btn pw-shell__btn--cancel"
-              [disabled]="s.pending !== null"
-              (click)="pressCancel()"
-            >
-              {{ text.cancel }}
-            </button>
-            <!-- Wizard mode: Back on the left -->
-            <button
-              *ngIf="getResolvedLayout(s) === 'wizard' && !s.isFirstStep"
-              type="button"
-              class="pw-shell__btn pw-shell__btn--back"
-              [disabled]="s.pending !== null || !s.canMovePrevious"
-              (click)="facade.previous()"
-            >
-              {{ text.back }}
-            </button>
-          </div>
-          <div class="pw-shell__footer-right">
-            <!-- Wizard mode: Cancel on the right -->
-            <button
-              *ngIf="getResolvedLayout(s) === 'wizard' && !hideCancel"
-              type="button"
-              class="pw-shell__btn pw-shell__btn--cancel"
-              [disabled]="s.pending !== null"
-              (click)="pressCancel()"
-            >
-              {{ text.cancel }}
-            </button>
-            <!-- Both modes: Submit on the right -->
-            <button
-              type="button"
-              class="pw-shell__btn pw-shell__btn--next"
-              [class.pw-shell__btn--loading]="s.pending !== null"
-              [disabled]="s.pending !== null"
-              (click)="facade.next()"
-            >
-              {{
-                s.pending !== null && text.loading
-                  ? text.loading
-                  : s.isLastStep && s.nestingLevel === 0
-                    ? text.complete
-                    : text.next
-              }}
-            </button>
-          </div>
-        </div>
-      </ng-template>
-    </div>
+        }
+      </div>
+    }
   `,
 })
 export class PathShellComponent implements OnInit, OnChanges, AfterViewChecked, OnDestroy {
@@ -704,10 +690,9 @@ export class PathShellComponent implements OnInit, OnChanges, AfterViewChecked, 
 
   /**
    * `Object.entries()` of a snapshot's `fieldErrors` / `fieldWarnings`, memoised
-   * on the identity of that object. The template reads these under `*ngIf` and
-   * `*ngFor` on every change-detection pass; without the cache each pass would
-   * allocate a fresh array of fresh tuples and NgForOf would tear down and
-   * rebuild every row. The engine builds a new messages object per snapshot,
+   * on the identity of that object. The template reads these on every
+   * change-detection pass; without the cache each pass would allocate a fresh
+   * array of fresh tuples. The engine builds a new messages object per snapshot,
    * so a new snapshot naturally yields new entries. Keyed weakly so old
    * snapshots are not retained by the shell.
    */
@@ -722,24 +707,14 @@ export class PathShellComponent implements OnInit, OnChanges, AfterViewChecked, 
     return entries;
   }
 
-  /** Entries of `s.fieldErrors` for use in *ngFor — stable per snapshot. */
+  /** Entries of `s.fieldErrors` for use in `@for` — stable per snapshot. */
   protected fieldEntries(s: PathSnapshot): [string, string][] {
     return this.entriesOf(s.fieldErrors);
   }
 
-  /** Entries of `s.fieldWarnings` for use in *ngFor — stable per snapshot. */
+  /** Entries of `s.fieldWarnings` for use in `@for` — stable per snapshot. */
   protected warningEntries(s: PathSnapshot): [string, string][] {
     return this.entriesOf(s.fieldWarnings);
-  }
-
-  /** `trackBy` for the validation / warning rows: a row is identified by its field key. */
-  protected trackByFieldKey(_index: number, entry: [string, string]): string {
-    return entry[0];
-  }
-
-  /** `trackBy` for the progress step rows: `StepSummary` objects are rebuilt per snapshot, ids are not. */
-  protected trackByStepId(_index: number, step: StepSummary): string {
-    return step.id;
   }
 
   get effectiveHideProgress(): boolean {

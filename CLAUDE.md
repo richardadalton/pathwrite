@@ -31,13 +31,14 @@ Eight published packages in total. Demo apps and `apps/shared-workflows/*` are w
 - `npm run check -w packages/svelte-adapter` - `svelte-check` over `.svelte` files (also runs as the first step of that package's build)
 - `npm run clean` - Remove dist/ and .tsbuildinfo artifacts
 - `npm run prepublish:check` - Clean, build, test (pre-release gate)
+- `npm run verify:angular` - Test the packed Angular adapter on the newest Angular in its peer range (the repo itself builds and tests on the oldest, 17), and compile the Angular demos with `strictTemplates`
 - `npm run publish:all` - Publish all 8 packages to npm
 - `npm run book` - Build the annotated code book (`docs/annotated_code/dist/`, HTML and PDF). Its code is read from the source, so it fails when a listing's code has changed: re-read that passage in `docs/annotated_code/chapters/`, then run `npm run book:accept`. `npm run book:check` checks without writing. It cannot check the prose, so when a change makes a sentence untrue, search `docs/annotated_code/chapters/` for it
 - `npm run smoke:demos` - Smoke test all demo app startup scripts (the React Native demo is bundled for iOS, Android and web instead, because Metro reports ready before it builds anything)
 
 Run a single test file: `npx vitest run packages/core/test/path-engine.test.ts`
 
-CI (`.github/workflows/ci.yml`) runs `npm ci`, `npm run build`, `npm run lint && npm run format:check`, `npm test`, `npm run book:check` and `npm run verify:packages` on Node 22 (`.nvmrc`) for pushes to `main` and pull requests. `npm run prepublish:check` runs the same checks locally; run it before pushing.
+CI (`.github/workflows/ci.yml`) runs `npm ci`, `npm run build`, `npm run lint && npm run format:check`, `npm test`, `npm run book:check` and `npm run verify:packages` on Node 22 (`.nvmrc`) for pushes to `main` and pull requests, and `npm run verify:angular` as a separate job. `npm run prepublish:check` runs the same checks locally; run it before pushing.
 
 ## Test structure
 

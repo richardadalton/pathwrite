@@ -3,7 +3,7 @@ import "zone.js";
 import "zone.js/testing";
 import "@angular/compiler";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { Component, TemplateRef } from "@angular/core";
+import { ChangeDetectorRef, Component, TemplateRef } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import {
@@ -139,6 +139,8 @@ describe("PathShell (Angular) — validateWhen is a render input", () => {
     expect(el.textContent).toContain("Required");
 
     fixture.componentInstance.vw = false;
+    // Without Zone.js, the default since Angular 21, a changed field has to be announced.
+    fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck();
     await settle();
     expect(el.textContent).not.toContain("Required");
     expect(show()).toBe("false");
@@ -496,6 +498,8 @@ describe("PathShell (Angular) — late engine input", () => {
     expect(el.querySelector(".a")).toBeNull();
 
     fixture.componentInstance.engine = started;
+    // Without Zone.js, the default since Angular 21, a changed field has to be announced.
+    fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck();
     await settle();
     expect(el.querySelector(".a")).not.toBeNull();
 
