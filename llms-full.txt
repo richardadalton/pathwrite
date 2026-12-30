@@ -53,6 +53,8 @@ npm install @daltonr/pathwrite-core                                  # framework
 npm install @daltonr/pathwrite-store                                 # optional persistence backends
 ```
 
+Supported versions: React 18 and 19, React Native 0.76+, Vue 3.3+, Angular 17 to 22, Svelte 5.26+, Solid 1.9.8+ (not Solid 2).
+
 ## The model
 
 Your components read state and call actions — they never own the flow logic:
@@ -244,6 +246,8 @@ const { engine, restored } = await restoreOrStart({
 // Pass `engine` to PathShell or usePath().
 ```
 
+A saved draft opens on the step the user was on, found by its `id`, even if steps were added, removed or moved in the meantime (since 0.21.0). If that step was removed, the user goes back to the nearest earlier step they had visited, with all answers kept. They are not shown a step added before that point: if it matters, check for its answer in the last step's `canMoveNext`, or give the changed path a new `id` and pass the old definition in `pathDefinitions`. Never change the path `id` alone: a draft whose path cannot be found is deleted. Drafts saved by 0.20 and earlier are not restored.
+
 A path that opens sub-paths should list them, so that a saved one can be reopened: `{ id: "details", subPaths: [addProductPath], steps: [...] }` (since 0.19.0). Without that, or `pathDefinitions`, the user goes back to the step that opened the sub-path.
 
 `PathObserver` is `(event: PathEvent, engine: PathEngine) => void`, registered at construction, never removable — use it for persistence, logging, analytics. The helper `matchesStrategy(strategy, event)` lets custom observers honour the same strategy semantics. `errorPhaseMessage(phase)` maps `snapshot.error.phase` to a human-readable fallback message.
@@ -276,6 +280,8 @@ All shells share themable CSS (`styles.css` export; CSS custom properties docume
 - **Batteries included, removable** — `PathShell` for prototyping; drop to `usePath()` for full control.
 
 ## Testing
+
+`checkPath(path)` returns a sentence for each mistake in how a definition is put together, or `[]`: no steps, a missing or repeated step `id`, a `StepChoice` with no forms, two different sub-paths with one `id` (since 0.21.0). `start()` makes the same check and throws, so call it only in a test: `expect(checkPath(myPath)).toEqual([])`. It runs none of the path's functions, so it cannot say whether the rules are right.
 
 The engine runs headless — drive a whole flow in a unit test:
 
