@@ -8,7 +8,7 @@ import type { PathStore } from "@daltonr/pathwrite-core";
 export class ApiStore implements PathStore {
   private baseUrl: string;
 
-  constructor(baseUrl: string = "http://localhost:3001/api") {
+  constructor(baseUrl: string) {
     this.baseUrl = baseUrl;
   }
 

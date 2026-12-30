@@ -16,6 +16,11 @@ import SummaryStep from "./SummaryStep.vue";
 // Storage mode toggle (localStorage vs API)
 // ---------------------------------------------------------------------------
 
+// The API is the Express server in server.mjs, which only exists on a
+// developer's machine. A published build has no server to offer, so it does not
+// look for one.
+const apiUrl = import.meta.env.DEV ? "http://localhost:3001/api" : null;
+
 type StorageMode = "localStorage" | "api";
 const storageMode = ref<StorageMode>("localStorage");
 const apiConnectionError = ref(false);
@@ -23,16 +28,17 @@ const apiAvailable = ref(false);
 const checkingApi = ref(true);
 
 const store = computed(() => {
-  if (storageMode.value === "api") {
-    return new ApiStore("http://localhost:3001/api");
+  if (apiUrl && storageMode.value === "api") {
+    return new ApiStore(apiUrl);
   }
   return new LocalStorageStore({ prefix: "pathwrite-demo:" });
 });
 
 async function checkApiAvailability() {
+  if (!apiUrl) return;
   checkingApi.value = true;
   try {
-    const testStore = new ApiStore("http://localhost:3001/api");
+    const testStore = new ApiStore(apiUrl);
     await testStore.list();
     apiAvailable.value = true;
   } catch (err) {
@@ -45,13 +51,13 @@ async function checkApiAvailability() {
 
 async function switchStorageMode(mode: StorageMode) {
   if (mode === "api") {
-    if (!apiAvailable.value) {
+    if (!apiUrl || !apiAvailable.value) {
       apiConnectionError.value = true;
       return;
     }
     // Test API connection before switching
     try {
-      const testStore = new ApiStore("http://localhost:3001/api");
+      const testStore = new ApiStore(apiUrl);
       await testStore.list();
       apiConnectionError.value = false;
       storageMode.value = mode;
@@ -267,12 +273,13 @@ function formatDate(d: string): string {
     <div class="page-header">
       <h1>Team Onboarding</h1>
       <p class="subtitle">
-        Multi-session demo with switchable storage backends. Start several sessions, close the tab, come back
-        and resume any of them.
+        <template v-if="apiUrl">Multi-session demo with switchable storage backends.</template>
+        <template v-else>Multi-session demo, saved in this browser.</template>
+        Start several sessions, close the tab, come back and resume any of them.
       </p>
 
-      <!-- Storage mode toggle -->
-      <div class="storage-toggle">
+      <!-- Storage mode toggle (development only: see apiUrl) -->
+      <div v-if="apiUrl" class="storage-toggle">
         <label class="storage-toggle__label">Storage:</label>
         <button
           class="storage-toggle__btn"

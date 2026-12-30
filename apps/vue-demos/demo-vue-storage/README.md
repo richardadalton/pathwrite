@@ -64,6 +64,7 @@ Notes
 - **API mode**: Each session is stored in the Express server's in-memory map. Data is shared across tabs/browsers pointing at the same server, but is lost when the server restarts.
 - The demo uses `persistence` with `strategy: "onEveryChange"` and `debounceMs: 500` to save frequently but avoid excessive writes.
 - On completion the observer deletes the snapshot automatically so completed sessions don't reappear in the session picker.
+- The storage toggle appears only on the dev server (`npm start` or `npm run dev`). A production build has no API server to use, so it offers localStorage only.
 - The storage mode toggle is disabled when a wizard is active (you can only switch from the session picker screen).
 
 API endpoints
