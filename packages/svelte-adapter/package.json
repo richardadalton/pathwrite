@@ -51,7 +51,7 @@
     "prepublishOnly": "npm run clean && npm run build"
   },
   "peerDependencies": {
-    "svelte": ">=5.0.0"
+    "svelte": ">=5.26.0 <6"
   },
   "dependencies": {
     "@daltonr/pathwrite-core": "^0.20.0"

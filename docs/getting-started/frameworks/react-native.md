@@ -8,7 +8,7 @@ Pathwrite's React Native adapter exposes path state via `useSyncExternalStore` w
 npm install @daltonr/pathwrite-core @daltonr/pathwrite-react-native
 ```
 
-Peer dependencies: `react >= 18.0.0`, `react-native >= 0.72.0`.
+Peer dependencies: `react >= 18.0.0 < 20`, `react-native >= 0.76.0 < 1`.
 
 ```ts
 import { usePath, usePathContext, PathProvider, PathShell } from "@daltonr/pathwrite-react-native";

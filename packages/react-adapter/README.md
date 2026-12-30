@@ -8,7 +8,7 @@ React adapter for Pathwrite — exposes path engine state as React state via `us
 npm install @daltonr/pathwrite-core @daltonr/pathwrite-react
 ```
 
-Peer dependencies: React 18+
+Peer dependencies: React 18 or 19
 
 ---
 

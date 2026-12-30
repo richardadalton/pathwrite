@@ -16,7 +16,7 @@ Three steps:
 npm install @daltonr/pathwrite-core @daltonr/pathwrite-react
 ```
 
-Peer dependency: `react >= 18.0.0` must already be installed.
+Peer dependency: `react >= 18.0.0 < 20` must already be installed.
 
 ## Step 2 — Define the path
 

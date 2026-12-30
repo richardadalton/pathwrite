@@ -8,7 +8,7 @@ React Native adapter for Pathwrite — exposes path engine state via `useSyncExt
 npm install @daltonr/pathwrite-core @daltonr/pathwrite-react-native
 ```
 
-Peer dependencies: `react-native >= 0.72.0`, `react >= 18.0.0`
+Peer dependencies: `react-native >= 0.76.0 < 1`, `react >= 18.0.0 < 20`
 
 ---
 
