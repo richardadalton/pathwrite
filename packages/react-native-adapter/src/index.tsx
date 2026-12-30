@@ -464,8 +464,8 @@ export interface PathShellProps {
 const ANNOUNCE_AFTER_MS = 600;
 
 /**
- * Has iOS read this out after what it is already saying. React Native's Jest
- * setup leaves the queueing call out, so it may be missing.
+ * Has iOS read this out after what it is already saying. The Jest setup of older
+ * React Native versions leaves the queueing call out, so it may be missing.
  */
 function announceInTurn(message: string): void {
   if (AccessibilityInfo.announceForAccessibilityWithOptions) {

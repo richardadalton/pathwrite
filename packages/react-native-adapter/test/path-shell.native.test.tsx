@@ -458,15 +458,20 @@ describe("PathShell on real React Native — confirming a cancel", () => {
 
 describe("PathShell on real React Native: messages announced on iOS", () => {
   // The preset's platform is iOS. These check what is asked for, not what
-  // VoiceOver says. The preset's mock has no queueing call, so the plain one is used.
+  // VoiceOver says.
   // Messages wait a little before they are said, so time is the test's to move.
   beforeEach(() => void jest.useFakeTimers());
   afterEach(() => void jest.useRealTimers());
   const listen = () => {
-    const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockClear();
+    // React Native's own mock has this call only in newer versions.
+    const queue = jest.fn<(message: string, options: { queue?: boolean }) => void>();
+    AccessibilityInfo.announceForAccessibilityWithOptions = queue;
     return (after = 1000) => {
       act(() => void jest.advanceTimersByTime(after));
-      return announce.mock.calls.splice(0).map(([message]) => message);
+      return queue.mock.calls.splice(0).map(([message, options]) => {
+        expect(options).toEqual({ queue: true });
+        return message;
+      });
     };
   };
   const pressNext = async () => {
@@ -589,17 +594,18 @@ describe("PathShell on real React Native: messages announced on iOS", () => {
     expect(said()).toEqual([]);
   });
 
-  it("waits its turn where React Native can queue it", async () => {
+  it("uses the plain call where there is none that queues", async () => {
     const info = AccessibilityInfo as any;
-    const queued = (info.announceForAccessibilityWithOptions = jest.fn());
+    const queueing = info.announceForAccessibilityWithOptions;
+    info.announceForAccessibilityWithOptions = undefined;
+    const plain = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockClear();
     try {
-      const said = listen();
       await open(required);
       await pressNext();
-      expect(said()).toEqual([]);
-      expect(queued.mock.calls).toEqual([[expect.stringContaining("Enter a name."), { queue: true }]]);
+      act(() => void jest.advanceTimersByTime(1000));
+      expect(plain.mock.calls).toEqual([["First Name: Enter a name.\nEmail: Enter an email."]]);
     } finally {
-      delete info.announceForAccessibilityWithOptions;
+      info.announceForAccessibilityWithOptions = queueing;
     }
   });
 
