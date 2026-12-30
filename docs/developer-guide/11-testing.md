@@ -136,8 +136,6 @@ it("requires card details on the billing step", async () => {
 });
 ```
 
-Don't call `path.steps[2].fieldErrors(...)` yourself. You would have to invent the context the engine passes, cast it to get past the compiler, and find the step by its position, which changes when a step is added.
-
 `goToStep()` doesn't evaluate `shouldSkip` either, so use it to reach a step's rules, not to test whether the step is visited.
 
 ---
@@ -353,6 +351,63 @@ it("parent resumes with merged sub-path data on completion", async () => {
 ```
 
 After the sub-path completes, `onSubPathComplete` on the parent step fires with the sub-path's final data. The return value is merged into the parent's data. Assert on both the parent's `stepId` (to confirm it resumed) and the parent's data (to confirm the merge was correct).
+
+---
+
+## Testing a large workflow in parts
+
+A workflow with dozens of steps should not need a test that walks through all of them to check one rule. Test it at three levels, and then add a few whole-route tests to check that the parts are joined up correctly.
+
+**A complicated rule** is worth a function of its own, which takes data and returns an answer. Test it directly, with no engine:
+
+```ts
+export function monthlyPrice(planId: string, seats: number): number {
+  const perSeat = planId === "team" ? 10 : 12;
+  return planId === "free" ? 0 : perSeat * seats;
+}
+
+it("charges less per seat on the team plan", () => {
+  expect(monthlyPrice("team", 5)).toBe(50);
+  expect(monthlyPrice("pro", 5)).toBe(60);
+});
+```
+
+**One step** can be reached with `goToStep()`, whatever comes before it. Start with the data the step needs, go to it, and try to leave:
+
+```ts
+it("won't leave the billing step without a card", async () => {
+  const engine = new PathEngine<OnboardingData>();
+  await engine.start(createOnboardingPath(fast), { ...INITIAL_DATA, planId: "pro" });
+  await engine.goToStep("billing");
+
+  await engine.next();
+  expect(engine.snapshot()!.stepId).toBe("billing");
+});
+```
+
+The first step is still entered and left, so its `onEnter` and `onLeave` run, and so does the `onEnter` of the step you go to.
+
+**A section** that stands on its own can be a [sub-path](#testing-sub-paths). It is an ordinary path, so a test can start it without its parent:
+
+```ts
+it("asks for the item's quantity after its name", async () => {
+  const engine = new PathEngine();
+  await engine.start(itemPath, { itemName: "Widget", itemQty: 1 });
+
+  await engine.next();
+  expect(engine.snapshot()!.stepId).toBe("item-qty");
+});
+```
+
+### Calling a step's functions directly
+
+You can also call a step's `fieldErrors` or `canMoveNext` with a context you make yourself. That tests the function, but not what the user gets, because the engine does the rest:
+
+- A step with `fieldErrors` and no `canMoveNext` blocks Next while there are errors.
+- `onEnter` can change the data before the rule sees it.
+- A `StepChoice` decides which step's rules apply.
+
+So prefer `goToStep()` for a step, and a plain function for a rule you want to test alone. If you do call one directly, build a real `PathStepContext` rather than casting with `as any`, and find the step by its `id`, not its position.
 
 ---
 
