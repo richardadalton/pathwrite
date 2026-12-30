@@ -34,8 +34,6 @@ export class AppComponent {
       {
         id: "contact",
         title: "Contact Us",
-        onEnter: ({ isFirstEntry }) =>
-          isFirstEntry ? { name: "", email: "", subject: "", message: "" } : undefined,
         fieldErrors: ({ data }) => {
           const m: FieldErrors = {};
           if (!(data.name as string)?.trim()) m["name"] = "Required.";

@@ -18,6 +18,7 @@ import {
   MockApplicationServices,
   createApplicationPath,
   INITIAL_DATA,
+  type ApplicationData,
   type ApplicationServices,
 } from "../src/index";
 
@@ -122,12 +123,12 @@ describe("MockApplicationServices (property) — requiresCoverLetter", () => {
 // ---------------------------------------------------------------------------
 
 describe("createApplicationPath (property) — role fieldErrors", () => {
-  const step = createApplicationPath(fast).steps[0];
-
   it("error present iff roleId is the empty string, for any string value", async () => {
     await fc.assert(
-      fc.asyncProperty(arbRoleId, (roleId) => {
-        const errors = step.fieldErrors!({ data: { ...INITIAL_DATA, roleId } } as any);
+      fc.asyncProperty(arbRoleId, async (roleId) => {
+        const engine = new PathEngine<ApplicationData>();
+        await engine.start(createApplicationPath(fast), { ...INITIAL_DATA, roleId });
+        const errors = engine.snapshot()!.fieldErrors;
         expect(!!errors.roleId).toBe(roleId === "");
       })
     );
@@ -135,12 +136,13 @@ describe("createApplicationPath (property) — role fieldErrors", () => {
 });
 
 describe("createApplicationPath (property) — experience fieldErrors", () => {
-  const step = createApplicationPath(fast).steps[1];
-
   it("yearsExperience error present iff value is empty, non-numeric, or negative", async () => {
     await fc.assert(
-      fc.asyncProperty(arbYearsStr, (yearsExperience) => {
-        const errors = step.fieldErrors!({ data: { ...INITIAL_DATA, yearsExperience } } as any);
+      fc.asyncProperty(arbYearsStr, async (yearsExperience) => {
+        const engine = new PathEngine<ApplicationData>();
+        await engine.start(createApplicationPath(fast), { ...INITIAL_DATA, yearsExperience });
+        await engine.goToStep("experience");
+        const errors = engine.snapshot()!.fieldErrors;
         const n = Number(yearsExperience);
         const shouldError = !yearsExperience || isNaN(n) || n < 0;
         expect(!!errors.yearsExperience).toBe(shouldError);
@@ -150,8 +152,11 @@ describe("createApplicationPath (property) — experience fieldErrors", () => {
 
   it("skills error present iff the value is empty or whitespace-only, for any string", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.string(), (skills) => {
-        const errors = step.fieldErrors!({ data: { ...INITIAL_DATA, skills } } as any);
+      fc.asyncProperty(fc.string(), async (skills) => {
+        const engine = new PathEngine<ApplicationData>();
+        await engine.start(createApplicationPath(fast), { ...INITIAL_DATA, skills });
+        await engine.goToStep("experience");
+        const errors = engine.snapshot()!.fieldErrors;
         expect(!!errors.skills).toBe(!skills?.trim());
       })
     );
@@ -159,12 +164,13 @@ describe("createApplicationPath (property) — experience fieldErrors", () => {
 });
 
 describe("createApplicationPath (property) — coverLetter fieldErrors", () => {
-  const step = createApplicationPath(fast).steps[3]; // index 3 = coverLetter
-
   it("no error iff trimmed length >= 20, for any string", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.string(), (coverLetter) => {
-        const errors = step.fieldErrors!({ data: { ...INITIAL_DATA, coverLetter } } as any);
+      fc.asyncProperty(fc.string(), async (coverLetter) => {
+        const engine = new PathEngine<ApplicationData>();
+        await engine.start(createApplicationPath(fast), { ...INITIAL_DATA, coverLetter });
+        await engine.goToStep("cover-letter");
+        const errors = engine.snapshot()!.fieldErrors;
         const trimLen = coverLetter?.trim().length ?? 0;
         expect(!!errors.coverLetter).toBe(trimLen < 20);
       })
@@ -181,9 +187,12 @@ describe("createApplicationPath (property) — coverLetter fieldErrors", () => {
         fc.integer({ min: 0, max: 50 }), // inner non-space chars
         fc.integer({ min: 0, max: 20 }), // leading spaces
         fc.integer({ min: 0, max: 20 }), // trailing spaces
-        (innerLen, leading, trailing) => {
+        async (innerLen, leading, trailing) => {
           const coverLetter = " ".repeat(leading) + "x".repeat(innerLen) + " ".repeat(trailing);
-          const errors = step.fieldErrors!({ data: { ...INITIAL_DATA, coverLetter } } as any);
+          const engine = new PathEngine<ApplicationData>();
+          await engine.start(createApplicationPath(fast), { ...INITIAL_DATA, coverLetter });
+          await engine.goToStep("cover-letter");
+          const errors = engine.snapshot()!.fieldErrors;
           expect(!!errors.coverLetter).toBe(innerLen < 20);
         }
       )
@@ -345,7 +354,7 @@ describe("createApplicationPath (property) — coverLetter routing", () => {
 // ---------------------------------------------------------------------------
 
 describe("createApplicationPath (property) — determinism", () => {
-  it("the same application data always visits the same steps in the same order", async () => {
+  it("a valid application's steps depend only on whether the role needs a cover letter", async () => {
     const arbValidData = fc.record({
       roleId: fc.constantFrom(...KNOWN_ROLES),
       yearsExperience: fc.integer({ min: 2, max: 30 }).map((n) => n.toString()),
@@ -355,23 +364,19 @@ describe("createApplicationPath (property) — determinism", () => {
 
     await fc.assert(
       fc.asyncProperty(arbValidData, async (data) => {
-        async function run() {
-          const engine = new PathEngine();
-          await engine.start(createApplicationPath(fast), data);
-          const visited: string[] = [];
-          while (engine.snapshot()) {
-            const before = engine.snapshot()!;
-            visited.push(before.stepId);
-            if (before.status === "completed") break;
-            await engine.next();
-            const after = engine.snapshot();
-            if (after && after.status !== "completed" && after.stepId === before.stepId) break; // blocked
-          }
-          return visited;
-        }
+        const route =
+          data.roleId === "eng" || data.roleId === "data"
+            ? ["role", "experience", "eligibility", "cover-letter", "review"]
+            : ["role", "experience", "eligibility", "review"];
 
-        const [first, second] = await Promise.all([run(), run()]);
-        expect(first).toEqual(second);
+        const engine = new PathEngine<ApplicationData>();
+        await engine.start(createApplicationPath(fast), data);
+        for (const stepId of route) {
+          expect(engine.snapshot()!.stepId).toBe(stepId);
+          await engine.next();
+        }
+        expect(engine.snapshot()!.status).toBe("completed");
+        expect(engine.snapshot()!.steps.map((s) => s.id)).toEqual(route);
       })
     );
   });

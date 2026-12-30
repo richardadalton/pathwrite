@@ -127,63 +127,68 @@ describe("MockApplicationServices", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Field validation — called directly from the step definitions
+// Field validation — read from the snapshot, as a shell does
 // ---------------------------------------------------------------------------
 
 describe("createApplicationPath — fieldErrors", () => {
-  const path = createApplicationPath(fast);
-  const roleStep = path.steps[0];
-  const experienceStep = path.steps[1];
-  const coverLetterStep = path.steps[3]; // index 3 = coverLetter (after role, experience, eligibility)
-
-  // Call fieldErrors with minimal context (path/stepId are not used by these fns)
-  function errs(step: typeof roleStep, partial: Partial<ApplicationData>) {
-    return step.fieldErrors!({ data: { ...INITIAL_DATA, ...partial } } as any);
-  }
+  let engine: PathEngine<ApplicationData>;
+  beforeEach(async () => {
+    engine = new PathEngine<ApplicationData>();
+    await engine.start(createApplicationPath(fast), INITIAL_DATA);
+  });
 
   describe("role step", () => {
     it("requires roleId", () => {
-      expect(errs(roleStep, { roleId: "" }).roleId).toBeTruthy();
+      expect(engine.snapshot()!.fieldErrors.roleId).toBeTruthy();
     });
-    it("clears the error once a role is selected", () => {
-      expect(errs(roleStep, { roleId: "eng" }).roleId).toBeUndefined();
+    it("clears the error once a role is selected", async () => {
+      await engine.setData("roleId", "eng");
+      expect(engine.snapshot()!.fieldErrors.roleId).toBeUndefined();
     });
   });
 
   describe("experience step", () => {
+    beforeEach(() => engine.goToStep("experience"));
+
     it("requires yearsExperience", () => {
-      expect(errs(experienceStep, { yearsExperience: "" }).yearsExperience).toBeTruthy();
+      expect(engine.snapshot()!.fieldErrors.yearsExperience).toBeTruthy();
     });
-    it("rejects negative years", () => {
-      expect(errs(experienceStep, { yearsExperience: "-1" }).yearsExperience).toBeTruthy();
+    it("rejects negative years", async () => {
+      await engine.setData("yearsExperience", "-1");
+      expect(engine.snapshot()!.fieldErrors.yearsExperience).toBeTruthy();
     });
-    it("rejects non-numeric input", () => {
-      expect(errs(experienceStep, { yearsExperience: "abc" }).yearsExperience).toBeTruthy();
+    it("rejects non-numeric input", async () => {
+      await engine.setData("yearsExperience", "abc");
+      expect(engine.snapshot()!.fieldErrors.yearsExperience).toBeTruthy();
     });
-    it("requires skills", () => {
-      expect(errs(experienceStep, { yearsExperience: "3", skills: "" }).skills).toBeTruthy();
+    it("requires skills", async () => {
+      await engine.setData("yearsExperience", "3");
+      expect(engine.snapshot()!.fieldErrors.skills).toBeTruthy();
     });
-    it("clears both errors with valid input", () => {
-      const e = errs(experienceStep, { yearsExperience: "3", skills: "TypeScript" });
-      expect(e.yearsExperience).toBeUndefined();
-      expect(e.skills).toBeUndefined();
+    it("clears both errors with valid input", async () => {
+      await engine.setData("yearsExperience", "3");
+      await engine.setData("skills", "TypeScript");
+      expect(engine.snapshot()!.fieldErrors).toEqual({});
     });
   });
 
   describe("coverLetter step", () => {
+    beforeEach(() => engine.goToStep("cover-letter"));
+
     it("requires a cover letter", () => {
-      expect(errs(coverLetterStep, { coverLetter: "" }).coverLetter).toBeTruthy();
+      expect(engine.snapshot()!.fieldErrors.coverLetter).toBeTruthy();
     });
-    it("rejects a letter shorter than 20 characters", () => {
-      expect(errs(coverLetterStep, { coverLetter: "Too short." }).coverLetter).toBeTruthy();
+    it("rejects a letter shorter than 20 characters", async () => {
+      await engine.setData("coverLetter", "Too short.");
+      expect(engine.snapshot()!.fieldErrors.coverLetter).toBeTruthy();
     });
-    it("accepts a letter with exactly 20 characters", () => {
-      expect(errs(coverLetterStep, { coverLetter: "A".repeat(20) }).coverLetter).toBeUndefined();
+    it("accepts a letter with exactly 20 characters", async () => {
+      await engine.setData("coverLetter", "A".repeat(20));
+      expect(engine.snapshot()!.fieldErrors.coverLetter).toBeUndefined();
     });
-    it("accepts a letter longer than 20 characters", () => {
-      expect(
-        errs(coverLetterStep, { coverLetter: "I am a great fit for this role." }).coverLetter
-      ).toBeUndefined();
+    it("accepts a letter longer than 20 characters", async () => {
+      await engine.setData("coverLetter", "I am a great fit for this role.");
+      expect(engine.snapshot()!.fieldErrors.coverLetter).toBeUndefined();
     });
   });
 });
@@ -247,43 +252,20 @@ describe("createApplicationPath — eligibility guard", () => {
 // ---------------------------------------------------------------------------
 
 describe("createApplicationPath — coverLetter shouldSkip", () => {
-  async function advanceToAfterEligibility(roleId: string) {
-    const engine = new PathEngine();
-    await engine.start(createApplicationPath(fast), {
-      ...INITIAL_DATA,
-      roleId,
-      yearsExperience: "3",
-      skills: "TS",
-    });
-    await engine.next(); // role → experience
-    await engine.next(); // experience → eligibility
-    await engine.next(); // eligibility → coverLetter or review
-    return engine;
-  }
-
-  it("includes coverLetter for 'eng' role", async () => {
-    const engine = await advanceToAfterEligibility("eng");
-    expect(engine.snapshot()?.stepId).toBe("cover-letter");
+  it.each(["eng", "data"])("includes coverLetter for '%s' role", async (roleId) => {
+    const engine = new PathEngine<ApplicationData>();
+    await engine.start(createApplicationPath(fast), { roleId, yearsExperience: "3", skills: "TS" });
+    await engine.goToStep("eligibility");
+    await engine.next();
+    expect(engine.snapshot()!.stepId).toBe("cover-letter");
   });
 
-  it("includes coverLetter for 'data' role", async () => {
-    const engine = await advanceToAfterEligibility("data");
-    expect(engine.snapshot()?.stepId).toBe("cover-letter");
-  });
-
-  it("skips coverLetter for 'pm' role", async () => {
-    const engine = await advanceToAfterEligibility("pm");
-    expect(engine.snapshot()?.stepId).toBe("review");
-  });
-
-  it("skips coverLetter for 'design' role", async () => {
-    const engine = await advanceToAfterEligibility("design");
-    expect(engine.snapshot()?.stepId).toBe("review");
-  });
-
-  it("skips coverLetter for 'devrel' role", async () => {
-    const engine = await advanceToAfterEligibility("devrel");
-    expect(engine.snapshot()?.stepId).toBe("review");
+  it.each(["pm", "design", "devrel"])("skips coverLetter for '%s' role", async (roleId) => {
+    const engine = new PathEngine<ApplicationData>();
+    await engine.start(createApplicationPath(fast), { roleId, yearsExperience: "3", skills: "TS" });
+    await engine.goToStep("eligibility");
+    await engine.next();
+    expect(engine.snapshot()!.stepId).toBe("review");
   });
 });
 
