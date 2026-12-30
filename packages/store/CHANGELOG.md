@@ -1,5 +1,31 @@
 # @daltonr/pathwrite-store
 
+## 0.21.0
+
+### Minor Changes
+
+- ffa3b37: **A path with a mistake in its definition no longer starts.** Two steps with the same `id` used to run, and report the wrong position. `start()`, `startSubPath()` and `restoreOrStart()` now throw, and the message lists every mistake: a path with no steps, a missing or repeated `id`, a `StepChoice` with nothing to choose from or a repeated form, and two different sub-paths with the same `id`. Sub-paths listed in `subPaths` are checked with the path.
+
+  The new `checkPath(path)` returns the same list, for a test of a workflow that has no app yet:
+
+  ```ts
+  expect(checkPath(claimPath)).toEqual([]);
+  ```
+
+  A name that Pathwrite does not use, such as `canMoveNxt`, is a warning in the console.
+
+  **Behaviour change:** a path that has one of these mistakes, and ran in spite of it, stops with an error. That never costs a user their draft: `restoreOrStart()` checks before it reads the store.
+
+- fbe1f9c: **A saved draft opens on the right step after the workflow has changed.** A draft recorded its position as a number, so adding or removing an earlier step opened it on a different step, and could take the user past one they had not finished. It now records the step's `id`. If that step has been removed, the user goes back to the nearest one before it that they had visited, with their answers kept. If the removed step had a sub-path open, the sub-path is closed with a console warning.
+
+  **Breaking change:** in `SerializedPathState`, `currentStepId` and `earlierStepIds` replace `currentStepIndex`, and `version` is `2`. Drafts saved by earlier versions are not restored: `restoreOrStart()` reports them through `onRestoreError`, deletes them and starts fresh.
+
+### Patch Changes
+
+- Updated dependencies [ffa3b37]
+- Updated dependencies [fbe1f9c]
+  - @daltonr/pathwrite-core@0.21.0
+
 ## 0.20.0
 
 ### Minor Changes
