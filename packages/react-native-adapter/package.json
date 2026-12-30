@@ -41,8 +41,8 @@
     "prepublishOnly": "npm run clean && npm run build"
   },
   "peerDependencies": {
-    "react": ">=18.0.0",
-    "react-native": ">=0.72.0"
+    "react": ">=18.0.0 <20",
+    "react-native": ">=0.76.0 <1"
   },
   "dependencies": {
     "@daltonr/pathwrite-core": "^0.20.0"

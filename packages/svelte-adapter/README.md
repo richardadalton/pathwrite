@@ -8,7 +8,7 @@ Svelte 5 adapter for `@daltonr/pathwrite-core` — runes-based reactive state wi
 npm install @daltonr/pathwrite-core @daltonr/pathwrite-svelte
 ```
 
-Peer dependencies: Svelte 5+.
+Peer dependencies: Svelte 5.26 or a later 5.x.
 
 > Uses Svelte 5 runes (`$state`, `$derived`, `$props`) and snippets (`{#snippet}`, `{@render}`). Not compatible with Svelte 4.
 

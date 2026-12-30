@@ -8,7 +8,7 @@ Vue 3 adapter for Pathwrite — exposes path engine state as a reactive `shallow
 npm install @daltonr/pathwrite-core @daltonr/pathwrite-vue
 ```
 
-Peer dependencies: Vue 3.3+
+Peer dependencies: Vue 3.3 or a later 3.x
 
 ---
 
