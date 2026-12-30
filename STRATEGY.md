@@ -10,22 +10,22 @@ covered, because that is the part that costs money.
 
 ## Where we are
 
-As of 0.20.0 (2026-12-30), all eight packages install from npm and load in a
+As of 0.21.0 (2026-12-30), all eight packages install from npm and load in a
 consumer project. Workstreams 1 to 11 below are done and released.
 
 **What is left before 1.0** is a closed list, agreed on 2026-12-30:
 
-1. Drafts that open on the right step after a workflow changes, limits on the
-   framework versions the packages accept, and a page that says
-   [what 1.0 promises](docs/reference/stability.md).
-2. Release 0.21 with them.
-3. Build one real app on 0.21, from npm.
-4. Fix what the app shows is broken, and release 1.0.
+1. Build one real app on 0.21, from npm.
+2. Fix what the app shows is broken, and release 1.0.
+
+0.21 brought the rest of it: drafts that open on the right step after a workflow
+changes, limits on the framework versions the packages accept, and a page that
+says [what 1.0 promises](docs/reference/stability.md).
 
 Nothing joins the list unless it loses people's data or could not be changed
 after 1.0. Everything else waits for 1.1.
 
-There are 1567 Vitest tests, 26 Jest tests on real React Native, and the
+There are 1607 Vitest tests, 26 Jest tests on real React Native, and the
 Angular adapter's tests run a second time on the newest Angular it supports.
 
 These classes of defect are held by checks that run in CI:
