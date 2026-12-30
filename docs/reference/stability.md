@@ -1,6 +1,6 @@
 # What 1.0 promises
 
-> **Draft.** Pathwrite 1.0 is not released yet. Until it is, a new 0.x version can change anything, and the [changelog](../../packages/core/CHANGELOG.md) says what changed. This page describes what will hold from 1.0.
+> Pathwrite 1.0 is not released yet. Until it is, a new 0.x version can change anything, and the [changelog](../../packages/core/CHANGELOG.md) says what changed. This page describes what will hold from 1.0.
 
 You can update to any later 1.x version without changing your code, and without your users losing work they have saved. A change that would break either waits for 2.0.
 
@@ -41,11 +41,11 @@ Your own workflow can change too. A draft opens on the step the user was on, or,
 | Package | Versions |
 |---|---|
 | React | 18 and 19 |
-| React Native | 0.72 and later |
+| React Native | 0.76 and later |
 | Vue | 3.3 and later 3.x versions |
 | Angular | 17 to 22 |
-| Svelte | 5 |
-| Solid | 1.8 and later 1.x versions |
+| Svelte | 5.26 and later 5.x versions |
+| Solid | 1.9.8 and later 1.x versions |
 
 Support for a new major version of a framework is added in a 1.x release, once Pathwrite has been tested on it. Support for an old one is dropped only in a major version of Pathwrite.
 
