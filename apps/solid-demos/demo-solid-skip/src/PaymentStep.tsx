@@ -1,16 +1,10 @@
-import { createMemo } from "solid-js";
 import { usePathContext } from "@daltonr/pathwrite-solid";
-import type { PathSnapshot } from "@daltonr/pathwrite-core";
 import type { SubscriptionData } from "./subscription";
 
-interface Props {
-  snapshot: PathSnapshot;
-}
-
-export default function PaymentStep(props: Props) {
-  const { setData } = usePathContext<SubscriptionData>();
-  const data = createMemo(() => props.snapshot.data as SubscriptionData);
-  const errors = createMemo(() => props.snapshot.fieldErrors ?? {});
+export default function PaymentStep() {
+  const { snapshot, setData } = usePathContext<SubscriptionData>();
+  const data = () => snapshot().data;
+  const errors = () => snapshot().fieldErrors;
 
   return (
     <div class="form-body">

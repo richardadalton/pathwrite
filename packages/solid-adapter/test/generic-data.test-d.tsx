@@ -76,4 +76,9 @@ describe("the shell accepts a typed definition", () => {
     void (<PathShell path={form} steps={{}} initialData={{ name: "a" }} />);
     void (<PathShell path={zipDefinition} steps={{}} engine={new PathEngine<{ zip: string }>()} />);
   });
+
+  it("a step's render function is given nothing: the step reads usePathContext()", () => {
+    // @ts-expect-error — steps are not handed the snapshot
+    void (<PathShell path={form} steps={{ "form:a": (snap) => <p>{snap.stepId}</p> }} />);
+  });
 });

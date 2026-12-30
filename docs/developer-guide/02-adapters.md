@@ -125,8 +125,8 @@ In frameworks with function-based rendering (Solid), steps are render functions:
 <PathShell
   path={myPath}
   steps={{
-    "signup:details": (snap) => <DetailsStep />,
-    "signup:review":  (snap) => <ReviewStep />,
+    "signup:details": () => <DetailsStep />,
+    "signup:review":  () => <ReviewStep />,
   }}
 />
 ```
