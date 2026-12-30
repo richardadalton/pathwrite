@@ -10,16 +10,19 @@ covered, because that is the part that costs money.
 
 ## Where we are
 
-As of 0.16.3, all eight packages install from npm and load in a consumer
-project, verified against the registry rather than against a build log. The
-engine's failure paths and serialization carry invariant and property tests,
-the engine has a single meaning of "current" (workstream 1), every adapter and
-shell is held to it by properties (workstream 2), and persistence is held to
-its guarantees by properties over generated strategy, timing and faults
-(workstream 4). `main` has 1081 Vitest tests and 17 Jest tests on real React
-Native (workstream 3).
+As of 0.19.0 (2026-12-29), all eight packages install from npm and load in a
+consumer project. Workstreams 1 to 11 below are done. All are released except
+6 (Angular) and 7 (the documentation check), which go out with the next
+release.
 
-Six classes of defect are now closed:
+**What is left of the 1.0 gate** is one release cycle without a regression
+introduced by its own fixes. 0.19.0 started that cycle, and none is recorded
+so far.
+
+There are 1565 Vitest tests, 26 Jest tests on real React Native, and the
+Angular adapter's tests run a second time on the newest Angular it supports.
+
+These classes of defect are held by checks that run in CI:
 
 - **Packaging.** `npm run verify:packages` builds every package, packs it,
   installs the tarballs outside the workspace and imports them, checking the
@@ -30,28 +33,42 @@ Six classes of defect are now closed:
 - **Torn snapshots.** A snapshot pulled during a navigation always equals the
   last one pushed, and a failed navigation commits nothing. Both are properties
   over generated navigations, not examples.
-
 - **Adapter drift.** Every adapter's snapshot equals the engine's, and every
   shell renders what the snapshot says, as properties over generated
   sequences in all six (workstream 2, released in 0.16.1).
-
 - **Simulated React Native.** The React Native shell is asserted on real
   React Native primitives, not only on a DOM stub, and the stub's
   differences are written down (workstream 3, released in 0.16.2).
-
 - **Persistence ordering.** One store operation at a time, saves in order,
   the settled state stored, a finished path never resumed and a transient
   fault never destroying a record, as properties over generated strategy,
   debounce, command sequence and store latency and faults, and over all
   three built-in stores (workstream 4, released in 0.16.3).
+- **Overlapping calls.** The engine always settles, and events arrive in the
+  order things happened, as properties over generated interleavings
+  (workstream 5, released in 0.17.1).
+- **An Angular range nobody tested.** Both ends of the supported range, 17 and
+  22, are tested, the newest against the packed package (workstream 6).
+- **Documentation that does not compile.** Every TypeScript, Vue and Svelte
+  example is compiled against the built packages (workstream 7).
 
-Since 0.16.3, the narrowing work (workstream 11) has removed or narrowed
-behaviours that cost more than they served. It was released in 0.17.0,
-and breaks six things on purpose (see there). 0.17.0 has 1124 Vitest
-tests and the same 17 on real React Native.
+**Held does not mean finished.** After workstream 5 was released, writing the
+code book (workstream 10) meant explaining every line, and that found about a
+dozen more defects. Three were in classes listed above as closed:
 
-Workstream 5 was released in 0.17.1. All that is left of the 1.0 gate is the
-release cycle described under the non-goals.
+- A brief outage on load cost the user their saved progress. The property said
+  a transient fault never *deletes* a record; the fresh path then *overwrote*
+  it.
+- A `flush()` during a restart could save the finished path as resumable. The
+  harness never reached that moment. This one was a regression: 0.16.1 began
+  announcing a restart over the old path, and the store took that for a new
+  one.
+- React missed a change that a step made as it mounted. The generated
+  scenarios had no step that did that.
+
+Each property was true and stated too narrowly, or its generator never
+reached the case. All three were fixed in 0.19.0.
+
 A conversational front end, where an LLM walks the user through a path, is
 proposed in `docs/proposals/conversational-agent.md`; it is outside the
 gate.
@@ -138,9 +155,9 @@ shell path and store path, it would make a packaged workflow behave differently
 in each app, and an option can be added after 1.0 without breaking anyone but
 not removed. Add one only if a real case needs it.
 
-**Decided: a retry's commit carries the original action's cause.** Its phase
-events, and a repeat failure, say `"retry"`; the commit says `"next"`,
-`"cancel"` and so on. `matchesStrategy("onNext")` picks moves by cause, and
+**Decided: a retry carries the original action's cause.** Every event says
+`"next"`, `"cancel"` and so on. (Until 0.17.0 its phase events, and a repeat
+failure, said `"retry"`; see N5 in workstream 11.) `matchesStrategy("onNext")` picks moves by cause, and
 under the revert model a retried navigation moves only at its commit.
 
 The invariants (`packages/core/test/committed-snapshot.properties.test.ts`) were
@@ -211,12 +228,13 @@ not accessibility elements, so their role, value and labels were ignored and
 VoiceOver would have read the dots as bare numbers. Fixed in the shell, and the
 stub now applies accessibility props only where React Native does.
 
-**Open: announcements on iOS.** Nothing announces the error panel or the
-validation summary when they appear on iOS: their live region is
-Android-only, and their alert role sits on a container that is not an
-accessibility element. The fix is `AccessibilityInfo.announceForAccessibility`
-when they appear, which neither suite can check. Not part of the 1.0 gate
-unless decided otherwise.
+**Open: validation messages on iOS.** iOS ignores live regions, so what
+appears there after a press is silent unless the shell announces it. Since
+0.18.0 it does, with `AccessibilityInfo.announceForAccessibility`, for the
+error panel and the cancel question; the native suite checks that the call is
+made, though not that it is spoken. The validation summary, a guard's reason
+and warnings are still not announced. Not part of the 1.0 gate unless decided
+otherwise.
 
 ### 4. Store properties over the real space — done
 
@@ -242,12 +260,15 @@ under `onComplete`, `flush()` writes nothing mid-path (N1), so a failed audit
 write leaves nothing to resume; and a top-level `cancel()` discards the saved
 record by default (N2), with `cancelBehaviour: "keep"` to keep it.
 
-**Open: a good way to confirm a cancel.** Because Cancel now discards the
-saved record, an accidental press loses the user's draft, and nothing built
-in lets an app ask first. Deferred on 2026-12-22 to get it right rather than
-quick: what it has to settle (one shared implementation rather than six,
-not in the engine, a late answer after the path changed, custom footers) is
-under N10 in the narrowing proposal.
+**Closed since: confirming a cancel (N10).** Because Cancel discards the saved
+record, an accidental press lost the user's draft. Since 0.18.0 a path can
+carry a `confirmCancel` question, which the shell asks before cancelling; the
+design is in `docs/proposals/confirm-cancel.md`.
+
+**Closed since: a load that fails.** When the store cannot be read,
+`restoreOrStart()` starts nothing until the app's `onLoadFailed` answers
+`"retry"` or `"startFresh"`; without one it rejects (0.19.0). The property
+now also checks that no path starts after a failed load.
 
 The original plan, for reference:
 
@@ -274,8 +295,8 @@ abandoned navigations still ran hooks, `settled()` could hang, subscribers
 could be left on an old snapshot, and `resetStep()` lost typing. Twelve
 planted defects were each caught in 5 of 5 runs.
 
-With this, workstreams 1 to 5 are complete and released. What is left of the
-1.0 gate is one release cycle without a regression introduced by its own fixes.
+With this, workstreams 1 to 5, the ones the 1.0 gate asks for, are complete
+and released.
 
 The original plan, for reference:
 
@@ -292,7 +313,20 @@ workstream 1 harness.)
 
 **Done when** that property runs over generated interleavings.
 
-### 6. Angular modernisation
+### 6. Angular modernisation — done, not yet released
+
+The shell uses `@if` and `@for`, and compiles under `strictTemplates`, which
+found nothing in it. `npm run verify:angular` packs the adapter, installs the
+newest Angular in the peer range (22), runs the adapter's tests on it and
+compiles the Angular demos with `strictTemplates`; it is a CI job of its own.
+The old and new templates rendered the same in all 7,302 comparisons.
+`ngTemplateOutlet` stays: it is not deprecated. When Angular 23 is released,
+raising the peer range moves the check with it.
+
+**Open:** the custom header, footer and completion templates have no context
+types, so a misspelled action in one still compiles.
+
+The original plan, for reference:
 
 **Why.** The only adapter untouched by this work, and the one with the weakest
 safety net. Its shell is built on `*ngIf` / `*ngFor` / `ngTemplateOutlet`,
@@ -309,7 +343,20 @@ findings.
 **Done when** the template compiles under `strictTemplates` and the peer range
 has an upper bound that CI tests against.
 
-### 7. A documentation compile gate
+### 7. A documentation compile gate — done, not yet released
+
+`npm run docs:check` compiles every example in the README, `docs/` and the
+package READMEs against the built packages, in CI and before a release.
+Angular, Vue and Svelte templates go through their own compilers. Fragments
+are completed rather than suppressed: names that belong to the reader are
+listed in `scripts/docs-examples-context.ts`, and no example is left out. It
+does not run the examples or check the prose.
+
+It found that the README's first example and the first tutorial did not
+compile under strict TypeScript, and that the async chapter called two valid
+guard results invalid.
+
+The original plan, for reference:
 
 **Why.** Ten documented data types could not compile as written, and the Svelte
 guide taught an API removed in 0.14.0. Both were found by reading, which does
@@ -335,11 +382,15 @@ a bare-id lookup.
 `no-explicit-any` is `error` in every package's `src` and `warn` in tests;
 proven by linting a planted `any` in each of the eight `src` folders.
 
-### 10. An annotated code book (after workstream 1) — first draft complete
+### 10. An annotated code book — done
 
-**So far.** `docs/annotated_code/` has the build (`npm run book`) and all 14 chapters: the engine,
-the store, the adapters, the tests and the demos. Next, improve the code that was hard
-to explain, and fix the bugs that writing it found. CI runs `npm run book:check`.
+`docs/annotated_code/` has the build (`npm run book`) and all 14 chapters: the
+engine, the store, the adapters, the tests and the demos. CI runs
+`npm run book:check`, which fails when a listing's code has changed. The
+defects found by writing it were fixed in 0.19.0. What remains is optional:
+tidying the code that was hardest to explain.
+
+The original plan, for reference:
 
 **Why.** The reference docs explain how to use Pathwrite; nothing explains how
 it works. An annotated walk through the engine, the adapters and the samples
@@ -392,7 +443,8 @@ it made unnecessary.
   `{ data, serializedState }` (`RestoreKeyValue`), and the pre-0.13
   restore that replayed hooks is gone (N7).
 - **Dropped:** N4 (`suspend()` clearing the error), because the shells'
-  "Save and come back later" depends on it.
+  "Save and come back later" button depended on it. That button was removed in
+  0.19.0, since it saved nothing.
 
 Proof: each item's tests failed first. Planted defects were caught 5 of
 5 times for N1, N9, N8 and four of N2's five; the fifth N2 plant (a
@@ -407,9 +459,9 @@ prop started after mount; four nested demos' completion screens read the
 stored `restoreKey` value as the inner data and showed empty fields; and
 seven documentation examples disabled Next on `canMoveNext`.
 
-**Open: a good way to confirm a cancel (N10).** Recorded under
-workstream 4 above. Drafted in `docs/proposals/confirm-cancel.md`, which also
-found that Back can cancel a path, and so delete its saved record.
+**Closed since: N10, confirming a cancel**, in 0.18.0 (see workstream 4). Its
+design found that Back could also cancel a path, and so delete its saved
+record. Since 0.19.0 Back never cancels.
 
 ---
 
@@ -418,6 +470,11 @@ found that Back can cancel a path, and so delete its saved record.
 **Every fix ships with an invariant that fails without it.** Before writing the
 fix, write the assertion and watch it go red. This is the single practice that
 would have prevented most of the September regressions.
+
+**When a property holds, ask what its generator cannot reach.** The three
+defects described under "Where we are" got past properties that passed. For
+each new one, write down the situations it never produces, and either
+generate them or say so beside it.
 
 **Prefer closing a surface to running a review.** Reviews find defects in
 proportion to where they are pointed, and their output is unbounded. Coverage of
@@ -430,7 +487,7 @@ Eight vite configs and one test mock hid two shipped defects between them. They
 deserve the same scrutiny as `src`.
 
 **Keep the demo smoke test honest.** `npm run smoke:demos` starts only the
-demos that have a root `demo:` script, and eight demo apps have none, including
+demos that have a root `demo:` script, and seven demo apps have none, including
 four of the five web async demos. When a change touches one of those, build and
 type-check it directly, or give it a script.
 
@@ -443,14 +500,16 @@ condition, a file that must ship — add it there and prove it fails first.
 ## Explicit non-goals
 
 - **A fourth broad review.** It would produce another long list, most of it in
-  the adapters, and reading is not what closes those gaps.
+  the adapters, and reading is not what closes those gaps. The code book was
+  different: explaining each line forced a claim about it that could be tested.
 - **Chasing the remaining test stderr.** What is left is a V8-level
   `PromiseRejectCallback` RangeError from vitest's rejection reporting. It does
   not reproduce outside the runner and the engine handles the underlying case
   correctly.
 - **1.0 on a date.** The honest gate for 1.0 is workstreams 1 through 5 landed
   and one release cycle passing without a regression introduced by its own
-  fixes. That is a condition, not a schedule.
+  fixes. That is a condition, not a schedule. The first half is met; the cycle
+  began with 0.19.0.
 
 ---
 
@@ -465,4 +524,5 @@ Watch these rather than the test count:
   one that used to reach npm.
 - **Surfaces with zero generated coverage.** None since workstream 2: every
   adapter and shell runs P1 and P2, and since workstream 4 persistence runs
-  its own five. Keep it at zero.
+  its own five. Keep it at zero. It says nothing about how much of each
+  surface the generators reach.
