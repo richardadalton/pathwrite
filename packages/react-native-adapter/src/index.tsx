@@ -456,9 +456,16 @@ export interface PathShellProps {
 }
 
 /**
- * Has iOS read this out after what it is already saying, which is usually the
- * button just pressed. It may drop an announcement that cannot wait. React
- * Native's Jest setup leaves the queueing call out, so it may be missing.
+ * How long to wait before having iOS read out a message. After a refused Next
+ * the messages push the button down, so VoiceOver says its name again. On a
+ * real iPhone that cut off, or dropped, a message sent at once, even when
+ * queued. 300 ms was enough there, so this leaves some room.
+ */
+const ANNOUNCE_AFTER_MS = 600;
+
+/**
+ * Has iOS read this out after what it is already saying. React Native's Jest
+ * setup leaves the queueing call out, so it may be missing.
  */
 function announceInTurn(message: string): void {
   if (AccessibilityInfo.announceForAccessibilityWithOptions) {
@@ -595,9 +602,15 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   // The messages above the footer, for iOS too. A message is announced when it
   // appears, so typing does not repeat the ones already there. After a refused
   // Next every error is announced again, or a second press would get silence.
+  const waiting = useRef<string[]>([]);
+  const announceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const announced = useRef<{ step: string; messages: string[] }>({ step: "", messages: [] });
   useEffect(() => {
-    if (Platform.OS !== "ios" || snapshot === null || snapshot.pending !== null) return;
+    if (Platform.OS !== "ios" || snapshot?.pending) return;
+    if (snapshot === null) {
+      announced.current = { step: "", messages: [] };
+      return;
+    }
     const step = `${snapshot.runId}:${snapshot.nestingLevel}:${snapshot.pathId}:${snapshot.stepId}`;
     const before = announced.current.step === step ? announced.current.messages : [];
     const refused = nextFinished.current;
@@ -614,8 +627,23 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
 
     const isNew = (message: string) => !before.includes(message);
     const toSay = [...(refused ? errors : errors.filter(isNew)), ...warnings.filter(isNew)];
-    if (toSay.length > 0) announceInTurn(toSay.join("\n"));
+    if (toSay.length === 0) return;
+    waiting.current.push(...toSay);
+    announceTimer.current ??= setTimeout(() => {
+      announceTimer.current = undefined;
+      // Leave out what was put right, or left behind, during the wait.
+      const still = announced.current.messages.filter((message) => waiting.current.includes(message));
+      waiting.current = [];
+      if (still.length > 0) announceInTurn(still.join("\n"));
+    }, ANNOUNCE_AFTER_MS);
   }, [snapshot, validateWhen, validationDisplay]);
+  useEffect(
+    () => () => {
+      clearTimeout(announceTimer.current);
+      announceTimer.current = undefined;
+    },
+    []
+  );
 
   const startedRef = useRef(false);
   useEffect(() => {

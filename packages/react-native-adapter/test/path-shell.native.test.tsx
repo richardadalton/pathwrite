@@ -10,7 +10,7 @@
  * pair asserts the same thing against both. See
  * docs/proposals/real-react-native.md.
  */
-import { describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, render, screen, userEvent } from "@testing-library/react-native";
 import {
   AccessibilityInfo,
@@ -459,9 +459,15 @@ describe("PathShell on real React Native — confirming a cancel", () => {
 describe("PathShell on real React Native: messages announced on iOS", () => {
   // The preset's platform is iOS. These check what is asked for, not what
   // VoiceOver says. The preset's mock has no queueing call, so the plain one is used.
+  // Messages wait a little before they are said, so time is the test's to move.
+  beforeEach(() => void jest.useFakeTimers());
+  afterEach(() => void jest.useRealTimers());
   const listen = () => {
     const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockClear();
-    return () => announce.mock.calls.splice(0).map(([message]) => message);
+    return (after = 1000) => {
+      act(() => void jest.advanceTimersByTime(after));
+      return announce.mock.calls.splice(0).map(([message]) => message);
+    };
   };
   const pressNext = async () => {
     await userEvent.press(await screen.findByRole("button", { name: /^Next/ }));
@@ -559,6 +565,30 @@ describe("PathShell on real React Native: messages announced on iOS", () => {
     expect(said()).toEqual([]);
   });
 
+  it("waits for VoiceOver to finish with the button", async () => {
+    const said = listen();
+    await open(required);
+    await pressNext();
+    expect(said(300)).toEqual([]);
+    expect(said(300)).toEqual(["First Name: Enter a name.\nEmail: Enter an email."]);
+  });
+
+  it("leaves out an error that was put right during the wait", async () => {
+    const said = listen();
+    const { type } = await open(required);
+    await pressNext();
+    await type("firstName", "Al");
+    expect(said()).toEqual(["Email: Enter an email."]);
+  });
+
+  it("says nothing once the shell is gone", async () => {
+    const said = listen();
+    await open(required);
+    await pressNext();
+    screen.unmount();
+    expect(said()).toEqual([]);
+  });
+
   it("waits its turn where React Native can queue it", async () => {
     const info = AccessibilityInfo as any;
     const queued = (info.announceForAccessibilityWithOptions = jest.fn());
@@ -566,8 +596,8 @@ describe("PathShell on real React Native: messages announced on iOS", () => {
       const said = listen();
       await open(required);
       await pressNext();
-      expect(queued.mock.calls).toEqual([[expect.stringContaining("Enter a name."), { queue: true }]]);
       expect(said()).toEqual([]);
+      expect(queued.mock.calls).toEqual([[expect.stringContaining("Enter a name."), { queue: true }]]);
     } finally {
       delete info.announceForAccessibilityWithOptions;
     }
