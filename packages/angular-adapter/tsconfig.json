@@ -9,7 +9,7 @@
   },
   "angularCompilerOptions": {
     "compilationMode": "partial",
-    "strictTemplates": false
+    "strictTemplates": true
   },
   "include": ["src/**/*.ts"]
 }

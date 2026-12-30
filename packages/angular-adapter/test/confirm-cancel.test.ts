@@ -3,7 +3,7 @@ import "zone.js";
 import "zone.js/testing";
 import "@angular/compiler";
 import { beforeAll } from "vitest";
-import { Component, TemplateRef } from "@angular/core";
+import { ChangeDetectorRef, Component, TemplateRef } from "@angular/core";
 import type { ComponentFixture } from "@angular/core/testing";
 import { TestBed } from "@angular/core/testing";
 import {
@@ -90,6 +90,8 @@ function driver(): ConfirmShellDriver {
     flush,
     async swapEngine(engine) {
       fixture!.componentInstance.engine = engine;
+      // Without Zone.js, the default since Angular 21, a changed field has to be announced.
+      fixture!.componentRef.injector.get(ChangeDetectorRef).markForCheck();
       await flush();
     },
     unmount: () => fixture?.destroy(),
