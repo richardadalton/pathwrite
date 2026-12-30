@@ -181,7 +181,7 @@ async function execute(run: Run, reach: Reach = newReach()): Promise<string[]> {
       }
       completedWith = null;
     }
-    if (event.type !== "stateChanged" && event.type !== "resumed") return edits.clear();
+    if (event.type !== "stateChanged") return edits.clear();
     if (event.type === "stateChanged" && event.cause === "complete") {
       completedWith = { ...event.snapshot.data };
       return edits.clear();

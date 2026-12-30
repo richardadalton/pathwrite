@@ -23,7 +23,7 @@ const policy: PathDefinition = {
 const engine = new PathEngine();
 await engine.start(policy, { drivers: ["Ada"] });
 engine.subscribe((event) => {
-  if (event.type === "resumed") console.log("resumed", event.resumedPathId, event.snapshot.data);
+  if (event.type === "resumed") console.log("resumed: finished", event.fromSubPathId);
   else if (event.type === "stateChanged" && !event.snapshot.pending)
     console.log(event.cause, event.snapshot.pathId, event.snapshot.stepId, event.snapshot.data);
 });

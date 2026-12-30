@@ -76,7 +76,7 @@ type PendingPhase = "validating" | "leaving" | "entering" | "completing";
 | `"entering"` | `shouldSkip` and `onEnter` of the step being entered |
 | `"completing"` | `onComplete`, or a parent step's `onSubPathComplete` |
 
-A navigation runs against a private draft and **commits atomically**: the new position, skipped steps and every hook's patch become visible in a single `stateChanged`, `resumed` or `completed` event, with `pending: null`. Each phase change also emits `stateChanged`, with the committed state plus the current `pending`. A snapshot pulled with `snapshot()` mid-flight always equals the last one emitted.
+A navigation runs against a private draft and **commits atomically**: the new position, skipped steps and every hook's patch become visible together, in a `stateChanged` with `pending: null` (or in `completed`, if the finished path is dismissed). Each phase change also emits `stateChanged`, with the committed state plus the current `pending`. A snapshot pulled with `snapshot()` mid-flight always equals the last one emitted.
 
 If a guard or hook throws, the draft is dropped: committed state is unchanged, `status` becomes `"error"`, and `snapshot.error` records the `action` and the `phase` it failed in. The one exception is the root `start()` / `restart()`, which commits the first step immediately with `pending: { action: "start", phase: "entering" }`. There is no earlier state to keep on screen, so a failed first `onEnter` leaves that step showing the error.
 
@@ -255,8 +255,10 @@ Each value names the public method that triggered the `stateChanged` event, exce
 | `completed` | When the top-level path finishes naturally (user advances past the last step). | `pathId: string`, `data: PathData` (final state) |
 | `cancelled` | When the top-level path is cancelled via `cancel()`. | `pathId: string`, `data: PathData` |
 | `suspended` | When `suspend()` is called on a settled engine, after the `stateChanged` (cause `"suspend"`) that announces the cleared error. Signals the app to dismiss the UI; the engine's state is otherwise left intact. | `pathId: string`, `data: PathData` |
-| `resumed` | When a sub-path **completes** and the parent path is restored. Not emitted for a sub-path cancel. | `resumedPathId: string` (parent path ID), `fromSubPathId: string`, `snapshot: PathSnapshot` |
+| `resumed` | When a sub-path **completes** and the parent path is restored, straight after the `stateChanged` that shows the parent. Not emitted for a sub-path cancel. | `resumedPathId: string` (parent path ID), `fromSubPathId: string`, `snapshot: PathSnapshot` |
 
+> While a path is active, every change to its snapshot arrives as a `stateChanged`. A listener that only keeps itself up to date needs no other event, except `completed` and `cancelled` for when there is no path left. A finished sub-path has the cause that finished it, usually `"next"`, and not `"complete"`, which means the whole path.
+>
 > Cancelling a sub-path emits neither `cancelled` nor `resumed`: the parent is restored and `stateChanged` fires with cause `"cancel"` (once with `pending: { action: "cancel", phase: "leaving" }` while the sub-path is still showing and `onSubPathCancel` runs, then with the parent committed and `pending: null`). The top-level `cancelled` event is only for the root path being cancelled.
 
 ---
@@ -701,8 +703,8 @@ The `ObserverStrategy` values and when `matchesStrategy` returns `true` for each
 
 | Strategy | Fires when |
 |---|---|
-| `"onEveryChange"` | A `stateChanged` event where `status` is `"idle"` or `"error"`, or a `"resumed"` event |
-| `"onNext"` | A `stateChanged` event caused by `next` (or by a sub-path `cancel`) where `status` is `"idle"` or `"error"`, and every `resumed` event — so the return from a sub-path is always covered |
+| `"onEveryChange"` | A `stateChanged` event where `pending` is `null` and `status` is `"idle"` or `"error"` |
+| `"onNext"` | A `stateChanged` event caused by `next` (including one that finishes a sub-path) or by a sub-path `cancel`, where `pending` is `null` and `status` is `"idle"` or `"error"` |
 | `"onSubPathComplete"` | A `"resumed"` event (a sub-path finished and the parent resumed — not a cancel) |
 | `"onComplete"` | A `"completed"` event |
 | `"manual"` | Never — caller decides when to save |

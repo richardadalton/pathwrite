@@ -468,6 +468,50 @@ describe("PathEngine — events", () => {
     expect(resumed).toMatchObject({ type: "resumed", resumedPathId: "parent", fromSubPathId: "sub" });
   });
 
+  it("announces a finished sub-path with stateChanged and then resumed, both showing the parent", async () => {
+    const engine = new PathEngine();
+    await engine.start(twoStepPath("parent"));
+    await engine.startSubPath(twoStepPath("sub"));
+    await engine.next();
+    const events = collectEvents(engine);
+    await engine.next(); // completes sub
+    const settled = events.filter((e) => e.type !== "stateChanged" || e.snapshot.pending === null);
+    expect(settled).toMatchObject([
+      { type: "stateChanged", cause: "next", snapshot: { pathId: "parent", nestingLevel: 0 } },
+      { type: "resumed", snapshot: { pathId: "parent", nestingLevel: 0 } },
+    ]);
+  });
+
+  it("says what finished a sub-path whose steps are all skipped", async () => {
+    const engine = new PathEngine();
+    await engine.start(twoStepPath("parent"));
+    const events = collectEvents(engine);
+    await engine.startSubPath({ id: "sub", steps: [{ id: "s", shouldSkip: () => true }] });
+    expect(events.slice(-2)).toMatchObject([
+      { type: "stateChanged", cause: "start", snapshot: { pathId: "parent", pending: null } },
+      { type: "resumed", resumedPathId: "parent", fromSubPathId: "sub" },
+    ]);
+  });
+
+  it("nothing comes between the two, even when a subscriber acts on the first", async () => {
+    const engine = new PathEngine();
+    await engine.start(twoStepPath("parent"));
+    await engine.startSubPath({ id: "sub", steps: [{ id: "s" }] });
+    const types: string[] = [];
+    let acted = false;
+    engine.subscribe((e) => {
+      if (acted || e.type !== "stateChanged" || e.snapshot.pending || e.snapshot.pathId !== "parent") return;
+      acted = true;
+      void engine.setData("seen", true);
+    });
+    engine.subscribe((e) => {
+      if (e.type !== "stateChanged") types.push(e.type);
+      else if (!e.snapshot.pending) types.push(e.cause);
+    });
+    await engine.next();
+    expect(types).toEqual(["next", "resumed", "setData"]);
+  });
+
   it("does not emit completed or resumed when a sub-path is cancelled", async () => {
     const engine = new PathEngine();
     const events = collectEvents(engine);
@@ -2398,7 +2442,7 @@ describe("PathEngine — error handling", () => {
     expect(events.map((e) => e.type)).not.toContain("completed");
     const resumed = events.filter((e) => e.type === "resumed");
     expect(resumed).toHaveLength(1);
-    // Adapters read their snapshot straight off the resumed event, so it must be settled.
+    // A listener may read the snapshot straight off the resumed event, so it must be settled.
     expect((resumed[0] as Extract<PathEvent, { type: "resumed" }>).snapshot.status).toBe("idle");
 
     // And the parent can still carry on to its remaining step.
@@ -6011,8 +6055,22 @@ describe("matchesStrategy — onNext covers the return from a sub-path", () => {
     snapshot: settled,
   };
 
-  it("matches resumed (sub-path completed, parent resumed)", () => {
-    expect(matchesStrategy("onNext", resumed)).toBe(true);
+  it("matches a finished sub-path once, on the stateChanged that announces it", async () => {
+    expect(matchesStrategy("onNext", resumed)).toBe(false);
+    expect(matchesStrategy("onEveryChange", resumed)).toBe(false);
+    expect(matchesStrategy("onSubPathComplete", resumed)).toBe(true);
+
+    for (const strategy of ["onNext", "onEveryChange", "onSubPathComplete"] as const) {
+      const engine = new PathEngine();
+      await engine.start({ id: "parent", steps: [{ id: "a" }] });
+      await engine.startSubPath({ id: "child", steps: [{ id: "c" }] });
+      const matched: string[] = [];
+      engine.subscribe((e) => {
+        if (matchesStrategy(strategy, e)) matched.push(e.type);
+      });
+      await engine.next();
+      expect(matched).toEqual([strategy === "onSubPathComplete" ? "resumed" : "stateChanged"]);
+    }
   });
 
   it("matches a settled stateChanged with cause cancel (sub-path cancelled back to the parent)", () => {

@@ -15,8 +15,7 @@ function usePath(options):
   reactiveSnapshot = framework.createReactiveSlot(engine.snapshot())
 
   unsubscribe = engine.subscribe(event => {
-    if event is stateChanged or resumed  → reactiveSnapshot.set(event.snapshot)
-    if event is completed or cancelled   → reactiveSnapshot.set(null)
+    reactiveSnapshot.set(engine.snapshot())
   })
 
   framework.onCleanup(() => unsubscribe())
@@ -467,8 +466,7 @@ export function usePath<TData>(options?: { engine?: PathEngine; onEvent?: ... })
 **2. Sync the engine to a reactive slot**
 
 The exact API differs per framework. The invariants are always the same:
-- On `stateChanged` or `resumed`: write `event.snapshot` into the reactive slot
-- On `completed` or `cancelled`: write `null` into the reactive slot
+- On every event: write the event's `snapshot` into the reactive slot, or `engine.snapshot()` if the event has none. That is `null` once there is no path, and a finished path that stays on screen keeps its snapshot
 - Return an `unsubscribe` function and call it during component teardown
 
 ```typescript
@@ -476,11 +474,7 @@ The exact API differs per framework. The invariants are always the same:
 const [snapshot, setSnapshot] = framework.createSignal(engine.snapshot());
 
 const unsubscribe = engine.subscribe(event => {
-  if (event.type === "stateChanged" || event.type === "resumed") {
-    setSnapshot(event.snapshot);
-  } else if (event.type === "completed" || event.type === "cancelled") {
-    setSnapshot(null);
-  }
+  setSnapshot("snapshot" in event ? event.snapshot : engine.snapshot());
   options?.onEvent?.(event);
 });
 

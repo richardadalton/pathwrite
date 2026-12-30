@@ -548,7 +548,9 @@ export interface PathSnapshot<TData extends PathData = PathData> {
 }
 
 /**
- * Identifies the public method that triggered a `stateChanged` event.
+ * Identifies the public method that triggered a `stateChanged` event. A finished
+ * sub-path has the cause that finished it, usually `"next"`; `"complete"` means
+ * the whole path.
  */
 export type StateChangeCause =
   | "start"
@@ -563,6 +565,13 @@ export type StateChangeCause =
   | "suspend"
   | "validate";
 
+/**
+ * While a path is active, `stateChanged` announces every change to its snapshot,
+ * so it is the only event needed to keep up to date. The others say what
+ * happened: `suspended` and `resumed` always follow a `stateChanged`, as does
+ * `completed` when the finished path stays on screen. When no path is left there
+ * is no snapshot to send, and `completed` or `cancelled` comes alone.
+ */
 export type PathEvent<TData extends PathData = PathData> =
   | { type: "stateChanged"; cause: StateChangeCause; snapshot: PathSnapshot<TData> }
   | { type: "completed"; pathId: string; data: PathData }
@@ -597,7 +606,7 @@ export type PathObserver<TData extends PathData = PathData> = (
  *
  * | Strategy            | Triggers when                                              |
  * |---------------------|------------------------------------------------------------|
- * | `"onEveryChange"`   | Any settled `stateChanged` or `resumed`                    |
+ * | `"onEveryChange"`   | Any settled `stateChanged`                                 |
  * | `"onNext"`          | `next()` completes navigation *(default)*                  |
  * | `"onSubPathComplete"` | Sub-path finishes and the parent resumes                 |
  * | `"onComplete"`      | The entire path completes                                  |
@@ -624,18 +633,15 @@ export function matchesStrategy(strategy: ObserverStrategy, event: PathEvent): b
       // Only react once the engine has settled — stateChanged also fires on
       // every phase of a navigation in flight (`pending` set).
       return (
-        (event.type === "stateChanged" &&
-          event.snapshot.pending === null &&
-          (event.snapshot.status === "idle" || event.snapshot.status === "error")) ||
-        event.type === "resumed"
+        event.type === "stateChanged" &&
+        event.snapshot.pending === null &&
+        (event.snapshot.status === "idle" || event.snapshot.status === "error")
       );
     case "onNext":
       // "The user's position moved forward and settled." Besides next(),
-      // that includes leaving a sub-path: completion emits only `resumed`
-      // (no stateChanged), and a cancel back to the parent emits stateChanged
-      // with cause "cancel". Without these, the last save is still *inside*
-      // the sub-path and a restore drops the user back into a finished flow.
-      if (event.type === "resumed") return true;
+      // that includes a cancel back to the parent of a sub-path. Without it, the
+      // last save is still *inside* the sub-path and a restore drops the user
+      // back into a flow they left. (Finishing a sub-path is itself a "next".)
       return (
         event.type === "stateChanged" &&
         (event.cause === "next" || event.cause === "cancel") &&
@@ -1596,7 +1602,7 @@ export class PathEngine<TData extends PathData = PathData> {
         this.emitStateChanged(outcome.cause ?? cause);
         break;
       case "resumed":
-        this.emit({
+        this.emit(this.stateChanged(cause), {
           type: "resumed",
           resumedPathId: draft.active.definition.id,
           fromSubPathId: outcome.fromSubPathId,
@@ -2315,8 +2321,7 @@ export function nestedShellState(
   engine: PathEngine,
   path: PathDefinition | undefined
 ): RestoreKeyValue | null {
-  // A sub-path that completes is announced by "resumed" alone.
-  if (event.type !== "stateChanged" && event.type !== "resumed") return null;
+  if (event.type !== "stateChanged") return null;
   const serializedState = engine.exportState();
   if (!serializedState) return null;
   if (path) warnAboutUnlistedSubPaths(serializedState, { [path.id]: path });
