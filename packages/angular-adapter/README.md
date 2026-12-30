@@ -131,7 +131,7 @@ Step content is provided via `<ng-template pwStep="pathId:stepId">` directives i
 | `initialData` | `PathData` | `{}` | Initial data passed to `facade.start()` when the shell starts its path; not used when it restores one under `restoreKey`. |
 | `engine` | `PathEngine` | — | Externally-managed engine (e.g. from `restoreOrStart()`). Suppresses `autoStart`. May be provided after mount (e.g. once an async `restoreOrStart()` resolves): the shell adopts it, re-subscribing and re-seeding from the new engine. Set `autoStart` to `false` if the shell should not start its own path in the meantime. |
 | `autoStart` | `boolean` | `true` | Start the path on `ngOnInit`. Ignored when `engine` is provided. |
-| `validationDisplay` | `"summary" \| "inline" \| "both"` | `"summary"` | Where `fieldErrors` are rendered. Use `"inline"` so step components render their own errors. |
+| `validationDisplay` | `"summary" \| "inline" \| "both"` | `"summary"` | Where `fieldErrors` are rendered. Use `"inline"` so step components render their own errors, warnings and `blockingError`. |
 | `layout` | `"wizard" \| "form" \| "auto" \| "tabs"` | `"auto"` | `"wizard"`: Back on left, Cancel+Submit on right. `"form"`: Cancel on left, Submit on right, no Back. `"tabs"`: No progress header or footer — for tabbed interfaces. `"auto"` picks `"form"` for single-step paths. |
 | `progressLayout` | `"merged" \| "split" \| "rootOnly" \| "activeOnly"` | `"merged"` | How the root and sub-path progress bars are arranged while a sub-path is active. |
 | `hideProgress` | `boolean` | `false` | Hide the progress indicator. Also hidden automatically for single-step paths. |
@@ -153,7 +153,7 @@ Step content is provided via `<ng-template pwStep="pathId:stepId">` directives i
 
 ### Custom header and footer
 
-Use `pwShellHeader` and `pwShellFooter` templates (`PathShellHeaderDirective`, `PathShellFooterDirective`) to replace the built-in sections. The header template receives the `PathSnapshot` as implicit context and is shown even for single-step paths (hidden under `hideProgress` or `layout="tabs"`). The footer template receives the snapshot plus `actions` (`PathShellActions`: `next`, `previous`, `cancel`, `goToStep`, `goToStepChecked`, `setData`, `restart`, `retry`, `suspend`, all returning `Promise<void>`):
+Use `pwShellHeader` and `pwShellFooter` templates (`PathShellHeaderDirective`, `PathShellFooterDirective`) to replace the built-in sections. The header template receives the `PathSnapshot` as implicit context and is the only progress shown, inside sub-paths and above the completion panel too, even for single-step paths (hidden under `hideProgress` or `layout="tabs"`). The footer template receives the snapshot plus `actions` (`PathShellActions`: `next`, `previous`, `cancel`, `goToStep`, `goToStepChecked`, `setData`, `restart`, `retry`, `suspend`, all returning `Promise<void>`):
 
 ```html
 <!-- path.id === "job-application" -->

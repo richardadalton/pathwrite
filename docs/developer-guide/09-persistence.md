@@ -402,6 +402,68 @@ saver.dispose();
 
 ---
 
+**A page can open while the last one is still saving.** React, for one, runs one page's cleanup and the next page's effect in the same turn, so `await saver.flush()` cannot hold the next page back. `restoreOrStart()` does: it waits for every save to the same store object and key that has not landed yet. Create the store once and share it, so that both pages use the same one.
+
+---
+
+## One workflow, several people
+
+`persistence()` is for a workflow that **one person at a time** works on. It saves the whole draft, so if two people have the same draft open, the last save wins and the other person's work is gone.
+
+There are two ways to involve more people.
+
+**In turn.** Pass the draft on: the next person loads it with `restoreOrStart()` and continues on the same step. Your app records who has it, and lets only that person open it.
+
+**At the same time.** For approvals that may arrive in any order, don't let anyone's page save the workflow. Each person sends only their own decision, and the code that receives it, usually on your server, moves the workflow along. The rules stay in the definition:
+
+```typescript
+import type { PathDefinition } from "@daltonr/pathwrite-core";
+
+type Decision = "approve" | "return";
+type ApprovalData = { reviewers: string[]; decisions: Record<string, Decision> };
+
+const returned = (data: ApprovalData) => Object.values(data.decisions).includes("return");
+
+export const approvalPath: PathDefinition<ApprovalData> = {
+  id: "approval",
+  steps: [
+    {
+      id: "reviews", // everyone in `reviewers`, in any order
+      canMoveNext: ({ data }) =>
+        returned(data) || data.reviewers.every((who) => data.decisions[who] === "approve"),
+    },
+    {
+      id: "final",
+      shouldSkip: ({ data }) => returned(data),
+      canMoveNext: ({ data }) => "manager" in data.decisions,
+    },
+  ],
+};
+```
+
+Start it once, when the approval is asked for, and save `engine.exportState()`. Then, for each decision:
+
+```typescript
+async function decide(key: string, who: string, decision: Decision) {
+  const saved = await store.load(key); // the latest version, not the one the page was showing
+  if (!saved) throw new Error("There is no such approval.");
+  const engine = PathEngine.fromState<ApprovalData>(saved, { approval: approvalPath as PathDefinition });
+
+  const { data } = engine.snapshot()!;
+  await engine.setData("decisions", { ...data.decisions, [who]: decision });
+  await engine.next(); // stays on the step until every approval is in
+
+  await store.save(key, engine.exportState()!);
+}
+```
+
+Two things are yours to do, because they depend on your login and your database:
+
+- **Check who is asking.** Take `who` from the session, not from the request, and make sure that the current step is waiting for them.
+- **Handle one decision at a time.** Two calls that load the same version would each save without the other's decision. Put the load and the save in one transaction that locks the record, or have the save fail if the record has changed since the load, and try again.
+
+---
+
 ## Offline patterns
 
 Two separate offline concerns often get conflated, and conflating them leads to the wrong solution for each. They are handled by different parts of the architecture.

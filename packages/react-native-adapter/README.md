@@ -160,8 +160,8 @@ All returned callbacks are referentially stable.
 | `disableBodyScroll` | `boolean` | `false` | Replace the `ScrollView` body with a plain `View`. Use when a step contains a `FlatList` or other virtualized list. |
 | `keyboardVerticalOffset` | `number` | measured | How far below the top of the screen the shell sits, for keeping it above the on-screen keyboard (iOS). Rarely needed: the shell measures it. |
 | `layout` | `"wizard" \| "form" \| "auto" \| "tabs"` | `"auto"` | `"wizard"`: Back on left, Cancel+Submit on right. `"form"`: Cancel on left, Submit on right, no Back. `"tabs"`: No progress header or footer — for tabbed interfaces. `"auto"` picks `"form"` for single-step paths. |
-| `validationDisplay` | `"summary" \| "inline" \| "both"` | `"summary"` | Where `fieldErrors` are rendered. Use `"inline"` so step components render their own errors. |
-| `renderHeader` | `(snapshot) => ReactNode` | — | Replace the default progress header entirely. A custom header is shown even for single-step paths, and hidden under `hideProgress` or `layout="tabs"`. |
+| `validationDisplay` | `"summary" \| "inline" \| "both"` | `"summary"` | Where `fieldErrors` are rendered. Use `"inline"` so step components render their own errors, warnings and `blockingError`. |
+| `renderHeader` | `(snapshot) => ReactNode` | — | Replace the default progress header entirely. A custom header is the only progress shown, inside sub-paths and above the completion panel too. It is shown even for single-step paths, and hidden under `hideProgress` or `layout="tabs"`. |
 | `renderFooter` | `(snapshot, actions) => ReactNode` | — | Replace the default navigation buttons. `actions` contains `next`, `previous`, `cancel`, `goToStep`, `goToStepChecked`, `setData`, `restart`, `retry`, `suspend`. |
 | `completionContent` | `ReactNode` | — | Custom content rendered when `snapshot.status === "completed"` (`completionBehaviour: "stayOnFinal"`). If omitted, a default "All done." panel is shown. |
 | `style` | `StyleProp<ViewStyle>` | — | Override for the root `View`. |

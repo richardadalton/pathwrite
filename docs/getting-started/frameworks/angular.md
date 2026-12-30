@@ -329,7 +329,7 @@ Each `<ng-template pwStep="<pathId>:<stepId>">` is rendered when it matches the 
 | `hideFooter` | `boolean` | `false` | Hide the footer (navigation buttons). The error panel is still shown on async failure. |
 | `validateWhen` | `boolean` | `false` | While `true` (including already at mount), the shell's summary and its steps show errors before the user attempts Next; step components read `usePathContext().showErrors()`. Bind to the outer snapshot's `hasAttemptedNext` when this shell is nested inside a step of an outer shell. It does not change the engine. |
 | `layout` | `"wizard" \| "form" \| "auto" \| "tabs"` | `"auto"` | `"wizard"`: Back on left, Cancel+Submit on right. `"form"`: Cancel on left, Submit on right, no Back. `"tabs"`: No progress header or footer — for tabbed interfaces. `"auto"` picks `"form"` for single-step paths. |
-| `validationDisplay` | `"summary" \| "inline" \| "both"` | `"summary"` | Where `fieldErrors` are rendered. `"inline"` suppresses the shell's list so step components render errors themselves. |
+| `validationDisplay` | `"summary" \| "inline" \| "both"` | `"summary"` | Where `fieldErrors` are rendered. `"inline"` suppresses the shell's list so step components render errors themselves. It also suppresses warnings and `blockingError`, so render those too. |
 | `progressLayout` | `"merged" \| "split" \| "rootOnly" \| "activeOnly"` | `"merged"` | How the root and sub-path progress bars are arranged while a sub-path is active. |
 | `services` | `unknown` | `null` | Services object made available to step components via `usePathContext<TData, TServices>().services`. |
 
@@ -384,7 +384,7 @@ export class MyComponent {
 }
 ```
 
-`actions` (`PathShellActions`) contains: `next`, `previous`, `cancel`, `goToStep`, `goToStepChecked`, `setData`, `restart`, `retry`, `suspend`. All return `Promise<void>`. A custom `pwShellHeader` is shown even for single-step paths, and hidden under `hideProgress` or `layout="tabs"`.
+`actions` (`PathShellActions`) contains: `next`, `previous`, `cancel`, `goToStep`, `goToStepChecked`, `setData`, `restart`, `retry`, `suspend`. All return `Promise<void>`. A custom `pwShellHeader` is the only progress shown, inside sub-paths and above the completion panel too. It is shown even for single-step paths, and hidden under `hideProgress` or `layout="tabs"`.
 
 With `strictTemplates`, Angular checks the names you use on the snapshot and on `actions`. It does not check `s.data`, because a template cannot be told your data type. For typed data, render a component there that calls `usePathContext<ApplicationData>()`.
 

@@ -257,7 +257,7 @@ The idiomatic pattern is to let the parent step's `canMoveNext` guard express "a
     approvals[meta!.index as number] = subData.decision;
     return { approvals };
   },
-  // Next stays disabled until every reviewer has a decision.
+  // Next refuses, and says why, until every reviewer has a decision.
   canMoveNext: ({ data }) => ({
     allowed: data.approvals.every((decision: unknown) => decision !== undefined),
     reason: "Collect every reviewer's decision before continuing.",
