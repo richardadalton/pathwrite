@@ -109,7 +109,7 @@ async function loadSessionList() {
       const topLevelStepId =
         state.pathStack.length > 0
           ? null // mid-subwizard — report as "Sub-wizard in progress"
-          : (teamOnboardingPath.steps[state.currentStepIndex]?.id ?? null);
+          : state.currentStepId;
 
       const STEP_LABELS: Record<string, string> = {
         "team-setup": "Step 1 — Team Setup",

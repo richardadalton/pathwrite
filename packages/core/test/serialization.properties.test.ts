@@ -210,9 +210,10 @@ describe("invariant: no stored record can produce a stuck engine", () => {
   /** Arbitrary junk in the shape of a record, including hand-edited nonsense. */
   const arbCorrupt = fc.record(
     {
-      version: fc.constantFrom(1, 0, 2, 99),
+      version: fc.constantFrom(2, 0, 1, 99),
       pathId: fc.constantFrom("root", "renamed", ""),
-      currentStepIndex: fc.integer({ min: -5, max: 50 }),
+      currentStepId: fc.constantFrom<unknown>("a", "c", "gone", "", 3, null, undefined),
+      earlierStepIds: fc.constantFrom<unknown>([], ["a", "b"], ["gone"], [null], "a", undefined),
       data: fc.oneof(
         fc.constant({}),
         fc.dictionary(fc.string(), fc.anything()),
@@ -222,7 +223,7 @@ describe("invariant: no stored record can produce a stuck engine", () => {
       pathStack: fc.oneof(
         fc.constant([]),
         fc.constant(undefined as unknown as []),
-        fc.constant([{ pathId: "nope", currentStepIndex: 3, data: {}, visitedStepIds: [] }])
+        fc.constant([{ pathId: "nope", currentStepId: "x", data: {}, visitedStepIds: [] }])
       ),
       _status: fc.constantFrom(
         "idle",
@@ -235,7 +236,7 @@ describe("invariant: no stored record can produce a stuck engine", () => {
         "nonsense"
       ),
     },
-    { requiredKeys: ["version", "pathId", "currentStepIndex"] }
+    { requiredKeys: ["version", "pathId", "currentStepId"] }
   );
 
   it("fromState either rejects the record or returns an engine that works", async () => {

@@ -563,9 +563,10 @@ The plain-object shape produced by `exportState()` and consumed by `PathEngine.f
 
 ```typescript
 interface SerializedPathState {
-  version: 1;
+  version: 2;
   pathId: string;
-  currentStepIndex: number;
+  currentStepId: string;
+  earlierStepIds: string[];          // visited steps before it, in the order of the path
   data: PathData;
   visitedStepIds: string[];
   attemptedStepIds?: string[];       // drives hasAttemptedNext
@@ -574,7 +575,8 @@ interface SerializedPathState {
   stepEnteredAt?: number;
   pathStack: Array<{
     pathId: string;
-    currentStepIndex: number;
+    currentStepId: string;
+    earlierStepIds: string[];
     data: PathData;
     visitedStepIds: string[];
     attemptedStepIds?: string[];
@@ -590,7 +592,7 @@ interface SerializedPathState {
 }
 ```
 
-Every optional field is written by the current engine but may be absent from states saved by older versions; `fromState()` falls back to an empty value (no attempted or skipped steps, `hasValidated: false`, `blockingError: null`, `initialData: {}`, `stepEntryData` = `data`). Out-of-range step indexes are clamped into the definition, and `StepChoice` selections are re-derived from the data rather than stored.
+Every optional field is written by the engine but may be absent; if so, `fromState()` falls back to an empty value (no attempted or skipped steps, `hasValidated: false`, `blockingError: null`, `initialData: {}`, `stepEntryData` = `data`). If the definition no longer has the step `currentStepId`, the user goes back to the last of `earlierStepIds` that it does have: see [When the workflow has changed](../developer-guide/09-persistence.md#when-the-workflow-has-changed). `StepChoice` selections are re-derived from the data rather than stored.
 
 ---
 

@@ -943,7 +943,7 @@ describe("PathShell — restoreKey", () => {
     const stored = capturedOuterCtx?.snapshot?.data.inner as RestoreKeyValue;
     expect(Object.keys(stored).sort()).toEqual(["data", "serializedState"]);
     expect(stored.data).toEqual({ city: "Cork" });
-    expect(stored.serializedState.currentStepIndex).toBe(1);
+    expect(stored.serializedState.currentStepId).toBe("inner-b");
     expect(capturedOuterCtx?.snapshot?.isDirty).toBe(false);
   });
 

@@ -593,7 +593,7 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
   // P4 at rest: a finished path leaves no record, or one marked completed.
   if (finishedAt !== null && !lostCompletion && stored && stored._status !== "completed")
     violations.push(
-      `P4: a finished path left a resumable record (step ${stored.currentStepIndex}, ${stored._status})`
+      `P4: a finished path left a resumable record (step ${stored.currentStepId}, ${stored._status})`
     );
 
   // P6 at rest: a discarded path leaves no record.
@@ -703,5 +703,5 @@ function sameState(a: SerializedPathState | null | undefined, b: SerializedPathS
 }
 
 function describe(s: SerializedPathState | null) {
-  return s ? `step ${s.currentStepIndex} (${s._status}, ${s.pathStack.length} below)` : "no record";
+  return s ? `step ${s.currentStepId} (${s._status}, ${s.pathStack.length} below)` : "no record";
 }

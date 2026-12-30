@@ -320,7 +320,7 @@ describe("PathShell (React Native) — restoreKey remount fidelity", () => {
     expect(screen.getByText("Inner Content B")).not.toBeNull();
     expect(Object.keys(stored!).sort()).toEqual(["data", "serializedState"]);
     expect(stored!.data).toEqual({ city: "Fresh" });
-    expect(stored!.serializedState.currentStepIndex).toBe(1);
+    expect(stored!.serializedState.currentStepId).toBe("inner-b");
     expect(outerIsDirty).toBe(false);
   });
 

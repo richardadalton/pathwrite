@@ -88,8 +88,7 @@ export default function App() {
         const profiles = (data.profiles ?? {}) as Record<string, MemberProfile>;
         const profilesDone = members.filter((_, i) => !!profiles[String(i)]?.department).length;
 
-        const topLevelStepId =
-          state.pathStack.length > 0 ? null : (teamOnboardingPath.steps[state.currentStepIndex]?.id ?? null);
+        const topLevelStepId = state.pathStack.length > 0 ? null : state.currentStepId;
 
         summaries.push({
           key,

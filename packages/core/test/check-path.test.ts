@@ -149,7 +149,13 @@ describe("a path with a mistake does not start", () => {
   });
 
   it("still reopens a saved draft of one, because fromState() does not check", () => {
-    const state = { version: 1, pathId: "p", currentStepIndex: 2, data: { kept: true } };
+    const state = {
+      version: 2,
+      pathId: "p",
+      currentStepId: "b",
+      earlierStepIds: ["a"],
+      data: { kept: true },
+    };
     const engine = PathEngine.fromState(
       { ...state, visitedStepIds: [], pathStack: [], _status: "idle" } as never,
       { p: repeated }

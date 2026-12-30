@@ -195,7 +195,7 @@ class ProbeStore implements PathStore {
 
   async save(key: string, state: SerializedPathState): Promise<void> {
     if (this.saveDelayMs) await new Promise((r) => setTimeout(r, this.saveDelayMs));
-    this.ops.push(`save:${state.currentStepIndex}`);
+    this.ops.push(`save:${state.currentStepId}`);
     this.records.set(key, state);
   }
   async load(key: string): Promise<SerializedPathState | null> {

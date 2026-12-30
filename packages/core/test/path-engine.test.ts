@@ -3486,7 +3486,7 @@ describe("PathEngine — exportState / fromState", () => {
     const state = engine.exportState();
     expect(state).not.toBeNull();
     expect(state?.pathId).toBe("test");
-    expect(state?.currentStepIndex).toBe(1);
+    expect(state?.currentStepId).toBe("step2");
     expect(state?.data.name).toBe("Alice");
     expect(state?.data.age).toBe(30);
   });
@@ -3510,7 +3510,7 @@ describe("PathEngine — exportState / fromState", () => {
     const engine = new PathEngine();
     await engine.start(twoStepPath());
     const state = engine.exportState();
-    expect(state?.version).toBe(1);
+    expect(state?.version).toBe(2);
   });
 
   it("exportState captures the path stack when sub-paths are active", async () => {
@@ -3625,7 +3625,8 @@ describe("PathEngine — exportState / fromState", () => {
     const badState: any = {
       version: 999,
       pathId: "test",
-      currentStepIndex: 0,
+      currentStepId: "step1",
+      earlierStepIds: [],
       data: {},
       visitedStepIds: [],
       pathStack: [],
@@ -3707,9 +3708,10 @@ describe("PathEngine — exportState / fromState", () => {
     async (status) => {
       const path = twoStepPath("test");
       const state: SerializedPathState = {
-        version: 1,
+        version: 2,
         pathId: "test",
-        currentStepIndex: 0,
+        currentStepId: "step1",
+        earlierStepIds: [],
         data: {},
         visitedStepIds: ["step1"],
         pathStack: [],
@@ -3727,9 +3729,10 @@ describe("PathEngine — exportState / fromState", () => {
   it("fromState preserves a completed _status", async () => {
     const path = twoStepPath("test");
     const state: SerializedPathState = {
-      version: 1,
+      version: 2,
       pathId: "test",
-      currentStepIndex: 1,
+      currentStepId: "step2",
+      earlierStepIds: ["step1"],
       data: {},
       visitedStepIds: ["step1", "step2"],
       pathStack: [],
@@ -3756,7 +3759,7 @@ describe("PathEngine — exportState / fromState", () => {
     await engine1.next();
     // exportState() reads committed state only: mid-flight, that is step1, settled.
     expect(captured!._status).toBe("idle");
-    expect(captured!.currentStepIndex).toBe(0);
+    expect(captured!.currentStepId).toBe("step1");
 
     // "Page reload" while the save was in flight: the leave never completed,
     // so the user is still on step1 and must be able to try again.
@@ -3766,23 +3769,6 @@ describe("PathEngine — exportState / fromState", () => {
 
     await engine2.next();
     expect(engine2.snapshot()?.stepId).toBe("step2");
-  });
-
-  it("fromState clamps an out-of-range currentStepIndex to the last step", async () => {
-    const path = twoStepPath("test");
-    const state: SerializedPathState = {
-      version: 1,
-      pathId: "test",
-      currentStepIndex: 99,
-      data: {},
-      visitedStepIds: [],
-      pathStack: [],
-      _status: "idle",
-    };
-
-    const engine = PathEngine.fromState(state, { test: path });
-    expect(engine.snapshot()?.stepId).toBe("step2");
-    expect(engine.snapshot()?.status).toBe("idle");
   });
 
   it("can restore and complete a path normally", async () => {
@@ -5962,11 +5948,12 @@ describe("PathEngine — exportState round-trips attempted, skipped, validated a
     expect(restored.snapshot()?.hasAttemptedNext).toBe(true);
   });
 
-  it("restores state exported by an older version (fields absent) with defaults", async () => {
+  it("restores state without its optional fields, using defaults", async () => {
     const state: SerializedPathState = {
-      version: 1,
+      version: 2,
       pathId: "p",
-      currentStepIndex: 2,
+      currentStepId: "c",
+      earlierStepIds: ["a", "b"],
       data: {},
       visitedStepIds: ["a", "c"],
       pathStack: [],
@@ -5982,9 +5969,10 @@ describe("PathEngine — exportState round-trips attempted, skipped, validated a
 
   it("ignores a non-string blockingError in hand-edited state", () => {
     const state = {
-      version: 1,
+      version: 2,
       pathId: "p",
-      currentStepIndex: 0,
+      currentStepId: "a",
+      earlierStepIds: [],
       data: {},
       visitedStepIds: [],
       pathStack: [],

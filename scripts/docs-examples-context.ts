@@ -37,6 +37,7 @@ export declare const startSubPath: UsePathReturn["startSubPath"];
 
 // The reader's paths and the values that go with them.
 export declare const applicationPath: PathDefinition<any>;
+export declare const onboardingPathV2: PathDefinition<any>;
 export declare const approvalSubPath: PathDefinition<any>;
 export declare const checkoutPath: PathDefinition<any>;
 export declare const contactTabsPath: PathDefinition<any>;
