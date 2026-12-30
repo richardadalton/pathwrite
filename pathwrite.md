@@ -5,7 +5,7 @@
 - npm: `@daltonr/pathwrite-core` (engine) + one adapter per framework + `@daltonr/pathwrite-store` (persistence)
 - Repo: https://github.com/richardadalton/pathwrite — full docs in `docs/` (getting started, 12-chapter developer guide, complete core API reference at `docs/reference/core-api.md`)
 - License: MIT. Zero runtime dependencies in the core.
-- This page describes version 0.19.0.
+- This page describes version 0.20.0.
 
 ## Install
 
@@ -183,7 +183,7 @@ type PathEvent =
   | { type: "resumed"; resumedPathId: string; fromSubPathId: string; snapshot: PathSnapshot }
 ```
 
-`resumed` means a sub-path **completed**. Cancelling a sub-path emits neither `resumed` nor `cancelled`, only `stateChanged` with cause `"cancel"`. `stateChanged` also fires once per `pending.phase` during a navigation. A retried navigation reports its original cause. Events arrive in the order they happened; those a listener causes arrive after its own call returns.
+`resumed` means a sub-path **completed**. A `stateChanged` with the cause that finished it (usually `"next"`) comes just before it (since 0.20.0), so a listener that follows the screen needs only `stateChanged`. Cancelling a sub-path emits neither `resumed` nor `cancelled`, only `stateChanged` with cause `"cancel"`. `stateChanged` also fires once per `pending.phase` during a navigation. A retried navigation reports its original cause. Events arrive in the order they happened; those a listener causes arrive after its own call returns.
 
 ## Persistence (`@daltonr/pathwrite-store`)
 
@@ -229,6 +229,8 @@ A path that opens sub-paths should list them, so that a saved one can be reopene
 All shells share themable CSS (`styles.css` export; CSS custom properties documented in the repo's `docs/reference/shell-css.md`).
 
 **Shell texts (since 0.19.0).** One `labels` prop covers every text a shell writes, for renaming or translating: `labels={{ next: "Weiter", retry: "Erneut versuchen" }}`. Keys: `back`, `next`, `complete`, `loading`, `cancel`, `keep`, `discard`, `noActivePath`, `start`, `allDone`, `startOver`, `errorTitle`, `errorTitleRepeated`, `errorMessage`, `retry`, `fieldName`, `working`, `step`. The older `backLabel`, `nextLabel`, `completeLabel`, `loadingLabel`, `cancelLabel`, `keepLabel` and `discardLabel` props are gone.
+
+**Solid steps (since 0.20.0).** A step is `() => <DetailsStep />`; it is no longer given the snapshot. Read it with `usePathContext()`, as in the other adapters.
 
 **Accessibility (web shells, since 0.19.0).** After a move, focus goes to the new step's container, labelled with the step's `title`, so give every step a title. The shell announces its own errors, warnings and progress. Messages you render yourself need their own `role="alert"`.
 
