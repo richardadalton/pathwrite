@@ -495,9 +495,9 @@ export const PathShell = defineComponent({
       const effectiveHideFooter = props.hideFooter || props.layout === "tabs";
 
       if (snap.status === "completed") {
-        const showCompletionProgress = !effectiveHideProgress && snap.stepCount > 1;
         return h("div", { ref: root, class: "pw-shell" }, [
-          showCompletionProgress && renderVueHeader(snap),
+          !effectiveHideProgress &&
+            (slots.header ? slots.header({ snapshot: snap }) : snap.stepCount > 1 && renderVueHeader(snap)),
           h(
             "div",
             { class: "pw-shell__body" },
@@ -523,7 +523,12 @@ export const PathShell = defineComponent({
       const stepSlot = slots[`${snap.pathId}:${snap.formId ?? snap.stepId}`];
       const stepContent = stepSlot ? stepSlot({ snapshot: snap }) : null;
 
-      const showRoot = !effectiveHideProgress && !!snap.rootProgress && props.progressLayout !== "activeOnly";
+      // A custom header replaces the whole progress area, the root bar included.
+      const showRoot =
+        !effectiveHideProgress &&
+        !slots.header &&
+        !!snap.rootProgress &&
+        props.progressLayout !== "activeOnly";
       const showActive =
         !effectiveHideProgress &&
         (slots.header

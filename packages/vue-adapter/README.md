@@ -120,7 +120,7 @@ Step components call `usePathContext()` inside named slots to access engine stat
 | `hideFooter` | `boolean` | `false` | Hide the footer (navigation buttons). The error panel is still shown on async failure. |
 | `validateWhen` | `boolean` | `false` | While `true` (including already at mount), the shell's summary and its steps show errors before the user attempts Next; step components read `usePathContext().showErrors.value`. Bind to the outer snapshot's `hasAttemptedNext` when this shell is nested inside a step of an outer shell. It does not change the engine. |
 | `layout` | `"wizard" \| "form" \| "auto" \| "tabs"` | `"auto"` | `"wizard"`: Back on left, Cancel+Submit on right. `"form"`: Cancel on left, Submit on right, no Back. `"tabs"`: No progress header or footer — for tabbed interfaces. `"auto"` picks `"form"` for single-step paths. |
-| `validationDisplay` | `"summary" \| "inline" \| "both"` | `"summary"` | Where `fieldErrors` are rendered. Use `"inline"` so slot components render their own errors. |
+| `validationDisplay` | `"summary" \| "inline" \| "both"` | `"summary"` | Where `fieldErrors` are rendered. Use `"inline"` so slot components render their own errors, warnings and `blockingError`. |
 | `progressLayout` | `"merged" \| "split" \| "rootOnly" \| "activeOnly"` | `"merged"` | How the root and sub-path progress bars are arranged while a sub-path is active. |
 | `services` | `object \| null` | `null` | Services object available to slot components via `usePathContext<TData, TServices>().services`. It follows the prop, so if the prop can change, read `path.services` where you use it: destructuring takes the value it has at that moment. |
 
@@ -139,7 +139,7 @@ The component instance exposes `restart()` for template refs (`shellRef.value.re
 | Slot | Scope | Description |
 |---|---|---|
 | `#pathId:stepId` | `{ snapshot }` | Rendered when the active step is `stepId` in the path whose `id` is `pathId`. For a StepChoice, `stepId` is the selected inner step's id. |
-| `#header` | `{ snapshot }` | Replaces the default progress header. A custom header is shown even for single-step paths, and hidden under `hideProgress` or `layout="tabs"`. |
+| `#header` | `{ snapshot }` | Replaces the default progress header. A custom header is the only progress shown, inside sub-paths and above the completion panel too. It is shown even for single-step paths, and hidden under `hideProgress` or `layout="tabs"`. |
 | `#footer` | `{ snapshot, actions }` | Replaces the default navigation footer. `actions` contains `next`, `previous`, `cancel`, `goToStep`, `goToStepChecked`, `setData`, `restart`, `retry`, `suspend`. |
 | `#completion` | `{ snapshot }` | Rendered when `snapshot.status === "completed"` (`completionBehaviour: "stayOnFinal"`). Receives the completed snapshot. If omitted, a default "All done." panel is shown. |
 

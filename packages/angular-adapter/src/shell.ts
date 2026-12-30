@@ -234,8 +234,9 @@ export class PathShellCompletionDirective {
         class="pw-shell"
         [ngClass]="progressLayout !== 'merged' ? 'pw-shell--progress-' + progressLayout : ''"
       >
-        <!-- Root progress — persistent top-level bar visible during sub-paths -->
-        @if (!effectiveHideProgress && s.rootProgress && progressLayout !== "activeOnly") {
+        <!-- Root progress — persistent top-level bar visible during sub-paths. A custom
+             header replaces the whole progress area, this bar included. -->
+        @if (!effectiveHideProgress && !customHeader && s.rootProgress && progressLayout !== "activeOnly") {
           <div class="pw-shell__root-progress">
             <div class="pw-shell__steps" role="list">
               @for (step of s.rootProgress.steps; track step.id; let i = $index) {

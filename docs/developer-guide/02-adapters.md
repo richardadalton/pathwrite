@@ -196,7 +196,7 @@ Titles, validation messages and the `confirmCancel` question come from your path
 
 | Prop | Type | Default | Description |
 |---|---|---|---|
-| `validationDisplay` | `"summary" \| "inline" \| "both"` | `"summary"` | `"summary"`: shell renders a labeled error list below the step body after Next is clicked. `"inline"`: suppress the summary — handle errors inside your step component instead. `"both"`: render both. |
+| `validationDisplay` | `"summary" \| "inline" \| "both"` | `"summary"` | `"summary"`: shell renders a labeled error list below the step body after Next is clicked. `"inline"`: suppress the summary — handle errors, warnings and `blockingError` inside your step component instead. `"both"`: render both. |
 | `validateWhen` | `boolean` | `false` | While `true` (including already at mount), the shell's summary and its steps show errors before the user attempts Next; step components read `usePathContext().showErrors`. Bind to the outer snapshot's `hasAttemptedNext` when this shell is nested inside a step of an outer shell. It does not change the engine. |
 
 ### Services prop
@@ -228,6 +228,8 @@ The `renderHeader` prop replaces the entire progress area with your own componen
 ```
 
 The render prop receives the full `PathSnapshot`, so you have access to every property — step titles, the `progress` float (0–1), step statuses, etc.
+
+It is the only progress the shell shows. While a sub-path is open the shell adds no root bar of its own, whatever `progressLayout` says, so use `snapshot.rootProgress` if you want one. It is also called once more with the finished snapshot, above the completion panel; return nothing when `snapshot.status` is `"completed"` to leave it out there.
 
 ### Replacing the footer
 
@@ -291,7 +293,7 @@ import { confirmThenCancel } from "@daltonr/pathwrite-react";
 
 ### Inline validation
 
-When you want to render field errors inside your step components rather than in a shell-level summary, set `validationDisplay="inline"` and read `snapshot.fieldErrors` directly:
+When you want to render field errors inside your step components rather than in a shell-level summary, set `validationDisplay="inline"` and read `snapshot.fieldErrors` directly. The shell then leaves out all of its messages, including warnings and `snapshot.blockingError`, the reason a guard gave for refusing. If any guard gives one, show it too, or pressing Next will appear to do nothing.
 
 ```tsx
 // Shell suppresses its own summary

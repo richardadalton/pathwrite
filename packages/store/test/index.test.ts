@@ -1,9 +1,14 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { HttpStore, NewerStateError, persistence, restoreOrStart } from "../src/index";
+import { HttpStore, LocalStorageStore, NewerStateError, persistence, restoreOrStart } from "../src/index";
 import type { HttpStoreOptions } from "../src/index";
-import type { SerializedPathState, PathDefinition, StateChangeCause } from "@daltonr/pathwrite-core";
+import type {
+  PathStore,
+  SerializedPathState,
+  PathDefinition,
+  StateChangeCause,
+} from "@daltonr/pathwrite-core";
 import { PathEngine } from "@daltonr/pathwrite-core";
 
 // ---------------------------------------------------------------------------
@@ -1947,4 +1952,77 @@ describe("HttpStore — a response that stalls part way through its body", () =>
     void headersSent.then(() => setTimeout(() => ac.abort(new Error("leaving page")), 50));
     await expect(loading).rejects.toThrow("leaving page");
   }, 2000);
+});
+
+// Found by a real app (algo inventory): React runs one page's cleanup and the
+// next page's effect in the same turn, so nothing can be awaited in between.
+describe("a draft that is reopened as it is being closed", () => {
+  const path: PathDefinition = { id: "p", steps: [{ id: "a" }, { id: "b" }] };
+  const open = (store: PathStore) => {
+    const saver = persistence({ store, key: "k", strategy: "onEveryChange", debounceMs: 400 });
+    return restoreOrStart({ store, key: "k", path, initialData: { name: "" }, observers: [saver] }).then(
+      (r) => ({
+        ...r,
+        saver,
+      })
+    );
+  };
+
+  /** A backend whose writes take longer than its reads. */
+  class SlowStore extends MemoryStore {
+    override async save(key: string, state: SerializedPathState): Promise<void> {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await super.save(key, state);
+    }
+  }
+
+  it.each([
+    ["localStorage", () => new LocalStorageStore({ storage: null })],
+    ["a slow backend", () => new SlowStore()],
+  ])("has everything that was typed (%s)", async (_name, make) => {
+    const store = make();
+    const first = await open(store);
+    await first.engine.setData("name", "Ada");
+
+    void first.saver.flush().then(() => first.saver.dispose());
+    const second = await open(store);
+
+    expect(second.restored).toBe(true);
+    expect(second.engine.snapshot()?.data).toEqual({ name: "Ada" });
+  });
+
+  it("has everything that was typed when each page makes its own LocalStorageStore", async () => {
+    const kept = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+      removeItem: (k: string) => void kept.delete(k),
+    };
+    const first = await open(new LocalStorageStore({ storage }));
+    await first.engine.setData("name", "Ada");
+    void first.saver.flush();
+    const second = await open(new LocalStorageStore({ storage }));
+    expect(second.engine.snapshot()?.data).toEqual({ name: "Ada" });
+  });
+
+  it("is not held up by a save of another draft", async () => {
+    const store = new MemoryStore();
+    store.save = () => new Promise(() => {}); // never answers
+    const saver = persistence({ store, key: "other" });
+    const engine = new PathEngine({ observers: [saver] });
+    await engine.start(path, {});
+    await engine.next();
+    void saver.flush();
+    expect((await open(store)).restored).toBe(false);
+  });
+
+  it("still opens if the save fails", async () => {
+    const store = new MemoryStore();
+    const first = await open(store);
+    await first.engine.setData("name", "Ada");
+    store.save = () => Promise.reject(new Error("offline"));
+    void first.saver.flush();
+    const second = await open(store);
+    expect(second.engine.snapshot()?.data).toEqual({ name: "" });
+  });
 });

@@ -864,3 +864,55 @@ describe("PathShell (Angular) — restoreKey with a sub-path", () => {
     expect(el.textContent).toContain("Details Ted A1");
   });
 });
+
+// The docs say that a custom header replaces the entire progress area.
+describe("PathShell (Angular) — a custom header is the only progress shown", () => {
+  const parent: PathDefinition = { id: "parent", steps: [{ id: "p1" }, { id: "p2" }] };
+  const child: PathDefinition = { id: "child", steps: [{ id: "c1" }, { id: "c2" }] };
+  async function inSubPath() {
+    const engine = new PathEngine();
+    await engine.start(parent, {});
+    await engine.startSubPath(child, {});
+    return engine;
+  }
+  async function finished() {
+    const engine = new PathEngine();
+    await engine.start(parent, {});
+    await engine.next();
+    await engine.next();
+    return engine;
+  }
+
+  async function mountWith(engine: PathEngine): Promise<HTMLElement> {
+    @Component({
+      standalone: true,
+      imports: [PathShellComponent, PathShellHeaderDirective],
+      template: `
+        <pw-shell [path]="path" [engine]="engine">
+          <ng-template pwShellHeader><div class="custom-header"></div></ng-template>
+        </pw-shell>
+      `,
+    })
+    class Host {
+      path = parent;
+      engine = engine;
+    }
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    await tick();
+    fixture.detectChanges();
+    return fixture.nativeElement;
+  }
+
+  it("while a sub-path is open", async () => {
+    const root = await mountWith(await inSubPath());
+    expect(root.querySelectorAll(".custom-header")).toHaveLength(1);
+    expect(root.querySelector(".pw-shell__root-progress, .pw-shell__header")).toBeNull();
+  });
+
+  it("when the path has finished", async () => {
+    const root = await mountWith(await finished());
+    expect(root.querySelectorAll(".custom-header")).toHaveLength(1);
+    expect(root.querySelector(".pw-shell__root-progress, .pw-shell__header")).toBeNull();
+  });
+});

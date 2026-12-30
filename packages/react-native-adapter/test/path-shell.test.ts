@@ -541,3 +541,44 @@ describe("PathShell (React Native) — restoreKey with a sub-path", () => {
     expect(container.textContent).toContain("Details Ted A1");
   });
 });
+
+// The docs say that a custom header replaces the entire progress area.
+describe("PathShell (React Native) — a custom header is the only progress shown", () => {
+  const parent: PathDefinition = { id: "parent", steps: [{ id: "p1" }, { id: "p2" }] };
+  const child: PathDefinition = { id: "child", steps: [{ id: "c1" }, { id: "c2" }] };
+  async function inSubPath() {
+    const engine = new PathEngine();
+    await engine.start(parent, {});
+    await engine.startSubPath(child, {});
+    return engine;
+  }
+  async function finished() {
+    const engine = new PathEngine();
+    await engine.start(parent, {});
+    await engine.next();
+    await engine.next();
+    return engine;
+  }
+
+  async function mountWith(engine: PathEngine) {
+    const renderHeader = () => createElement("span", { "data-testid": "custom-header" });
+    const step = createElement("span");
+    const steps = { "parent:p1": step, "parent:p2": step, "child:c1": step, "child:c2": step };
+    const props = { engine, path: parent, steps, renderHeader };
+    await act(async () => render(createElement(PathShell, props)));
+  }
+
+  it("while a sub-path is open", async () => {
+    await mountWith(await inSubPath());
+    expect(screen.queryAllByTestId("custom-header")).toHaveLength(1);
+    expect(screen.queryByTestId("pw-root-progress")).toBeNull();
+    expect(screen.queryByTestId("pw-progress")).toBeNull();
+  });
+
+  it("when the path has finished", async () => {
+    await mountWith(await finished());
+    expect(screen.queryAllByTestId("custom-header")).toHaveLength(1);
+    expect(screen.queryByTestId("pw-root-progress")).toBeNull();
+    expect(screen.queryByTestId("pw-progress")).toBeNull();
+  });
+});

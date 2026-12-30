@@ -371,13 +371,22 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
   // saved; the delete then wiped it, and nothing wrote it again.
   let session = 0;
 
-  /** Runs `op` after every previously queued operation, whether they succeeded or not. */
-  const enqueue = (op: () => Promise<void>): Promise<void> => {
-    queue = queue.then(op, op);
+  let operations = 0; // queued or running
+
+  /**
+   * Runs `op` after every previously queued operation, whether they succeeded
+   * or not. With `atOnce`, and nothing queued, it starts before this returns.
+   */
+  const enqueue = (op: () => Promise<void>, atOnce = false): Promise<void> => {
+    queue = atOnce && operations === 0 ? op() : queue.then(op, op);
+    operations++;
+    const finish = () => void operations--;
+    queue.then(finish, finish);
+    trackWrite(options.store, options.key, queue);
     return queue;
   };
 
-  const performSave = (engine: PathEngine): Promise<void> => {
+  const performSave = (engine: PathEngine, atOnce = false): Promise<void> => {
     // A save is already waiting its turn; when it runs it exports the state
     // current at that moment, so this request is covered by it.
     if (finished) return queue;
@@ -402,7 +411,7 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
         const err = error instanceof Error ? error : new Error(String(error));
         options.onSaveError?.(err);
       }
-    });
+    }, atOnce);
   };
 
   const performDelete = (event: Extract<PathEvent, { type: "completed" }>): Promise<void> =>
@@ -560,7 +569,10 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
     // run onComplete a second time.
     if (strategy === "onComplete") return queue;
     if (lastEngine && !disposed && !finished && (changedSinceSave || strategy === "manual")) {
-      void performSave(lastEngine);
+      // At once, so that a store that writes synchronously, as localStorage
+      // does, holds the state by the time flush() returns its promise. A page
+      // can close and its successor open without a tick in between.
+      void performSave(lastEngine, true);
     }
     await queue;
   };
@@ -574,6 +586,23 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
   };
 
   return observer;
+}
+
+/**
+ * Writes that have not landed yet, by store and key, for `restoreOrStart()` to
+ * wait for. A page that opens as another closes would otherwise read the record
+ * from before the last page's final save, and then save over it.
+ */
+const unfinishedWrites = new WeakMap<PathStore, Map<string, Promise<unknown>>>();
+
+function trackWrite(store: PathStore, key: string, write: Promise<void>): void {
+  const writes = unfinishedWrites.get(store) ?? new Map<string, Promise<unknown>>();
+  unfinishedWrites.set(store, writes);
+  // Two observers can be writing to one key: the page that is closing, and the next.
+  const all = Promise.allSettled([writes.get(key), write]).then(() => {
+    if (writes.get(key) === all) writes.delete(key);
+  });
+  writes.set(key, all);
 }
 
 function toError(error: unknown): Error {
@@ -721,6 +750,8 @@ export async function restoreOrStart<TData extends PathData = PathData>(
       /* best effort */
     });
   };
+
+  await unfinishedWrites.get(options.store)?.get(options.key);
 
   let saved: SerializedPathState | null = null;
   for (;;) {

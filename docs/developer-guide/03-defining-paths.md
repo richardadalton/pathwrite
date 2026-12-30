@@ -212,7 +212,11 @@ steps: [
 ]
 ```
 
-A few things to keep in mind. Skipped steps are not counted in `snapshot.stepCount` and do not appear in `snapshot.steps`, so the progress bar reflects only visible steps. If all remaining steps would be skipped going forward, the engine completes the path. If all preceding steps would be skipped going backward, the user stays on the current step, which becomes the first one, so the shells stop showing Back (a sub-path pops back to its parent instead). The step's `onLeave` has already run by then, because what it returns can decide what is skipped.
+A few things to keep in mind. Skipped steps are not counted in `snapshot.stepCount` and do not appear in `snapshot.steps`, so the progress bar reflects only visible steps.
+
+The engine learns that a step is skipped when navigation reaches it, not when the answers change. Until the user has gone past it, a step that will be skipped is still listed; and one that was skipped, and is needed after a change of answer, is missing until they pass it again. If your step list has to follow the answers at once, keep the condition in a function of its own, use it in `shouldSkip`, and filter `snapshot.steps` with it too.
+
+If all remaining steps would be skipped going forward, the engine completes the path. If all preceding steps would be skipped going backward, the user stays on the current step, which becomes the first one, so the shells stop showing Back (a sub-path pops back to its parent instead). The step's `onLeave` has already run by then, because what it returns can decide what is skipped.
 
 Like `canMoveNext`, `shouldSkip` can be async — covered in Chapter 5.
 

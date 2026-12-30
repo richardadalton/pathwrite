@@ -43,7 +43,7 @@ from: const enqueue =
 to: };
 ```
 
-Each operation starts when the one before has ended, whether it worked or not. The others are handled where a save is requested:
+Each operation starts when the one before has ended, whether it worked or not. With `atOnce`, which only `flush()` uses, an operation that has nothing to wait for starts immediately, so `localStorage` is up to date before `flush()` has even returned. `trackWrite` notes that a write is under way, for the next page to see. The others are handled where a save is requested:
 
 ```source packages/store/src/index.ts persistence
 from: const performSave = 
@@ -71,6 +71,8 @@ If the delete fails, the last saved record is still there, and it says "on the f
 from: let saved: SerializedPathState
 to: if (answer !== "retry") throw err;
 ```
+
+Just before this, the function waits for any write to the same record that `trackWrite` knows of. A page often opens in the same moment as another one closes, and without that wait it would load the record from before the last save, and then save over it.
 
 This is where the two kinds of failure are separated. An unusable record is reported and deleted, and the path starts afresh. If the store couldn't be read, there may be a good record in it, and a path started now would save over it. So the function doesn't decide. It asks the app, which can ask the user, and nothing starts until there's an answer. A record saved by a newer version of Pathwrite is treated the same way: this version can't read it, but a later one can.
 
