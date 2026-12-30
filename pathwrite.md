@@ -5,7 +5,7 @@
 - npm: `@daltonr/pathwrite-core` (engine) + one adapter per framework + `@daltonr/pathwrite-store` (persistence)
 - Repo: https://github.com/richardadalton/pathwrite — full docs in `docs/` (getting started, 12-chapter developer guide, complete core API reference at `docs/reference/core-api.md`)
 - License: MIT. Zero runtime dependencies in the core.
-- This page describes version 0.20.0.
+- This page describes version 0.21.0.
 
 ## Install
 
