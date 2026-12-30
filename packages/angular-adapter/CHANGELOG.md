@@ -1,5 +1,21 @@
 # @daltonr/pathwrite-angular
 
+## 0.20.0
+
+### Minor Changes
+
+- 4c2993a: `PathShell`'s template now uses Angular's built-in control flow (`@if`, `@for`) in place of `*ngIf` and `*ngFor`, which Angular has deprecated and plans to remove. What it renders is the same, and there is nothing to change in your app. Angular 17 to 22 are supported, as before; both ends of that range are now tested in CI.
+- bcb82c3: **Angular now checks what you use in a custom header, footer or completion template.** The snapshot and `actions` had no types there, so a misspelling such as `actions.back()` compiled and failed when the button was pressed. With `strictTemplates` it is now a compile error, and editors can suggest the names.
+
+  `s.data` can still be used freely, because a template cannot be told your data type. For typed data, render a component that calls `usePathContext<TData>()`.
+
+  A template that compiled with a mistake in it stops compiling. Nothing changes when the app runs.
+
+### Patch Changes
+
+- Updated dependencies [536df9b]
+  - @daltonr/pathwrite-core@0.20.0
+
 ## 0.19.0
 
 ### Minor Changes
