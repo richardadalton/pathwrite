@@ -19,7 +19,7 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <div class="landing">
-<header class="top"><div class="wrap"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5 25.5 16 16 28.5 6.5 16Z" fill="none" stroke="#0f5c45" stroke-width="5" stroke-linejoin="round"/></svg>Pathwrite</a><button class="menu" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button><nav id="site-nav" aria-label="Main"><a href="#create">Create</a><a href="#test">Test</a><a href="#deploy">Deploy</a><a href="/demos.html">Demos</a><a href="/compare.html">Compare</a><a href="https://github.com/richardadalton/pathwrite">GitHub</a></nav></div></header>
+<header class="top"><div class="wrap"><a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5 25.5 16 16 28.5 6.5 16Z" fill="none" stroke="#0f5c45" stroke-width="5" stroke-linejoin="round"/></svg>Pathwrite</a><button class="menu" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button><nav id="site-nav" aria-label="Main"><a href="#create">Create</a><a href="#test">Test</a><a href="#keep">Keep</a><a href="/demos.html">Demos</a><a href="/compare.html">Compare</a><a href="https://github.com/richardadalton/pathwrite">GitHub</a></nav></div></header>
 <div class="hero"><div class="wrap">
   <div class="intro">
     <h1>Build, test and ship complex workflows</h1>
@@ -43,7 +43,7 @@
 <main id="main">
 
 <section class="stage" id="create"><div class="wrap">
-  <div class="stages" aria-hidden="true"><span class="now"><b>1</b>Create</span><span class=""><b>2</b>Test</span><span class=""><b>3</b>Deploy</span></div>
+  <div class="stages" aria-hidden="true"><span class="now"><b>1</b>Create</span><span class=""><b>2</b>Test</span><span class=""><b>3</b>Keep</span></div>
   <h2>Create it in one place</h2>
   <p class="lead">The steps, their order and the rules between them live in one definition, not scattered through your screens. New people can read how the process works, and a change to the process shows up as a change to that definition.</p>
   <div class="pair wide-code">
@@ -94,7 +94,7 @@
 </div></section>
 
 <section class="stage tint" id="test"><div class="wrap">
-  <div class="stages" aria-hidden="true"><span class="done"><b>&#10003;</b>Create</span><span class="now"><b>2</b>Test</span><span class=""><b>3</b>Deploy</span></div>
+  <div class="stages" aria-hidden="true"><span class="done"><b>&#10003;</b>Create</span><span class="now"><b>2</b>Test</span><span class=""><b>3</b>Keep</span></div>
   <h2>Test it without a screen</h2>
   <p class="lead">Check every route, refusal and outage in milliseconds, before anyone designs a page. These are the real tests for the claim above, and you can run them here.</p>
   <div class="pair">
@@ -184,24 +184,19 @@
   </div>
 </div></section>
 
-<section class="stage" id="deploy"><div class="wrap">
-  <div class="stages" aria-hidden="true"><span class="done"><b>&#10003;</b>Create</span><span class="done"><b>&#10003;</b>Test</span><span class="now"><b>3</b>Deploy</span></div>
-  <h2>Deploy it like any other software</h2>
-  <p class="lead">Publish the workflow as a package on your own registry. Give each change a version, let each app take it when its team is ready, and go back if you need to.</p>
-  <figure class="release" aria-label="Example: three versions of a claim workflow, and the version each app uses">
-    <div class="versions"><h3>@acme/claim-workflow</h3><ol>
-      <li><b>2.1.0</b><span>Assessor visits over &euro;10,000</span></li>
-      <li><b>2.0.0</b><span>Ask about medical care after an injury</span></li>
-      <li><b>1.4.0</b><span>Crime report for theft</span></li>
-    </ol></div>
-    <div class="apps"><h3>Version in each app</h3><ul>
-      <li><span>Customer website<small>React</small></span><b>2.1.0</b></li>
-      <li><span>Staff desktop<small>Angular</small></span><b>2.1.0</b></li>
-      <li><span>Phone app<small>React Native</small></span><span class="behind"><small>Update available</small><b class="old">2.0.0</b></span></li>
-      <li><span>Claims server<small>Node</small></span><b>2.1.0</b></li>
-    </ul></div>
+<section class="stage" id="keep"><div class="wrap">
+  <div class="stages" aria-hidden="true"><span class="done"><b>&#10003;</b>Create</span><span class="done"><b>&#10003;</b>Test</span><span class="now"><b>3</b>Keep</span></div>
+  <h2>Keep it when everything around it changes</h2>
+  <p class="lead">The workflow is a package of its own, with its own tests. Move to a new frontend framework, or add a phone app, a chat or an AI assistant. They are all built on the workflow you have already tested.</p>
+  <figure class="years" role="img" aria-label="Example over five years. The customer website moves from Angular to React after year two. A phone app is added in year two, a chat in year three and an AI assistant in year four. The claim workflow and its tests carry on underneath from the first year to the last.">
+    <div class="year"><span>Year 1</span><span>Year 2</span><span>Year 3</span><span>Year 4</span><span>Year 5</span></div>
+    <div class="lane"><span class="app ended" style="grid-column:1/3"><b>Website</b> Angular</span><span class="app" style="grid-column:3/6"><b>Website</b> React</span></div>
+    <div class="lane"><span class="app" style="grid-column:2/6"><b>Phone app</b> React Native</span></div>
+    <div class="lane"><span class="app" style="grid-column:3/6"><b>Chat</b></span></div>
+    <div class="lane"><span class="app" style="grid-column:4/6"><b>AI assistant</b> MCP</span></div>
+    <div class="core"><strong>Claim workflow</strong><span>What is asked, what is checked, who approves</span><span class="tested"><b>&#10003;</b>Tested</span></div>
   </figure>
-  <div class="install"><div><h3>Each app installs it and adds its own screens</h3><p>The rules arrive with the package, so no app keeps its own copy. Use the ready-made shell, or draw everything yourself.</p><p><a href="https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/12-beyond-wizards.md#conversational-and-chatbot-flows">Run a workflow as a chat</a></p><p><a href="https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/10-workflows-as-packages.md">Read about workflow packages</a></p></div>
+  <div class="install"><div><h3>New screens, same workflow</h3><p>Each app installs the package and adds its own screens, so none of them keeps a copy of the rules. When a rule does change, release a new version, and each app takes it when its team is ready.</p><p><a href="https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/12-beyond-wizards.md#conversational-and-chatbot-flows">Run a workflow as a chat</a></p><p><a href="https://github.com/richardadalton/pathwrite/tree/main/apps/claude-connector">See how one runs in Claude, over MCP</a></p><p><a href="https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/10-workflows-as-packages.md">Read about workflow packages</a></p></div>
     <div class="code"><div role="tablist" aria-label="Using it in each framework"><button role="tab" id="tab-0" aria-controls="panel-0" aria-selected="true">React</button><button role="tab" id="tab-1" aria-controls="panel-1" aria-selected="false" tabindex=-1>Vue</button><button role="tab" id="tab-2" aria-controls="panel-2" aria-selected="false" tabindex=-1>Angular</button><button role="tab" id="tab-3" aria-controls="panel-3" aria-selected="false" tabindex=-1>Svelte</button><button role="tab" id="tab-4" aria-controls="panel-4" aria-selected="false" tabindex=-1>Solid</button><button role="tab" id="tab-5" aria-controls="panel-5" aria-selected="false" tabindex=-1>React Native</button></div>
 <div role="tabpanel" id="panel-0" aria-labelledby="tab-0"><pre tabindex="0"><code>import { PathShell } from <em>"@daltonr/pathwrite-react"</em>;
 import { createClaimWorkflow } from <em>"@acme/claim-workflow"</em>;
@@ -307,6 +302,17 @@ const claim = createClaimWorkflow(policies);
     <div><strong>Typed</strong><p>Describe your data once, and TypeScript checks every rule and screen.</p></div>
     <div><strong>AI-ready docs</strong><p>All in <a href="pathwrite.md">one markdown file</a> for your coding assistant.</p></div>
   </div>
+</div></section>
+
+<section class="regulated" id="regulated"><div class="wrap">
+  <div><h2>In a regulated business, the workflow is the part that matters most</h2>
+  <p class="lead">It decides what people are asked, what is checked and who has to approve. You put the most care into it, so it shouldn't be rebuilt every time the screens are. Kept apart from them, the work you put into building and testing it is protected.</p></div>
+  <dl>
+    <div><dt>One place to review</dt><dd>The questions, checks and approvals are in one definition, not spread across several apps.</dd></div>
+    <div><dt>Tests you can run again</dt><dd>Show what any version does, without a screen, whenever you're asked.</dd></div>
+    <div><dt>A history of the rules</dt><dd>Each change to the process is a change to the workflow, kept apart from changes to colours and layout.</dd></div>
+  </dl>
+  <p class="limits">Pathwrite doesn't make a process compliant. It keeps the rules where you can test them, review them and show them to someone. New screens still need checks of their own.</p>
 </div></section>
 
 <section class="uses" id="uses"><div class="wrap">
