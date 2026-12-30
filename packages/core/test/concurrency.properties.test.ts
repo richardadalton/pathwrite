@@ -393,7 +393,9 @@ describe("concurrency invariants (workstream 5)", () => {
         fc.asyncProperty(arbRun({ edits: true }), async (run) => {
           await execute(run, reach);
         }),
-        { numRuns: 1000 }
+        // The rarest state, a completion that is superseded, turns up about six
+        // times in a thousand runs. A sample of one thousand missed it once.
+        { numRuns: 4000 }
       );
       const { superseded, ...counts } = reach;
       if (process.env.CONCURRENCY_REACH) console.log("reached", JSON.stringify(reach));
