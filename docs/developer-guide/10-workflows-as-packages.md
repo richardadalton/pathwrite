@@ -25,7 +25,7 @@ That separation is not just architectural tidiness — it changes what you can d
 
 A workflow package is deliberately narrow. It contains exactly four things:
 
-1. **The data shape** — an interface that extends `PathData` and describes every field collected across all steps.
+1. **The data shape** — a type that describes every field collected across all steps.
 2. **The service interface** — an interface that describes every external call the workflow needs to make.
 3. **The path factory** — a function that takes a service implementation and returns a `PathDefinition`.
 4. **The barrel export** — an `index.ts` that re-exports the public surface.
@@ -122,6 +122,8 @@ export interface Plan {
 Alongside the interface, ship a mock implementation that simulates the real behaviour — including any meaningful business rules — but without real network calls. This mock is what tests use, and it is what the demos use.
 
 ```ts
+// src/services.ts (continued)
+
 export class MockOnboardingServices implements OnboardingServices {
   private takenUsernames = new Set(["admin", "root", "support"]);
 
@@ -256,7 +258,16 @@ class ApiOnboardingServices implements OnboardingServices {
     const { available } = await res.json();
     return available;
   }
-  // ...
+
+  async fetchPlanOptions() {
+    const res = await fetch("/api/plans");
+    return res.json();
+  }
+
+  async requiresBillingDetails(planId: string) {
+    const res = await fetch(`/api/plans/${planId}/billing-required`);
+    return res.json();
+  }
 }
 ```
 
@@ -340,12 +351,12 @@ The workflow package is the single source of truth for the business process. Ver
 
 **Minor** — additive changes that do not break existing consumers:
 - Adding a new optional step
-- Adding a new optional field to the data interface (with a default value in `INITIAL_DATA`)
+- Adding a new optional field to the data type (with a default value in `INITIAL_DATA`)
 - Adding a new optional method to the service interface
 
 **Major** — breaking changes that require consuming apps to update:
 - Removing or renaming a step, or renaming the path id
-- Removing or renaming a field in the data interface
+- Removing or renaming a field in the data type
 - Adding a required method to the service interface
 - Changing the signature of an existing service method
 

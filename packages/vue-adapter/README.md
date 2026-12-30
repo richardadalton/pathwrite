@@ -16,12 +16,12 @@ Peer dependencies: Vue 3.3+
 
 ```typescript
 // signup-path.ts — the data type and path, shared by every step component
-import type { PathDefinition, PathData } from "@daltonr/pathwrite-core";
+import type { PathDefinition } from "@daltonr/pathwrite-core";
 
-export interface SignupData extends PathData {
+export type SignupData = {
   name: string;
   email: string;
-}
+};
 
 export const signupPath: PathDefinition<SignupData> = {
   id: "signup",

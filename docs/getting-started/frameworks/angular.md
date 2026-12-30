@@ -93,7 +93,7 @@ All navigation methods return `Promise<void>`; `validate()` returns `void`.
 `PathFacade` accepts an optional generic `PathFacade<TData>`. Because Angular's DI cannot carry generics at runtime, narrow it with a cast at the injection site:
 
 ```typescript
-protected readonly facade = inject(PathFacade) as PathFacade<MyData>;
+const facade = inject(PathFacade) as PathFacade<MyData>;
 facade.snapshot()?.data.name; // typed as string (or whatever MyData defines)
 ```
 
@@ -168,6 +168,8 @@ Use the `[services]` input on `<pw-shell>` to inject shared dependencies (API cl
 ```typescript
 // In the wizard host component:
 @Component({
+  standalone: true,
+  imports: [PathShellComponent, PathStepDirective],
   template: `
     <!-- hiringPath.id === "hiring" -->
     <pw-shell [path]="hiringPath" [services]="svc">
@@ -222,21 +224,20 @@ export class ContactStepComponent {
 
 ### Type-safe `setData` with a key variable
 
-When passing a key as a variable to `setData`, use `string & keyof TData` to match the constraint — `keyof T` includes `number` and `symbol`, which `setData` does not accept:
+With a `type` alias for the data, a variable of type `keyof ApplicationData` works as the key. In code that is generic over the data type, use `string & keyof TData`, because `keyof TData` could include `number` and `symbol`, which `setData` does not accept:
 
 ```typescript
-// ❌ Type error: keyof ApplicationData is string | number | symbol
-protected update(field: keyof ApplicationData, value: string): void {
-  this.path.setData(field, value);
+// ❌ keyof TData could include number and symbol
+function update<TData extends PathData, K extends keyof TData>(facade: PathFacade<TData>, field: K, value: TData[K]) {
+  facade.setData(field, value); // TS error
 }
 
 // ✅ Correct
-protected update(field: string & keyof ApplicationData, value: string): void {
-  this.path.setData(field, value);
+function updateField<TData extends PathData, K extends string & keyof TData>(facade: PathFacade<TData>, field: K, value: TData[K]) {
+  facade.setData(field, value);
 }
 ```
 
-Inline string literals are always fine — this pattern only matters when the key is a variable.
 
 ### Reactive forms — `syncFormGroup()`
 
@@ -355,6 +356,7 @@ import {
 } from "@daltonr/pathwrite-angular/shell";
 
 @Component({
+  standalone: true,
   imports: [PathShellComponent, PathStepDirective, PathShellHeaderDirective, PathShellFooterDirective],
   template: `
     <!-- myPath.id === "job-application" -->
@@ -377,7 +379,9 @@ import {
     </pw-shell>
   `
 })
-export class MyComponent { }
+export class MyComponent {
+  protected readonly myPath = myPath;
+}
 ```
 
 `actions` (`PathShellActions`) contains: `next`, `previous`, `cancel`, `goToStep`, `goToStepChecked`, `setData`, `restart`, `retry`, `suspend`. All return `Promise<void>`. A custom `pwShellHeader` is shown even for single-step paths, and hidden under `hideProgress` or `layout="tabs"`.
@@ -390,6 +394,7 @@ With the default `completionBehaviour: "stayOnFinal"`, `<pw-shell>` shows an "Al
 import { PathShellComponent, PathStepDirective, PathShellCompletionDirective } from "@daltonr/pathwrite-angular/shell";
 
 @Component({
+  standalone: true,
   imports: [PathShellComponent, PathStepDirective, PathShellCompletionDirective],
   template: `
     <!-- myPath.id === "job-application" -->
@@ -402,7 +407,9 @@ import { PathShellComponent, PathStepDirective, PathShellCompletionDirective } f
     </pw-shell>
   `
 })
-export class MyComponent { }
+export class MyComponent {
+  protected readonly myPath = myPath;
+}
 ```
 
 ### Context sharing inside `<pw-shell>`
@@ -416,7 +423,7 @@ export class MyComponent { }
   // ✅ No providers: [PathFacade] here — usePathContext() resolves the shell's instance
   template: `
     <input
-      [value]="path.snapshot()?.data['firstName'] ?? ''"
+      [value]="path.snapshot()?.data?.firstName ?? ''"
       (input)="path.setData('firstName', $any($event.target).value)"
     />
   `
@@ -440,13 +447,13 @@ A two-step job-application form. Step one collects personal details with `fieldE
 
 ```typescript
 // application-path.ts
-import type { PathDefinition, PathData } from "@daltonr/pathwrite-angular";
+import type { PathDefinition } from "@daltonr/pathwrite-angular";
 
-export interface ApplicationData extends PathData {
+export type ApplicationData = {
   firstName: string;
   email: string;
   coverNote: string;
-}
+};
 
 export const applicationPath: PathDefinition<ApplicationData> = {
   id: "job-application",
@@ -603,6 +610,8 @@ export class JobApplicationComponent {
 
 ```typescript
 @Component({
+  standalone: true,
+  imports: [PathShellComponent, PathStepDirective],
   template: `
     <!-- myPath.id === "job-application" -->
     @if (isActive) {
@@ -615,6 +624,7 @@ export class JobApplicationComponent {
   `
 })
 export class MyComponent {
+  protected readonly myPath = myPath;
   protected isActive = true;
 }
 ```
@@ -623,6 +633,7 @@ export class MyComponent {
 
 ```typescript
 @Component({
+  standalone: true,
   imports: [PathShellComponent, PathStepDirective],
   template: `
     <!-- myPath.id === "job-application" -->
@@ -633,7 +644,12 @@ export class MyComponent {
   `
 })
 export class MyComponent {
-  @ViewChild('shell', { read: PathShellComponent }) shell!: PathShellComponent;
+  protected readonly myPath = myPath;
+  @ViewChild("shell", { read: PathShellComponent }) shell!: PathShellComponent;
+
+  protected onDone(data: PathData): void {
+    console.log("Done:", data);
+  }
 }
 ```
 

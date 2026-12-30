@@ -64,9 +64,9 @@ The `snapshot` value is the framework's reactive equivalent of `PathSnapshot | n
 
 ```typescript
 usePath({
-  engine?: PathEngine,     // provide an externally-managed engine
-  onEvent?: (event: PathEvent) => void,   // subscribe to every engine event
-})
+  engine,                                   // use an engine you manage yourself
+  onEvent: (event) => console.log(event.type), // subscribe to every engine event
+});
 ```
 
 **`engine`** — When you provide an external engine (for example, the `engine` returned by `restoreOrStart()` from `@daltonr/pathwrite-store`), `usePath` subscribes to it instead of creating its own. The snapshot is seeded immediately from the engine's current state, so a restored engine appears populated from the first render. The caller owns the engine's lifecycle — `usePath` will not call `start()` or `cancel()` on it automatically.
@@ -83,8 +83,8 @@ startSubPath(path, initialData, meta)  // push a sub-path
 next()                       // advance one step (or complete on the last step)
 previous()                   // go back one step
 cancel()                     // cancel the active path
-goToStep(stepId, options?)   // jump directly to a step (bypasses guards); pass { validateOnLeave: true } to mark the departing step as attempted
-goToStepChecked(stepId, options?)  // jump directly, checking guards first
+goToStep(stepId, options)    // jump directly to a step (bypasses guards); pass { validateOnLeave: true } to mark the departing step as attempted
+goToStepChecked(stepId, options)   // jump directly, checking guards first
 setData(key, value)          // update a data field
 resetStep()                  // reset current step data to step-entry state
 restart()                    // cancel and restart with the same definition/data
@@ -157,7 +157,7 @@ In Vue, each step is a named slot (`<template #signup:details>`); in Angular, an
 Every text the shell writes itself is in one `labels` prop. Pass the ones to change:
 
 ```tsx
-<PathShell path={path} steps={steps} labels={{ next: "Continue", complete: "Send", loading: "Sending…" }} />
+<PathShell path={myPath} steps={mySteps} labels={{ next: "Continue", complete: "Send", loading: "Sending…" }} />
 ```
 
 The rest stay in English. To translate the shell, pass them all. The type is `ShellLabels`, which every adapter exports.
@@ -238,7 +238,7 @@ The `renderFooter` prop replaces the entire navigation footer. It receives both 
   path={myPath}
   steps={mySteps}
   renderFooter={(snapshot, actions) => (
-    <div class="my-footer">
+    <div className="my-footer">
       {!snapshot.isFirstStep && (
         <button onClick={actions.previous}>← Back</button>
       )}
@@ -308,7 +308,7 @@ function EmailStep() {
         onChange={e => setData("email", e.target.value)}
         aria-invalid={!!error}
       />
-      {error && <span class="error">{error}</span>}
+      {error && <span className="error">{error}</span>}
     </div>
   );
 }
@@ -457,8 +457,11 @@ If you are working in a framework without an official adapter — Qwik, Preact, 
 **1. Create or accept an engine**
 
 ```typescript
-export function usePath<TData>(options?: { engine?: PathEngine; onEvent?: ... }) {
-  const engine = options?.engine ?? new PathEngine();
+export function usePath<TData extends PathData = PathData>(options?: {
+  engine?: PathEngine<TData>;
+  onEvent?: (event: PathEvent<TData>) => void;
+}) {
+  const engine = options?.engine ?? new PathEngine<TData>();
   ...
 }
 ```
@@ -488,13 +491,13 @@ All actions delegate directly to the engine. No transformation needed.
 ```typescript
 return {
   snapshot,
-  start:           (path, data) => engine.start(path, data),
+  start:           (path: PathDefinition, data?: PathData) => engine.start(path, data),
   next:            ()           => engine.next(),
   previous:        ()           => engine.previous(),
   cancel:          ()           => engine.cancel(),
-  goToStep:        (id)         => engine.goToStep(id),
-  goToStepChecked: (id)         => engine.goToStepChecked(id),
-  setData:         (key, value) => engine.setData(key, value),
+  goToStep:        (id: string) => engine.goToStep(id),
+  goToStepChecked: (id: string) => engine.goToStepChecked(id),
+  setData:         (key: string, value: unknown) => engine.setData(key, value),
   restart:         ()           => engine.restart(),
   retry:           ()           => engine.retry(),
   suspend:         ()           => engine.suspend(),

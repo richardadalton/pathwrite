@@ -26,11 +26,11 @@ Create a file for your path definition. This is plain TypeScript — no React im
 // src/registrationPath.ts
 import type { PathDefinition } from "@daltonr/pathwrite-core";
 
-export interface RegistrationData {
+export type RegistrationData = {
   firstName: string;
   lastName: string;
   email: string;
-}
+};
 
 export const registrationPath: PathDefinition<RegistrationData> = {
   id: "registration",
@@ -175,16 +175,15 @@ export function ReviewStep() {
 
 ```tsx
 // src/RegistrationPath.tsx
-import { PathShell } from "@daltonr/pathwrite-react";
+import { PathShell, type PathData } from "@daltonr/pathwrite-react";
 import "@daltonr/pathwrite-react/styles.css";
 
 import { registrationPath } from "./registrationPath";
-import type { RegistrationData } from "./registrationPath";
 import { NameStep }    from "./steps/NameStep";
 import { ContactStep } from "./steps/ContactStep";
 import { ReviewStep }  from "./steps/ReviewStep";
 
-function handleComplete(data: RegistrationData) {
+function handleComplete(data: PathData) {
   console.log("Registration complete:", data);
   // Replace this with your actual submission logic —
   // an API call, a router.push("/success"), etc.

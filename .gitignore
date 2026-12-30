@@ -53,3 +53,6 @@ docs/feedback/
 .vite
 .tmp/
 BACKLOG.md
+
+# Written and removed by scripts/check-docs.mjs
+.docs-examples/

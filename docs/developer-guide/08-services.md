@@ -49,11 +49,11 @@ The mechanism that gives a path definition access to its services is a factory f
 import type { PathDefinition } from "@daltonr/pathwrite-react";
 import type { HiringServices } from "./hiring-services";
 
-export interface HiringData {
+export type HiringData = {
   applicantId: string;
   roleId: string;
   startDate: string;
-}
+};
 
 export function createHiringPath(svc: HiringServices): PathDefinition<HiringData> {
   return {
@@ -233,7 +233,7 @@ await hiringServices.prefetch();
 // Or specify exactly what to warm
 await hiringServices.prefetch({
   getRoles: undefined,               // zero-arg — call once
-  getOfficeLocations: [["EU"], ["US"]], // call once per argument set
+  checkEligibility: [["emp-3"], ["emp-7"]], // call once per argument set
 });
 ```
 

@@ -42,7 +42,7 @@ When sub-path B completes, sub-path A becomes active again. When sub-path A comp
 ## `startSubPath()`
 
 ```ts
-engine.startSubPath(subPathDefinition, initialData?, meta?)
+engine.startSubPath(definition: PathDefinition, initialData?: PathData, meta?: Record<string, unknown>): Promise<void>
 ```
 
 Call `startSubPath()` on the engine when you want to enter a nested flow. It requires an active path — calling it before `start()` throws. Call it from a **user action** — a button handler in the parent step's component, via the adapter context (`usePathContext().startSubPath` in React/Vue/Svelte/Solid, `facade.startSubPath` in Angular) — or, when driving the engine headlessly, after the parent step has settled (`snapshot.pending === null`, or `await engine.settled()`).
@@ -79,7 +79,7 @@ const coursePath: PathDefinition<CourseData> = {
       onSubPathComplete: (subPathId, subData, ctx) => ({
         subjects: [
           ...ctx.data.subjects,
-          { name: subData.subjectName, teacher: subData.subjectTeacher },
+          { name: subData.subjectName as string, teacher: subData.subjectTeacher as string },
         ],
       }),
     },
@@ -208,17 +208,25 @@ Graceful cancel handling is important when the sub-path is optional. If the user
 
 Use `meta` to correlate a sub-path launch with its triggering context without polluting the sub-path's own data. The canonical example is a collection index:
 
-```ts
+```tsx
 // In the parent step's component: launch one approval sub-path for the
 // reviewer the user picked (one at a time — each returns to this step).
-onClick={() =>
-  startSubPath(
-    approvalSubPath,
-    { reviewerName: reviewers[i].name },
-    { index: i }  // ← meta: which reviewer this is
-  )
-}
+{reviewers.map((reviewer, i) => (
+  <button
+    onClick={() =>
+      startSubPath(
+        approvalSubPath,
+        { reviewerName: reviewer.name },
+        { index: i }  // ← meta: which reviewer this is
+      )
+    }
+  >
+    Ask {reviewer.name}
+  </button>
+))}
+```
 
+```ts
 // In the parent step definition:
 onSubPathComplete: (subPathId, subData, ctx, meta) => {
   const approvals = [...ctx.data.approvals];
@@ -251,7 +259,7 @@ The idiomatic pattern is to let the parent step's `canMoveNext` guard express "a
   },
   // Next stays disabled until every reviewer has a decision.
   canMoveNext: ({ data }) => ({
-    allowed: data.approvals.every((a) => a !== undefined),
+    allowed: data.approvals.every((decision: unknown) => decision !== undefined),
     reason: "Collect every reviewer's decision before continuing.",
   }),
 }

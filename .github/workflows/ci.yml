@@ -38,6 +38,11 @@ jobs:
       - name: Test
         run: npm test
 
+      # Compiles the examples in README.md, docs/ and the package READMEs against
+      # the packages just built, templates included.
+      - name: Documentation examples compile
+        run: npm run docs:check
+
       # The annotated code book quotes the source. This fails when quoted code,
       # or an example's output, has changed since its passage was last read.
       # To fix it: update the passage, then `npm run book:accept`.

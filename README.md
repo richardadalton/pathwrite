@@ -12,9 +12,10 @@ Most multi-step form libraries couple business logic to UI components. Pathwrite
 
 ```tsx
 import { PathShell } from "@daltonr/pathwrite-react";
+import type { PathDefinition } from "@daltonr/pathwrite-react";
 import "@daltonr/pathwrite-react/styles.css";
 
-const signupPath = {
+const signupPath: PathDefinition = {
   id: "signup",
   steps: [
     {

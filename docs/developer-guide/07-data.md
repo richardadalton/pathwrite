@@ -44,6 +44,8 @@ function CourseNameStep() {
 **Updating an array field** — replace the whole array, never mutate in place:
 
 ```tsx
+const { snapshot, setData } = usePathContext<CourseData>();
+
 function addSubject(subject: Subject) {
   setData("subjects", [...snapshot!.data.subjects, subject]);
 }
@@ -52,6 +54,8 @@ function addSubject(subject: Subject) {
 **Multiple fields at once** — call `setData` once per field. Each call emits a separate `stateChanged` event, but because React batches state updates within the same event handler, this typically results in a single re-render:
 
 ```tsx
+const { setData } = usePathContext<AddressData>();
+
 function handleAddressSelect(addr: Address) {
   setData("addressLine1", addr.line1);
   setData("addressLine2", addr.line2);
@@ -102,21 +106,19 @@ A nested shell with `restoreKey` ([Chapter 12](12-beyond-wizards.md#nesting-a-ta
 
 Without a type argument, `snapshot.data` is `PathData` — `Record<string, unknown>`. Reading any field gives you `unknown`, which forces a cast on every access. Adding a single `TData` generic eliminates all of those casts and gives the compiler enough information to catch typos and type mismatches throughout the path.
 
-### Step 1: Define the data interface
+### Step 1: Define the data type
 
-Extend `PathData` from `@daltonr/pathwrite-core`:
+Describe the fields with a `type` alias:
 
 ```ts
-import { PathData } from "@daltonr/pathwrite-core";
-
-interface CourseData extends PathData {
+type CourseData = {
   courseName: string;
   subjects: Array<{ name: string; teacher: string }>;
   isDraft: boolean;
-}
+};
 ```
 
-`PathData` is `Record<string, unknown>`. Extending it preserves the index signature (required for the engine's internal data handling) while adding your named, typed fields.
+Any such type can be used where Pathwrite asks for `PathData`. A plain `interface` cannot: TypeScript reports that its index signature is missing.
 
 ### Step 2: Type the `PathDefinition`
 
@@ -179,17 +181,19 @@ setData<K extends string & keyof TData>(key: K, value: TData[K]): Promise<void>
 Both the key and value are checked against `TData`:
 
 ```ts
+const { setData } = usePathContext<CourseData>();
+
 setData("courseName", "Biology");  // OK
 setData("courseName", 42);         // TS error: number is not assignable to string
 setData("typo", "x");              // TS error: "typo" is not a key of CourseData
 ```
 
-The `string &` intersection on `K` is required because `keyof TData` technically includes `number` and `symbol` (inherited from `Record<string, unknown>`), but `setData` only accepts string keys. Inline string literals always narrow correctly — the intersection only matters if you write a reusable helper:
+The `string &` intersection on `K` is there because `keyof` can include `number` and `symbol`, and `setData` only accepts string keys. With a `type` alias for the data, `keyof CourseData` has only your field names. Write `string & keyof` in a helper that works for any data type:
 
 ```ts
-// Reusable update helper in a step component
-function update(field: string & keyof CourseData, value: string) {
-  setData(field, value);  // OK
+function useField<TData extends PathData, K extends string & keyof TData>(field: K) {
+  const { snapshot, setData } = usePathContext<TData>();
+  return [snapshot.data[field], (value: TData[K]) => setData(field, value)] as const;
 }
 ```
 
@@ -200,7 +204,7 @@ function update(field: string & keyof CourseData, value: string) {
 `usePathContext` accepts a second generic for the services object:
 
 ```ts
-usePathContext<TData, TServices>()
+usePathContext<CourseData, CourseServices>()
 ```
 
 Services are the external dependencies — API clients, analytics, feature flags — passed to `PathShell` and made available inside step components without prop drilling. Typing the second generic gives you autocomplete and type-safety on `ctx.services` inside any step component:
@@ -228,13 +232,13 @@ When a path has both a data type and a services type, the cleanest organization 
 
 ```ts
 // course-path.ts
-import { PathData, PathDefinition } from "@daltonr/pathwrite-core";
+import { PathDefinition } from "@daltonr/pathwrite-core";
 
-export interface CourseData extends PathData {
+export type CourseData = {
   courseName: string;
   subjects: Array<{ name: string; teacher: string }>;
   isDraft: boolean;
-}
+};
 
 export const INITIAL_COURSE_DATA: CourseData = {
   courseName: "",

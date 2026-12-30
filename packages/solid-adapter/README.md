@@ -33,12 +33,12 @@ If you see a type error about JSX elements being `Element | null | undefined` wh
 // SignupFlow.tsx
 import { PathShell } from "@daltonr/pathwrite-solid";
 import "@daltonr/pathwrite-solid/styles.css";
-import type { PathDefinition, PathData } from "@daltonr/pathwrite-core";
+import type { PathDefinition } from "@daltonr/pathwrite-core";
 
-export interface SignupData extends PathData {
+export type SignupData = {
   name: string;
   email: string;
-}
+};
 
 const signupPath: PathDefinition<SignupData> = {
   id: "signup",
@@ -195,18 +195,18 @@ import { usePathContext } from "@daltonr/pathwrite-solid";
 
 function DetailsStep() {
   const { snapshot, setData } = usePathContext<ApplicationData>();
-  const data = createMemo(() => snapshot()?.data as ApplicationData | undefined);
+  const data = createMemo(() => snapshot()?.data);
   const errors = createMemo(() => snapshot()?.fieldErrors);
   const attempted = createMemo(() => snapshot()?.hasAttemptedNext ?? false);
 
   return (
     <div>
       <input
-        value={data()?.name ?? ""}
-        onInput={(e) => setData("name", e.currentTarget.value)}
+        value={data()?.firstName ?? ""}
+        onInput={(e) => setData("firstName", e.currentTarget.value)}
       />
-      <Show when={attempted() && errors()?.name}>
-        <p class="error">{errors()?.name}</p>
+      <Show when={attempted() && errors()?.firstName}>
+        <p class="error">{errors()?.firstName}</p>
       </Show>
     </div>
   );
@@ -223,13 +223,13 @@ A two-step job-application form with `fieldErrors` validation.
 
 ```ts
 // application-path.ts
-import type { PathDefinition, PathData } from "@daltonr/pathwrite-solid";
+import type { PathDefinition } from "@daltonr/pathwrite-solid";
 
-export interface ApplicationData extends PathData {
+export type ApplicationData = {
   firstName: string;
   email: string;
   coverNote: string;
-}
+};
 
 export const applicationPath: PathDefinition<ApplicationData> = {
   id: "job-application",
@@ -267,7 +267,7 @@ import type { ApplicationData } from "./application-path";
 
 export function DetailsStep() {
   const { snapshot, setData } = usePathContext<ApplicationData>();
-  const data = createMemo(() => snapshot()?.data as ApplicationData | undefined);
+  const data = createMemo(() => snapshot()?.data);
   const errors = createMemo(() => snapshot()?.fieldErrors);
   const attempted = createMemo(() => snapshot()?.hasAttemptedNext ?? false);
 
@@ -294,7 +294,7 @@ import type { ApplicationData } from "./application-path";
 
 export function CoverNoteStep() {
   const { snapshot, setData } = usePathContext<ApplicationData>();
-  const data = createMemo(() => snapshot()?.data as ApplicationData | undefined);
+  const data = createMemo(() => snapshot()?.data);
   const errors = createMemo(() => snapshot()?.fieldErrors);
   const attempted = createMemo(() => snapshot()?.hasAttemptedNext ?? false);
 

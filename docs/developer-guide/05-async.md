@@ -218,10 +218,10 @@ Both sync and async `canMoveNext` (and `canMovePrevious`) accept any of these re
 ```typescript
 // Allow navigation — both forms are equivalent
 return true;
-return { allowed: true };   // this form is not in the type definition but true covers it
+return { allowed: true };
 
-// Block silently — no message shown
-return false;               // not a valid GuardResult; use the object form for blocking
+// Block silently — no message shown; both forms are equivalent
+return false;
 return { allowed: false };
 
 // Block with a message — surfaces as snapshot.blockingError
