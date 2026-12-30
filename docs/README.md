@@ -45,6 +45,7 @@ Narrative chapters covering everything from the engine's core mental model throu
 |---|---|
 | [Core API](reference/core-api.md) | PathEngine, PathSnapshot, PathEvent, PathStore |
 | [Shell CSS](reference/shell-css.md) | CSS custom properties and theming |
+| [What 1.0 promises](reference/stability.md) | What stays the same within 1.x, supported frameworks, how long fixes last |
 
 ## Contributing
 

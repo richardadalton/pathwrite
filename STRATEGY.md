@@ -13,9 +13,17 @@ covered, because that is the part that costs money.
 As of 0.20.0 (2026-12-30), all eight packages install from npm and load in a
 consumer project. Workstreams 1 to 11 below are done and released.
 
-**What is left of the 1.0 gate** is one release cycle without a regression
-introduced by its own fixes. 0.19.0 started that cycle, and none was recorded
-before 0.20.0 went out.
+**What is left before 1.0** is a closed list, agreed on 2026-12-30:
+
+1. Drafts that open on the right step after a workflow changes, limits on the
+   framework versions the packages accept, and a page that says
+   [what 1.0 promises](docs/reference/stability.md).
+2. Release 0.21 with them.
+3. Build one real app on 0.21, from npm.
+4. Fix what the app shows is broken, and release 1.0.
+
+Nothing joins the list unless it loses people's data or could not be changed
+after 1.0. Everything else waits for 1.1.
 
 There are 1567 Vitest tests, 26 Jest tests on real React Native, and the
 Angular adapter's tests run a second time on the newest Angular it supports.
@@ -505,10 +513,10 @@ condition, a file that must ship — add it there and prove it fails first.
   `PromiseRejectCallback` RangeError from vitest's rejection reporting. It does
   not reproduce outside the runner and the engine handles the underlying case
   correctly.
-- **1.0 on a date.** The honest gate for 1.0 is workstreams 1 through 5 landed
-  and one release cycle passing without a regression introduced by its own
-  fixes. That is a condition, not a schedule. The first half is met; the cycle
-  began with 0.19.0.
+- **1.0 on a date.** The gate for 1.0 is the closed list under "Where we are".
+  That is a condition, not a schedule. It used to ask for a release cycle
+  without a regression, which proves little while there are no users; a real app
+  built on the published packages tests more.
 
 ---
 
