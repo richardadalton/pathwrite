@@ -10,7 +10,7 @@
 ```source packages/core/src/index.ts PathEngine.startSubPathOp
 ```
 
-The parent goes onto the draft's stack, and a new path takes its place. The rest is familiar: find the first step, enter it, commit.
+The parent goes onto the draft's stack, and a new path takes its place. The rest is familiar: find the first step, enter it, commit. `assertPath` checks the definition for mistakes first, as `start()` does. A sub-path that the parent lists in `subPaths` was already checked with the parent, but `startSubPath()` can open any path.
 
 This is a better start than chapter 4's. Here there *is* something to fall back on, so the whole thing is one ordinary transaction. The parent stays on screen until the sub-path's first `onEnter` has succeeded, and if it fails, the sub-path was never opened.
 

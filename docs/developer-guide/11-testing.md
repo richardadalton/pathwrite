@@ -26,6 +26,7 @@ You also need no test helpers. Everything a test asks is already on the engine:
 
 | To test | Use |
 |---|---|
+| Whether the definition has a mistake in it | `checkPath(path)`: see [Mistakes in a definition](./03-defining-paths.md#mistakes-in-a-definition) |
 | Which steps are visited | `next()`, then `snapshot().stepId` and `snapshot().steps` |
 | One step's validation | `goToStep()`, then `snapshot().fieldErrors` or `fieldWarnings` |
 | A refusal | `next()`, then `snapshot().blockingError` |

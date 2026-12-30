@@ -19,6 +19,7 @@
 
 import {
   PathEngine,
+  assertPath,
   closeUnlistedSubPaths,
   matchesStrategy,
   warnAboutUnlistedSubPaths,
@@ -690,6 +691,9 @@ export interface RestoreOrStartOptions<TData extends PathData = PathData> {
 export async function restoreOrStart<TData extends PathData = PathData>(
   options: RestoreOrStartOptions<TData>
 ): Promise<{ engine: PathEngine<TData>; restored: boolean }> {
+  // Before the store is read: a mistake in the definition says nothing about
+  // the saved record, which must not be dropped because of it.
+  assertPath(options.path);
   const pathDefs = { [options.path.id]: options.path, ...options.pathDefinitions };
   const observers: PathObserver<TData>[] = [
     ...(options.observers ?? []),

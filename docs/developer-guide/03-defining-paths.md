@@ -61,7 +61,7 @@ const detailsStep: PathStep<OnboardingData> = {
 
 ### `id` and `title`
 
-`id` is the stable identifier used to link steps to their UI components, to navigate with `goToStep()`, and to track visited steps in persistence. It must be unique within the path.
+`id` is the stable identifier used to link steps to their UI components, to navigate with `goToStep()`, and to track visited steps in persistence. It must be unique within the path: a path with two steps of the same id does not start. A sub-path is a path of its own, so it can reuse an id.
 
 `title` is an optional human-readable label exposed on the snapshot as `snapshot.stepTitle` and in the `snapshot.steps` summary array. The default shell uses it in the progress indicator.
 
@@ -248,6 +248,47 @@ These hooks fire as the user moves through the path. They are for side effects a
 ```
 
 Both hooks can be async. While they run, `snapshot.pending.phase` is `"entering"` or `"leaving"`, and the snapshot keeps showing the step the user is leaving. Their patches are applied together when the navigation commits, so a step never appears without the data its `onEnter` loads. If either hook throws, neither patch is applied and the user stays where they were. A retry runs both hooks again, so a hook with side effects (an API write, say) must be safe to repeat.
+
+---
+
+### The same form on more than one step
+
+A step and its form are separate things. Each step needs its own `id`, but two steps can show the same component. A home and a billing address are two steps, because they hold different answers, and one form:
+
+```tsx
+steps={{
+  "checkout:home-address":    <AddressForm field="home" />,
+  "checkout:payment":         <PaymentForm />,
+  "checkout:billing-address": <AddressForm field="billing" />,
+}}
+```
+
+The form takes the name of the field it fills in, so that the second address does not overwrite the first. If the form is needed any number of times, such as once for each vehicle in a claim, use a [sub-path](./06-sub-paths.md) instead.
+
+---
+
+## Mistakes in a definition
+
+`start()` and `startSubPath()` look over a definition before they run it, with every sub-path it lists in `subPaths`, and throw if it has one of these mistakes:
+
+- a path with no steps, or a path or step with no `id`
+- two steps with the same `id`
+- a `StepChoice` with no steps to choose from, or with two of the same `id`
+- two different sub-paths with the same `id`
+
+A name that Pathwrite does not use, such as `canMoveNxt`, is a warning in the console, because that rule would never run. TypeScript catches most of those before you start the path.
+
+If you have a workflow and no app yet, put `checkPath()` in a test. It returns a list of the same mistakes:
+
+```ts
+import { checkPath } from "@daltonr/pathwrite-core";
+
+it("is put together correctly", () => {
+  expect(checkPath(onboardingPath)).toEqual([]);
+});
+```
+
+It cannot tell you whether the workflow is *right*. It calls none of your functions, so it does not know which form a `StepChoice` will select, whether a step can be reached, or whether a rule says what you meant. [Test those](./11-testing.md) by running the path.
 
 ---
 

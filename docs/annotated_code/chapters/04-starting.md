@@ -12,6 +12,8 @@ Chapters 2 and 3 took a running path for granted. This one covers how it gets ru
 
 They're nearly the same. `start()` remembers the path and the data it was given, and `restart()` uses what was remembered. So restarting goes back to the *original* data, not to an empty form.
 
+`assertPath` comes first. It throws if the definition itself has a mistake in it, such as two steps with the same id, and it does so before anything is touched. A path that was already running carries on as it was. `restart()` doesn't ask again, because the path has been through `start()` already.
+
 Both do their work in two halves: clear away whatever was there, then begin.
 
 ## Clearing the way

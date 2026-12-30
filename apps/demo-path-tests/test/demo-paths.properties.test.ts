@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import fc from "fast-check";
-import { PathEngine } from "@daltonr/pathwrite-core";
+import { checkPath, PathEngine } from "@daltonr/pathwrite-core";
 
 // Demo path definitions live in apps/. All adapter imports there are type-only
 // (import type ...) so they are stripped at runtime and cause no resolution issue.
@@ -20,11 +20,30 @@ import {
   INITIAL_DATA as SKIP_INITIAL,
   type DemoData,
 } from "../../react-native-demos/demo-rn-showcase/src/features/demo-path";
-import { getQuizScore, INITIAL_DATA as COURSE_INITIAL } from "../../vue-demos/demo-vue-course/src/course";
+import {
+  coursePath,
+  getQuizScore,
+  INITIAL_DATA as COURSE_INITIAL,
+} from "../../vue-demos/demo-vue-course/src/course";
 import { TOPIC_IDS, TOPICS } from "../../vue-demos/demo-vue-course/src/topics";
 import { contactFormPath, type ContactData } from "../../react-demos/demo-react-form/src/path";
 import { approvalWorkflowPath } from "../../react-demos/demo-react-subwizard/src/approval";
 import type { DocumentData } from "../../react-demos/demo-react-subwizard/src/types";
+
+describe("workflow demo — definitions", () => {
+  it("none has a mistake in how it is put together", () => {
+    const problems = [
+      ...checkPath(subscriptionPath),
+      ...checkPath(onboardingPath),
+      ...checkPath(addressPath),
+      ...checkPath(skipPath),
+      ...checkPath(coursePath),
+      ...checkPath(contactFormPath),
+      ...checkPath(approvalWorkflowPath),
+    ];
+    expect(problems).toEqual([]);
+  });
+});
 
 // ---------------------------------------------------------------------------
 // subscriptionPath — skip conditions
