@@ -19,7 +19,7 @@ release.
 introduced by its own fixes. 0.19.0 started that cycle, and none is recorded
 so far.
 
-There are 1565 Vitest tests, 26 Jest tests on real React Native, and the
+There are 1567 Vitest tests, 26 Jest tests on real React Native, and the
 Angular adapter's tests run a second time on the newest Angular it supports.
 
 These classes of defect are held by checks that run in CI:
@@ -323,8 +323,9 @@ The old and new templates rendered the same in all 7,302 comparisons.
 `ngTemplateOutlet` stays: it is not deprecated. When Angular 23 is released,
 raising the peer range moves the check with it.
 
-**Open:** the custom header, footer and completion templates have no context
-types, so a misspelled action in one still compiles.
+The custom header, footer and completion templates now have context types, so
+a misspelled action in an app's own template is refused as well. The path's
+data stays `any` there: a template cannot be told its type.
 
 The original plan, for reference:
 

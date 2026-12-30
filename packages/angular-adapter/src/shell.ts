@@ -91,6 +91,28 @@ export class PathStepDirective {
 }
 
 // ---------------------------------------------------------------------------
+// Contexts of the custom header, footer and completion templates
+// ---------------------------------------------------------------------------
+
+/**
+ * What a custom header or completion template receives. `data` is `any`: a
+ * template can neither be told the path's data type nor cast to it. For typed
+ * data, render a component that calls `usePathContext<TData>()`.
+ */
+export interface PathShellTemplateContext {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- see above
+  $implicit: PathSnapshot<any>;
+}
+
+/** What a custom footer template receives. */
+export interface PathShellFooterTemplateContext extends PathShellTemplateContext {
+  actions: PathShellActions;
+}
+
+// Each directive's `ngTemplateContextGuard` is how Angular learns the types of
+// its template's `let-` variables. It is read by the compiler and never called.
+
+// ---------------------------------------------------------------------------
 // PathShellHeaderDirective
 // ---------------------------------------------------------------------------
 
@@ -110,7 +132,14 @@ export class PathStepDirective {
  */
 @Directive({ selector: "[pwShellHeader]", standalone: true })
 export class PathShellHeaderDirective {
-  public constructor(public readonly templateRef: TemplateRef<{ $implicit: PathSnapshot }>) {}
+  public constructor(public readonly templateRef: TemplateRef<PathShellTemplateContext>) {}
+
+  static ngTemplateContextGuard(
+    _directive: PathShellHeaderDirective,
+    _context: unknown
+  ): _context is PathShellTemplateContext {
+    return true;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -135,9 +164,14 @@ export class PathShellHeaderDirective {
  */
 @Directive({ selector: "[pwShellFooter]", standalone: true })
 export class PathShellFooterDirective {
-  public constructor(
-    public readonly templateRef: TemplateRef<{ $implicit: PathSnapshot; actions: PathShellActions }>
-  ) {}
+  public constructor(public readonly templateRef: TemplateRef<PathShellFooterTemplateContext>) {}
+
+  static ngTemplateContextGuard(
+    _directive: PathShellFooterDirective,
+    _context: unknown
+  ): _context is PathShellFooterTemplateContext {
+    return true;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -161,7 +195,14 @@ export class PathShellFooterDirective {
  */
 @Directive({ selector: "[pwShellCompletion]", standalone: true })
 export class PathShellCompletionDirective {
-  public constructor(public readonly templateRef: TemplateRef<{ $implicit: PathSnapshot }>) {}
+  public constructor(public readonly templateRef: TemplateRef<PathShellTemplateContext>) {}
+
+  static ngTemplateContextGuard(
+    _directive: PathShellCompletionDirective,
+    _context: unknown
+  ): _context is PathShellTemplateContext {
+    return true;
+  }
 }
 
 // ---------------------------------------------------------------------------

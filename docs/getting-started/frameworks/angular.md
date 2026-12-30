@@ -386,6 +386,8 @@ export class MyComponent {
 
 `actions` (`PathShellActions`) contains: `next`, `previous`, `cancel`, `goToStep`, `goToStepChecked`, `setData`, `restart`, `retry`, `suspend`. All return `Promise<void>`. A custom `pwShellHeader` is shown even for single-step paths, and hidden under `hideProgress` or `layout="tabs"`.
 
+With `strictTemplates`, Angular checks the names you use on the snapshot and on `actions`. It does not check `s.data`, because a template cannot be told your data type. For typed data, render a component there that calls `usePathContext<ApplicationData>()`.
+
 ### Customising the completion panel
 
 With the default `completionBehaviour: "stayOnFinal"`, `<pw-shell>` shows an "All done." panel with a Start over button once `snapshot.status === "completed"`. Replace it with a `pwShellCompletion` template (`PathShellCompletionDirective`); the completed `PathSnapshot` is the implicit template context. To restart from inside the template, use a template reference to the shell:
