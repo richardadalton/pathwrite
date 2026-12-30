@@ -1954,7 +1954,7 @@ describe("HttpStore — a response that stalls part way through its body", () =>
   }, 2000);
 });
 
-// Found by a real app (algo inventory): React runs one page's cleanup and the
+// Found by a real app: React runs one page's cleanup and the
 // next page's effect in the same turn, so nothing can be awaited in between.
 describe("a draft that is reopened as it is being closed", () => {
   const path: PathDefinition = { id: "p", steps: [{ id: "a" }, { id: "b" }] };

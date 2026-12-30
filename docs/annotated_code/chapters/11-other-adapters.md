@@ -110,7 +110,7 @@ from: const announcement =
 to: }, [announcement]);
 ```
 
-Android can be told to watch part of the screen for changes, and iOS can't, so on iOS the shell says it out loud.
+Android can be told to watch part of the screen for changes, and iOS can't, so on iOS the shell says it out loud. It does the same for errors and warnings, but only when one appears, so it doesn't repeat them as you type. After a refused Next it says all the errors again. It waits a moment first, because VoiceOver goes back to the button it was on, and on a real iPhone that cut the message off.
 
 The web shells do the same job with less. An error is `role="alert"`, which a browser announces as it appears. A warning goes in a `role="status"` region that is always on the page, because a polite region is often ignored if it arrives already filled. The progress steps are a list, and `aria-current="step"` marks the current one. All of that is spoken in the user's own language, so there's nothing to translate. Error messages you draw inside a step are yours to announce.
 

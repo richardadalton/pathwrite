@@ -26,7 +26,7 @@ New options, events and fields can be added at any time, so ignore an event type
 - The default look and wording of `PathShell`, and the HTML inside it. If your app or your tests need exact wording, set it with `labels`.
 - Behaviour that contradicts these docs. That is a bug, and it gets fixed. If a fix could affect working apps, the changelog says so.
 
-A security problem that cannot be fixed any other way is the one exception to the promises above.
+A security problem that cannot be fixed any other way is the one exception to the promises above. To report one, see the [security policy](../../SECURITY.md).
 
 ## Saved drafts
 
@@ -47,7 +47,7 @@ Your own workflow can change too. A draft opens on the step the user was on, or,
 | Svelte | 5.26 and later 5.x versions |
 | Solid | 1.9.8 and later 1.x versions |
 
-Support for a new major version of a framework is added in a 1.x release, once Pathwrite has been tested on it. Support for an old one is dropped only in a major version of Pathwrite.
+Every change to Pathwrite is tested on the oldest and the newest version in each row. Support for a new major version of a framework is added in a 1.x release, once Pathwrite has been tested on it. Support for an old one is dropped only in a major version of Pathwrite.
 
 ## When 2.0 comes
 

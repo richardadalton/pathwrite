@@ -21,7 +21,7 @@ import type {
 } from "@daltonr/pathwrite-react-native";
 ```
 
-The core types — including `PathEngine` — are re-exported from this package as **types only**. When you need the class as a value (for example to construct an engine yourself), import it from `@daltonr/pathwrite-core`:
+The types you need to write components, and `PathEngine`, are re-exported from this package as **types only**. Import the rest, such as `PathObserver`, from `@daltonr/pathwrite-core`. When you need the class as a value (for example to construct an engine yourself), import it from `@daltonr/pathwrite-core`:
 
 ```ts
 import { PathEngine } from "@daltonr/pathwrite-core";
@@ -208,7 +208,7 @@ It also returns `showErrors`: whether to show field errors now. It is true once 
 | `onComplete` | `(data: PathData) => void` | — | Called when the path completes. |
 | `onCancel` | `(data: PathData) => void` | — | Called when the path is cancelled. |
 | `onEvent` | `(event: PathEvent) => void` | — | Called for every engine event. |
-| `labels` | `Partial<ShellLabels>` | English | The shell's own texts, for wording or translation: `{ next: "Continue", cancel: "Exit" }`. Any you leave out stay in English. See [every label](../../developer-guide/02-adapters.md#labels). |
+| `labels` | `ShellLabelsProp` | English | The shell's own texts, for wording or translation: `{ next: "Continue", cancel: "Exit" }`. Any you leave out stay in English. A function of the snapshot gives different ones for each path or step. See [every label](../../developer-guide/02-adapters.md#labels). |
 | `confirm` | `(message: string, snapshot: PathSnapshot) => boolean \| Promise<boolean>` | — | Your own dialog for a path with a [`confirmCancel`](../../developer-guide/02-adapters.md#confirming-a-cancel) question, in place of the shell's Keep / Discard panel. Only `true` cancels. |
 | `hideCancel` | `boolean` | `false` | Hide the cancel button. |
 | `hideProgress` | `boolean` | `false` | Hide the progress header (dots, title, progress bar). Also hidden automatically for single-step top-level paths. |
@@ -454,6 +454,14 @@ export function OnboardingScreen() {
 
 The `usePath` and `usePathContext` hooks use only `useSyncExternalStore`, `useCallback`, and `useRef` — standard React hooks that work identically in jsdom and on-device. You can test hook behaviour with `@testing-library/react` in a jsdom environment without a simulator.
 
-`PathShell` component tests require `@testing-library/react-native` and a React Native test environment (Jest with the `react-native` preset, or Expo's Jest preset).
+`PathShell` component tests require `@testing-library/react-native` and a React Native test environment (Jest with the `react-native` preset, or Expo's Jest preset). Pathwrite is published as ES modules, so tell Jest to compile it, as it does React Native itself:
+
+```js
+// jest.config.js
+module.exports = {
+  preset: "react-native",
+  transformIgnorePatterns: ["node_modules/(?!((jest-)?react-native|@react-native(-community)?|@daltonr)/)"],
+};
+```
 
 © 2026 Devjoy Ltd. MIT License.

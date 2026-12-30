@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { PathEngine } from "@daltonr/pathwrite-core";
-import type { PathDefinition, PathSnapshot, ShellLabels } from "@daltonr/pathwrite-core";
+import type { PathDefinition, PathSnapshot, ShellLabelsProp } from "@daltonr/pathwrite-core";
 
 /**
  * Confirming a cancel in a PathShell (docs/proposals/confirm-cancel.md).
@@ -12,7 +12,7 @@ import type { PathDefinition, PathSnapshot, ShellLabels } from "@daltonr/pathwri
 
 export interface ConfirmShellProps {
   confirm?: (message: string, snapshot: PathSnapshot) => boolean | Promise<boolean>;
-  labels?: Partial<ShellLabels>;
+  labels?: ShellLabelsProp;
   /** Replace the footer with one button, "FOOTER CANCEL", that calls the `cancel` action it is given. */
   customFooter?: boolean;
 }

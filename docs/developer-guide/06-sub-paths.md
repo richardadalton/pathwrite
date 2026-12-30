@@ -296,6 +296,17 @@ interface RootProgress {
 snapshot.rootProgress?.progress  // root path's overall progress
 ```
 
+**`snapshot.parents`** lists every path that is waiting, in the same form, from the root down to the path that opened this one. It is empty at the top level. Sub-paths can be several deep, and this is how to show the way back up:
+
+```tsx
+<nav aria-label="Where you are">
+  {snapshot.parents.map((parent) => (
+    <span key={parent.pathId}>{parent.steps[parent.stepIndex]?.title} › </span>
+  ))}
+  {snapshot.stepTitle}
+</nav>
+```
+
 The `PathShell` component in all adapters handles the dual-bar display automatically. Use the `progressLayout` prop to control how the root bar and sub-path bar are arranged:
 
 | Value | Behaviour |

@@ -20,7 +20,7 @@
     restoreNestedShell,
     shellLabels,
   } from "@daltonr/pathwrite-core";
-  import type { CancelQuestion, ShellLabels } from "@daltonr/pathwrite-core";
+  import type { CancelQuestion, ShellLabelsProp } from "@daltonr/pathwrite-core";
   import type { Snippet, Component } from "svelte";
 
   interface Props {
@@ -40,8 +40,12 @@
      */
     restoreKey?: string;
     autoStart?: boolean;
-    /** Texts to use instead of the shell's own, for wording or translation. See {@link ShellLabels}. */
-    labels?: Partial<ShellLabels>;
+    /**
+     * Texts to use instead of the shell's own, for wording or translation. See {@link ShellLabels}.
+     * A function gives different ones for each path or step: it is called with the snapshot,
+     * or `null` while no path is running.
+     */
+    labels?: ShellLabelsProp;
     /**
      * How to ask before the Cancel button cancels a path that has a
      * `confirmCancel` question. Only `true` cancels. By default the shell asks
@@ -243,7 +247,7 @@
   }
 
   let snap = $derived(pathReturn.snapshot);
-  let text = $derived(shellLabels(labels));
+  let text = $derived(shellLabels(labels, snap ?? null));
   // Errors show once the user has attempted Next, after validate(), or while
   // validateWhen is true.
   let showErrors = $derived(validateWhen || (!!snap && (snap.hasAttemptedNext || snap.hasValidated)));

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * Runs the Angular adapter on the newest Angular it says it supports.
+ * Runs the Angular adapter on the oldest or the newest Angular it says it
+ * supports: `node scripts/verify-angular.mjs oldest`, or `newest`.
  *
- * The repo builds and tests against the oldest supported major, because a
- * library has to be compiled with the oldest compiler its users may have. This
- * covers the other end of the peer range, the one new projects start on. It
- * takes the version from the peer range, so raising the range raises what is
- * tested.
+ * The repo builds and tests against the last release of the oldest supported
+ * major, because a library has to be compiled with the oldest compiler its
+ * users may have. This covers both ends of the peer range: the first release
+ * in it, and the one new projects start on. It takes the versions from the
+ * range, so raising the range raises what is tested.
  *
  * In a throwaway project outside the workspace, with that Angular installed, it:
  *
@@ -44,10 +45,12 @@ const run = (cmd, args, cwd) =>
 const range = readJson(join(adapter, "package.json")).peerDependencies["@angular/core"];
 const limit = /<(\d+)$/.exec(range);
 if (!limit) throw new Error(`cannot find the newest supported Angular in the peer range "${range}"`);
-const major = Number(limit[1]) - 1;
+const end = process.argv[2] ?? "newest";
+if (end !== "oldest" && end !== "newest") throw new Error(`"${end}" is neither "oldest" nor "newest"`);
+const wanted = end === "oldest" ? /^>=(\S+)/.exec(range)[1] : `^${Number(limit[1]) - 1}.0.0`;
 
 const work = realpathSync(mkdtempSync(join(tmpdir(), "pathwrite-angular-")));
-console.log(`Angular ${major}, the newest in "${range}", in ${work}\n`);
+console.log(`Angular ${wanted}, the ${end} in "${range}", in ${work}\n`);
 
 /** Runs a command, resolving to its output and whether it passed. */
 const check = (name, args) =>
@@ -81,7 +84,7 @@ try {
     "compiler-cli",
     "platform-browser",
     "platform-browser-dynamic",
-  ].map((name) => `@angular/${name}@^${major}.0.0`);
+  ].map((name) => `@angular/${name}@${wanted}`);
   const tools = ["vitest", "jsdom", "fast-check"].map((name) => `${name}@${installed(name)}`);
   const install = (...packages) =>
     run("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error", ...packages], work);

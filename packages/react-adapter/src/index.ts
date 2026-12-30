@@ -39,6 +39,7 @@ import {
   RootProgress,
   shellLabels,
   type ShellLabels,
+  type ShellLabelsProp,
   type CancelQuestion,
   cancelQuestionApplies,
   confirmThenCancel,
@@ -528,8 +529,12 @@ export interface PathShellProps {
   onCancel?: (data: PathData) => void;
   /** Called for every engine event. */
   onEvent?: (event: PathEvent) => void;
-  /** Texts to use instead of the shell's own, for wording or translation. See {@link ShellLabels}. */
-  labels?: Partial<ShellLabels>;
+  /**
+   * Texts to use instead of the shell's own, for wording or translation. See {@link ShellLabels}.
+   * A function gives different ones for each path or step: it is called with the snapshot,
+   * or `null` while no path is running.
+   */
+  labels?: ShellLabelsProp;
   /**
    * How to ask before the Cancel button cancels a path that has a
    * `confirmCancel` question. Only `true` cancels. By default the shell asks
@@ -760,7 +765,7 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     ? (steps[`${snapshot.pathId}:${snapshot.formId ?? snapshot.stepId}`] ?? null)
     : null;
 
-  const text = shellLabels(labels);
+  const text = shellLabels(labels, snapshot);
 
   const contextValue: PathContextValue = { path: pathReturn, services: services ?? null, validateWhen };
 
@@ -1288,6 +1293,8 @@ export type {
   ShellLabels,
   StepChoice,
   StepStatus,
+  ShellLabelsProp,
+  StepSummary,
 } from "@daltonr/pathwrite-core";
 
 export { PathEngine, confirmThenCancel } from "@daltonr/pathwrite-core";

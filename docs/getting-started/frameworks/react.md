@@ -8,7 +8,7 @@ Pathwrite's React adapter wraps `@daltonr/pathwrite-core` and exposes path state
 npm install @daltonr/pathwrite-core @daltonr/pathwrite-react
 ```
 
-All core types are re-exported from the React package, so you rarely need to import directly from `@daltonr/pathwrite-core`:
+The types you need to write components are re-exported from the React package. Import the rest, such as `PathObserver` and `PathStore`, from `@daltonr/pathwrite-core`:
 
 ```ts
 import {
@@ -162,7 +162,7 @@ Both work inside a `<PathShell>` or a bare `<PathProvider>` and are null-safe: w
 | `onComplete` | `(data: PathData) => void` | — | Called when the path completes. |
 | `onCancel` | `(data: PathData) => void` | — | Called when the path is cancelled. |
 | `onEvent` | `(event: PathEvent) => void` | — | Called for every engine event. |
-| `labels` | `Partial<ShellLabels>` | English | The shell's own texts, for wording or translation: `{ next: "Continue", cancel: "Exit" }`. Any you leave out stay in English. See [every label](../../developer-guide/02-adapters.md#labels). |
+| `labels` | `ShellLabelsProp` | English | The shell's own texts, for wording or translation: `{ next: "Continue", cancel: "Exit" }`. Any you leave out stay in English. A function of the snapshot gives different ones for each path or step. See [every label](../../developer-guide/02-adapters.md#labels). |
 | `confirm` | `(message: string, snapshot: PathSnapshot) => boolean \| Promise<boolean>` | — | Your own dialog for a path with a [`confirmCancel`](../../developer-guide/02-adapters.md#confirming-a-cancel) question, in place of the shell's Keep / Discard panel. Only `true` cancels. |
 | `hideCancel` | `boolean` | `false` | Hide the Cancel button. |
 | `hideProgress` | `boolean` | `false` | Hide the progress indicator. Also hidden automatically for single-step top-level paths. |

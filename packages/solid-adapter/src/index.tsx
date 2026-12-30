@@ -24,6 +24,7 @@ import {
   RootProgress,
   shellLabels,
   type ShellLabels,
+  type ShellLabelsProp,
   type CancelQuestion,
   cancelQuestionApplies,
   confirmThenCancel,
@@ -305,8 +306,12 @@ export interface PathShellProps {
   onEvent?: (event: PathEvent) => void;
   renderHeader?: (snapshot: PathSnapshot) => ReturnType<Component>;
   renderFooter?: (snapshot: PathSnapshot, actions: PathShellActions) => ReturnType<Component>;
-  /** Texts to use instead of the shell's own, for wording or translation. See {@link ShellLabels}. */
-  labels?: Partial<ShellLabels>;
+  /**
+   * Texts to use instead of the shell's own, for wording or translation. See {@link ShellLabels}.
+   * A function gives different ones for each path or step: it is called with the snapshot,
+   * or `null` while no path is running.
+   */
+  labels?: ShellLabelsProp;
   /**
    * How to ask before the Cancel button cancels a path that has a
    * `confirmCancel` question. Only `true` cancels. By default the shell asks
@@ -460,7 +465,7 @@ export const PathShell: Component<PathShellProps> = (props) => {
 
   // Convenience — non-null snapshot, only valid inside <Show when={snapshot()}>
   const snap = () => snapshot()!;
-  const text = createMemo(() => shellLabels(props.labels));
+  const text = createMemo(() => shellLabels(props.labels, snapshot()));
 
   const shellClass = () => {
     const base = "pw-shell";
@@ -897,6 +902,9 @@ export type {
   SerializedPathState,
   RestoreKeyValue,
   ShellLabels,
+  ShellLabelsProp,
+  StepChoice,
+  StepSummary,
 } from "@daltonr/pathwrite-core";
 
 export { PathEngine, confirmThenCancel } from "@daltonr/pathwrite-core";

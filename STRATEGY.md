@@ -234,13 +234,12 @@ not accessibility elements, so their role, value and labels were ignored and
 VoiceOver would have read the dots as bare numbers. Fixed in the shell, and the
 stub now applies accessibility props only where React Native does.
 
-**Open: validation messages on iOS.** iOS ignores live regions, so what
-appears there after a press is silent unless the shell announces it. Since
-0.18.0 it does, with `AccessibilityInfo.announceForAccessibility`, for the
-error panel and the cancel question; the native suite checks that the call is
-made, though not that it is spoken. The validation summary, a guard's reason
-and warnings are still not announced. Not part of the 1.0 gate unless decided
-otherwise.
+**Closed since: announcements on iOS.** iOS ignores live regions, so what
+appeared after a press was silent. The shell now asks for each announcement
+itself: the error panel and the cancel question since 0.18.0, and validation
+messages, a guard's reason and warnings from the next release. The native
+suite checks that the call is made. Whether it is spoken has to be heard on a
+device.
 
 ### 4. Store properties over the real space — done
 

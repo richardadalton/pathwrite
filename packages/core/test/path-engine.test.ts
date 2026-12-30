@@ -861,6 +861,33 @@ describe("PathEngine — sub-paths", () => {
     expect(snap.rootProgress!.steps[2]).toMatchObject({ id: "c", status: "upcoming" });
   });
 
+  it("parents lists every waiting path, from the root to the one that opened this", async () => {
+    const engine = new PathEngine();
+    const named = (id: string): PathDefinition => ({
+      id,
+      steps: [
+        { id: "one", title: `${id} 1` },
+        { id: "two", title: `${id} 2` },
+      ],
+    });
+    await engine.start(named("root"));
+    expect(engine.snapshot()!.parents).toEqual([]);
+    await engine.next();
+    await engine.startSubPath(named("control"));
+    await engine.startSubPath(named("document"));
+
+    const { parents, rootProgress, pathId } = engine.snapshot()!;
+    expect(pathId).toBe("document");
+    expect(parents.map((p) => [p.pathId, p.steps[p.stepIndex].title])).toEqual([
+      ["root", "root 2"],
+      ["control", "control 1"],
+    ]);
+    expect(rootProgress).toEqual(parents[0]);
+
+    await engine.cancel();
+    expect(engine.snapshot()!.parents.map((p) => p.pathId)).toEqual(["root"]);
+  });
+
   it("rootProgress leaves out the root's skipped steps, as the root's own progress does", async () => {
     const engine = new PathEngine();
     await engine.start({

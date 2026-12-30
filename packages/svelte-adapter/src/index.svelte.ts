@@ -19,6 +19,9 @@ export type {
   SerializedPathState,
   RestoreKeyValue,
   ShellLabels,
+  ShellLabelsProp,
+  StepChoice,
+  StepSummary,
 } from "@daltonr/pathwrite-core";
 
 // ---------------------------------------------------------------------------

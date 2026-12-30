@@ -1,0 +1,51 @@
+{
+  "version": 2,
+  "pathId": "document",
+  "currentStepId": "file",
+  "earlierStepIds": ["name"],
+  "data": {
+    "title": "Photo"
+  },
+  "visitedStepIds": ["name", "file"],
+  "attemptedStepIds": ["name"],
+  "skippedStepIds": [],
+  "stepEntryData": {
+    "title": "Photo"
+  },
+  "stepEnteredAt": 1798654227953,
+  "pathStack": [
+    {
+      "pathId": "claim",
+      "currentStepId": "evidence",
+      "earlierStepIds": ["policy", "kind"],
+      "data": {
+        "kind": "home",
+        "injured": false,
+        "documents": [],
+        "amount": 120
+      },
+      "visitedStepIds": ["policy", "kind", "evidence"],
+      "attemptedStepIds": ["policy", "kind", "evidence"],
+      "skippedStepIds": ["injury"],
+      "subPathMeta": {
+        "from": "evidence"
+      },
+      "stepEntryData": {
+        "kind": "home",
+        "injured": false,
+        "documents": [],
+        "amount": 120
+      },
+      "stepEnteredAt": 1798654227953
+    }
+  ],
+  "_status": "idle",
+  "initialData": {
+    "kind": "home",
+    "injured": false,
+    "documents": [],
+    "amount": 120
+  },
+  "hasValidated": false,
+  "blockingError": null
+}

@@ -10,9 +10,16 @@
  * pair asserts the same thing against both. See
  * docs/proposals/real-react-native.md.
  */
-import { describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, render, screen, userEvent } from "@testing-library/react-native";
-import { AccessibilityInfo, ActivityIndicator, KeyboardAvoidingView, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Text,
+  View,
+} from "react-native";
 import { PathEngine } from "@daltonr/pathwrite-core";
 import type { PathDefinition } from "@daltonr/pathwrite-core";
 import { PathProvider, PathShell } from "../src/index";
@@ -446,6 +453,174 @@ describe("PathShell on real React Native — confirming a cancel", () => {
     await screen.findByTestId("pw-error");
     expect(announce).toHaveBeenCalledTimes(2);
     expect(announce.mock.calls[1][0]).toMatch(/Fehler: leaving.*offline/);
+  });
+});
+
+describe("PathShell on real React Native: messages announced on iOS", () => {
+  // The preset's platform is iOS. These check what is asked for, not what
+  // VoiceOver says.
+  // Messages wait a little before they are said, so time is the test's to move.
+  beforeEach(() => void jest.useFakeTimers());
+  afterEach(() => void jest.useRealTimers());
+  const listen = () => {
+    // React Native's own mock has this call only in newer versions.
+    const queue = jest.fn<(message: string, options: { queue?: boolean }) => void>();
+    AccessibilityInfo.announceForAccessibilityWithOptions = queue;
+    return (after = 1000) => {
+      act(() => void jest.advanceTimersByTime(after));
+      return queue.mock.calls.splice(0).map(([message, options]) => {
+        expect(options).toEqual({ queue: true });
+        return message;
+      });
+    };
+  };
+  const pressNext = async () => {
+    await userEvent.press(await screen.findByRole("button", { name: /^Next/ }));
+    await flush();
+  };
+  /** A path whose first step is the given one, on an engine the test can type into. */
+  const open = async (step: Partial<PathDefinition["steps"][number]>, props = {}, data = {}) => {
+    const path = { id: "p", steps: [{ id: "a", ...step }, { id: "b" }] } as PathDefinition;
+    const engine = new PathEngine();
+    await engine.start(path, data);
+    const shell = (more = {}) => (
+      <PathShell path={path} engine={engine} steps={contentFor(path)} {...props} {...more} />
+    );
+    const view = render(shell());
+    await flush();
+    const type = (key: string, value: unknown) => act(async () => engine.setData(key, value));
+    return { engine, type, update: (more: object) => view.rerender(shell(more)) };
+  };
+  const required = {
+    fieldErrors: ({ data }: any) => ({
+      firstName: data.firstName ? undefined : "Enter a name.",
+      email: data.email ? undefined : "Enter an email.",
+    }),
+  };
+
+  it("announces the errors when Next is refused, each time it is", async () => {
+    const said = listen();
+    await open(required);
+    expect(said()).toEqual([]);
+    await pressNext();
+    expect(said()).toEqual(["First Name: Enter a name.\nEmail: Enter an email."]);
+    await pressNext();
+    expect(said()).toEqual(["First Name: Enter a name.\nEmail: Enter an email."]);
+  });
+
+  it("does not repeat them while the user types, and says a new one", async () => {
+    const said = listen();
+    const { type } = await open({
+      fieldErrors: ({ data }: any) => ({
+        name: !data.name ? "Enter a name." : data.name.length < 3 ? "Too short." : undefined,
+        email: "Enter an email.",
+      }),
+    });
+    await pressNext();
+    said();
+    await type("other", "x");
+    expect(said()).toEqual([]);
+    await type("name", "Al");
+    expect(said()).toEqual(["Name: Too short."]);
+    await type("name", "Alice");
+    expect(said()).toEqual([]);
+    await pressNext();
+    expect(said()).toEqual(["Email: Enter an email."]);
+  });
+
+  it("announces a guard's reason each time, also when the guard is async", async () => {
+    const said = listen();
+    await open({ canMoveNext: async () => ({ allowed: false, reason: "Accept the terms." }) });
+    await pressNext();
+    expect(said()).toEqual(["Accept the terms."]);
+    await pressNext();
+    expect(said()).toEqual(["Accept the terms."]);
+  });
+
+  it("announces a warning once, when it appears", async () => {
+    const said = listen();
+    const { type } = await open({
+      fieldErrors: () => ({ name: "Enter a name." }),
+      fieldWarnings: ({ data }: any) => ({ email: data.email ? "Unusual address." : undefined }),
+    });
+    await type("email", "a@b");
+    expect(said()).toEqual(["Email: Unusual address."]);
+    await type("other", "x");
+    expect(said()).toEqual([]);
+    await pressNext();
+    expect(said()).toEqual(["Name: Enter a name."]);
+  });
+
+  it("announces errors that validateWhen brings up", async () => {
+    const said = listen();
+    const { update } = await open(required);
+    update({ validateWhen: true });
+    expect(said()).toEqual(["First Name: Enter a name.\nEmail: Enter an email."]);
+  });
+
+  it("says nothing when Next moves on, or when the step shows its own errors", async () => {
+    const said = listen();
+    await open(required, {}, { firstName: "Al", email: "a@b" });
+    await pressNext();
+    expect(screen.getByText("Content b")).toBeTruthy();
+    expect(said()).toEqual([]);
+    screen.unmount();
+    await open(required, { validationDisplay: "inline" });
+    await pressNext();
+    expect(said()).toEqual([]);
+  });
+
+  it("waits for VoiceOver to finish with the button", async () => {
+    const said = listen();
+    await open(required);
+    await pressNext();
+    expect(said(300)).toEqual([]);
+    expect(said(300)).toEqual(["First Name: Enter a name.\nEmail: Enter an email."]);
+  });
+
+  it("leaves out an error that was put right during the wait", async () => {
+    const said = listen();
+    const { type } = await open(required);
+    await pressNext();
+    await type("firstName", "Al");
+    expect(said()).toEqual(["Email: Enter an email."]);
+  });
+
+  it("says nothing once the shell is gone", async () => {
+    const said = listen();
+    await open(required);
+    await pressNext();
+    screen.unmount();
+    expect(said()).toEqual([]);
+  });
+
+  it("uses the plain call where there is none that queues", async () => {
+    const info = AccessibilityInfo as any;
+    const queueing = info.announceForAccessibilityWithOptions;
+    info.announceForAccessibilityWithOptions = undefined;
+    const plain = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockClear();
+    try {
+      await open(required);
+      await pressNext();
+      act(() => void jest.advanceTimersByTime(1000));
+      expect(plain.mock.calls).toEqual([["First Name: Enter a name.\nEmail: Enter an email."]]);
+    } finally {
+      info.announceForAccessibilityWithOptions = queueing;
+    }
+  });
+
+  it("leaves Android to its live regions", async () => {
+    const os = Platform.OS;
+    Platform.OS = "android";
+    try {
+      const said = listen();
+      await open(required);
+      await pressNext();
+      expect(screen.getByTestId("pw-validation")).toBeTruthy();
+      expect(said()).toEqual([]);
+    } finally {
+      Platform.OS = os;
+    }
   });
 });
 

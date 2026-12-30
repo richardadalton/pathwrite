@@ -28,7 +28,8 @@
       "solid": "./src/index.tsx",
       "node": "./dist/server.js",
       "browser": "./dist/index.js",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     },
     "./styles.css": "./dist/index.css",
     "./dist/index.css": "./dist/index.css"

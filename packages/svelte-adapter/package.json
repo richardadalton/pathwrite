@@ -25,12 +25,14 @@
     ".": {
       "types": "./dist/index.svelte.d.ts",
       "svelte": "./dist/index.svelte.js",
-      "import": "./dist/index.svelte.js"
+      "import": "./dist/index.svelte.js",
+      "default": "./dist/index.svelte.js"
     },
     "./PathShell.svelte": {
       "types": "./dist/PathShell.svelte.d.ts",
       "svelte": "./dist/PathShell.svelte",
-      "import": "./dist/PathShell.svelte"
+      "import": "./dist/PathShell.svelte",
+      "default": "./dist/PathShell.svelte"
     },
     "./styles.css": "./dist/index.css",
     "./dist/index.css": "./dist/index.css"

@@ -50,7 +50,7 @@ Nobody outside the engine touches an `ActivePath`. They get a **snapshot**: a ne
 
 ```source packages/core/src/index.ts PathEngine.snapshot
 from: public snapshot()
-to: const root =
+to: }));
 ```
 
 `progress` holds the step numbers, and a small helper works them out:
@@ -60,7 +60,7 @@ to: const root =
 
 The step numbers a user sees aren't the engine's own. The engine counts every step in the definition. The helper removes the ones known to be skipped and counts what's left, so "step 2 of 3" is true from the user's side. At first, nothing has been skipped yet, so a step that will turn out to be skipped is still counted.
 
-If a sub-path is open, `root` is the path at the bottom of the stack. The snapshot calls the same helper for it, and the result is `rootProgress`, which the shells use to keep the outer progress bar on screen.
+If a sub-path is open, the paths waiting for it are on the stack. The snapshot calls the same helper for each of them, and the result is `parents`, from the outermost inwards. The first one is also given as `rootProgress`, which the shells use to keep the outer progress bar on screen.
 
 The end of the function builds the answer:
 

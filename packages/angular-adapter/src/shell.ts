@@ -32,6 +32,7 @@ import {
   ProgressLayout,
   shellLabels,
   type ShellLabels,
+  type ShellLabelsProp,
   CancelQuestion,
   cancelQuestionApplies,
   confirmThenCancel,
@@ -511,11 +512,23 @@ export class PathShellComponent implements OnInit, OnChanges, AfterViewChecked, 
   @Input() restoreKey?: string;
   /** Start the path automatically on ngOnInit. Set to false to call doStart() manually. */
   @Input() autoStart = true;
-  /** Texts to use instead of the shell's own, for wording or translation. See {@link ShellLabels}. */
-  @Input() set labels(labels: Partial<ShellLabels> | undefined) {
-    this.text = shellLabels(labels);
+  /**
+   * Texts to use instead of the shell's own, for wording or translation. See {@link ShellLabels}.
+   * A function gives different ones for each path or step: it is called with the snapshot,
+   * or `null` while no path is running.
+   */
+  @Input() labels?: ShellLabelsProp;
+  // Read many times in each check of the template, so worked out again only
+  // when the labels or the snapshot are new.
+  private resolved?: { labels?: ShellLabelsProp; snapshot: PathSnapshot | null; text: ShellLabels };
+  protected get text(): ShellLabels {
+    const { labels, resolved } = this;
+    const snapshot = this.facade.snapshot();
+    if (resolved && resolved.labels === labels && resolved.snapshot === snapshot) return resolved.text;
+    const text = shellLabels(labels, snapshot);
+    this.resolved = { labels, snapshot, text };
+    return text;
   }
-  protected text = shellLabels();
   /**
    * How to ask before the Cancel button cancels a path that has a
    * `confirmCancel` question. Only `true` cancels. By default the shell asks

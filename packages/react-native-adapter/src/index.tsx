@@ -32,7 +32,7 @@ import {
   ProgressLayout,
   RootProgress,
   shellLabels,
-  type ShellLabels,
+  type ShellLabelsProp,
   CancelQuestion,
   cancelQuestionApplies,
   confirmThenCancel,
@@ -380,8 +380,12 @@ export interface PathShellProps {
   onCancel?: (data: PathData) => void;
   /** Called for every engine event. */
   onEvent?: (event: PathEvent) => void;
-  /** Texts to use instead of the shell's own, for wording or translation. See {@link ShellLabels}. */
-  labels?: Partial<ShellLabels>;
+  /**
+   * Texts to use instead of the shell's own, for wording or translation. See {@link ShellLabels}.
+   * A function gives different ones for each path or step: it is called with the snapshot,
+   * or `null` while no path is running.
+   */
+  labels?: ShellLabelsProp;
   /**
    * How to ask before the Cancel button cancels a path that has a
    * `confirmCancel` question. Only `true` cancels. By default the shell asks
@@ -452,6 +456,26 @@ export interface PathShellProps {
 }
 
 /**
+ * How long to wait before having iOS read out a message. After a refused Next
+ * the messages push the button down, so VoiceOver says its name again. On a
+ * real iPhone that cut off, or dropped, a message sent at once, even when
+ * queued. 300 ms was enough there, so this leaves some room.
+ */
+const ANNOUNCE_AFTER_MS = 600;
+
+/**
+ * Has iOS read this out after what it is already saying. The Jest setup of older
+ * React Native versions leaves the queueing call out, so it may be missing.
+ */
+function announceInTurn(message: string): void {
+  if (AccessibilityInfo.announceForAccessibilityWithOptions) {
+    AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
+  } else {
+    AccessibilityInfo.announceForAccessibility(message);
+  }
+}
+
+/**
  * Default UI shell for React Native. Renders a progress dot indicator,
  * step content, and navigation buttons.
  *
@@ -518,12 +542,15 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   const [ownEngine] = useState(() => restoredEngine ?? new PathEngine());
   const engine = externalEngine ?? ownEngine;
 
-  const text = shellLabels(labels);
-
+  // Set when Next finishes, whether it moved or was refused, until announced.
+  const nextFinished = useRef(false);
   const pathReturn = usePath({
     engine,
     onEvent(event) {
       onEvent?.(event);
+      if (event.type === "stateChanged" && event.snapshot.pending === null) {
+        if (event.cause === "next" || event.cause === "goToStepChecked") nextFinished.current = true;
+      }
       if (event.type === "completed") onComplete?.(event.data);
       if (event.type === "cancelled") onCancel?.(event.data);
       if (restoreKey && outerCtx) {
@@ -547,6 +574,8 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     suspend,
   } = pathReturn;
 
+  const text = shellLabels(labels, snapshot);
+
   useImperativeHandle(ref, () => ({
     restart: () => restart(),
   }));
@@ -569,6 +598,52 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   useEffect(() => {
     if (announcement && Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(announcement);
   }, [announcement]);
+
+  // The messages above the footer, for iOS too. A message is announced when it
+  // appears, so typing does not repeat the ones already there. After a refused
+  // Next every error is announced again, or a second press would get silence.
+  const waiting = useRef<string[]>([]);
+  const announceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const announced = useRef<{ step: string; messages: string[] }>({ step: "", messages: [] });
+  useEffect(() => {
+    if (Platform.OS !== "ios" || snapshot?.pending) return;
+    if (snapshot === null) {
+      announced.current = { step: "", messages: [] };
+      return;
+    }
+    const step = `${snapshot.runId}:${snapshot.nestingLevel}:${snapshot.pathId}:${snapshot.stepId}`;
+    const before = announced.current.step === step ? announced.current.messages : [];
+    const refused = nextFinished.current;
+    nextFinished.current = false;
+
+    const lines = (messages: Record<string, string>) =>
+      Object.entries(messages).map(([key, msg]) => (key === "_" ? msg : `${text.fieldName(key)}: ${msg}`));
+    const inShell = validationDisplay !== "inline";
+    const showErrors = inShell && errorsShown(snapshot, validateWhen);
+    const errors = showErrors ? lines(snapshot.fieldErrors) : [];
+    if (showErrors && snapshot.blockingError) errors.push(snapshot.blockingError);
+    const warnings = inShell ? lines(snapshot.fieldWarnings) : [];
+    announced.current = { step, messages: [...errors, ...warnings] };
+
+    const isNew = (message: string) => !before.includes(message);
+    const toSay = [...(refused ? errors : errors.filter(isNew)), ...warnings.filter(isNew)];
+    if (toSay.length === 0) return;
+    waiting.current.push(...toSay);
+    announceTimer.current ??= setTimeout(() => {
+      announceTimer.current = undefined;
+      // Leave out what was put right, or left behind, during the wait.
+      const still = announced.current.messages.filter((message) => waiting.current.includes(message));
+      waiting.current = [];
+      if (still.length > 0) announceInTurn(still.join("\n"));
+    }, ANNOUNCE_AFTER_MS);
+  }, [snapshot, validateWhen, validationDisplay]);
+  useEffect(
+    () => () => {
+      clearTimeout(announceTimer.current);
+      announceTimer.current = undefined;
+    },
+    []
+  );
 
   const startedRef = useRef(false);
   useEffect(() => {
@@ -1224,6 +1299,8 @@ export type {
   ShellLabels,
   StepChoice,
   StepStatus,
+  ShellLabelsProp,
+  StepSummary,
 } from "@daltonr/pathwrite-core";
 // A value export, like the React adapter — `new PathEngine()` without a second import.
 export { PathEngine, confirmThenCancel } from "@daltonr/pathwrite-core";
