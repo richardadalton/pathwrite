@@ -5,6 +5,10 @@ const expect = (actual) => ({
   toBe(wanted) {
     if (!Object.is(actual, wanted)) throw new Error(`Expected ${wanted}, but got ${actual}`);
   },
+  toEqual(wanted) {
+    const [got, want] = [actual, wanted].map((value) => JSON.stringify(value));
+    if (got !== want) throw new Error(`Expected ${want}, but got ${got}`);
+  },
 });
 const tests = [];
 defineTests({ test: (name, run) => tests.push({ name, run }), expect });

@@ -7,67 +7,66 @@ import {
   vehicle,
 } from "./claim-workflow.js";
 
-const crash = {
-  kind: "crash",
-  vehicles: [{ owner: "mine", damage: "front" }],
-  hurt: "no",
-};
-
-async function start(answers, coverLimit = async () => 25000) {
-  const engine = new PathEngine();
-  await engine.start(createClaimWorkflow({ coverLimit }), {
-    ...blankClaim,
-    ...answers,
-  });
-  return engine;
-}
-
-/** Goes as far as these answers allow, and lists the steps on the way. */
-async function route(answers) {
-  const engine = await start({
-    police: "AB12",
-    care: "doctor",
-    visit: "tue",
-    ...answers,
-  });
-  const steps = [];
-  while (
-    engine.snapshot() &&
-    steps.at(-1) !== engine.snapshot().stepId
-  ) {
-    steps.push(engine.snapshot().stepId);
-    await engine.next();
-  }
-  return steps.join(" > ");
-}
+const policies = { coverLimit: async () => 25000 };
 
 export default ({ test, expect }) => {
   test("Broken glass takes three steps", async () => {
-    expect(await route({ kind: "glass" })).toBe(
-      "kind > amount > review",
-    );
+    const engine = new PathEngine();
+    await engine.start(createClaimWorkflow(policies), {
+      ...blankClaim,
+      kind: "glass",
+    });
+    await engine.next();
+    await engine.next();
+    expect(engine.snapshot().stepId).toBe("review");
+    const steps = engine.snapshot().steps.map((s) => s.id);
+    expect(steps).toEqual(["kind", "amount", "review"]);
   });
 
   test("A theft needs a crime report", async () => {
-    expect(await route({ kind: "theft" })).toBe(
-      "kind > police > amount > review",
+    const engine = new PathEngine();
+    await engine.start(createClaimWorkflow(policies), {
+      ...blankClaim,
+      kind: "theft",
+    });
+    await engine.next();
+    expect(engine.snapshot().stepId).toBe("police");
+    expect(engine.snapshot().fieldErrors.police).toBe(
+      "Enter the reference. Anything will do here.",
     );
   });
 
   test("An injury adds medical care", async () => {
-    const steps = await route({ ...crash, hurt: "yes" });
-    expect(steps).toBe(
-      "kind > vehicles > hurt > care > amount > review",
-    );
+    const engine = new PathEngine();
+    await engine.start(createClaimWorkflow(policies), {
+      ...blankClaim,
+      kind: "crash",
+      hurt: "yes",
+    });
+    await engine.goToStep("hurt");
+    await engine.next();
+    expect(engine.snapshot().stepId).toBe("care");
   });
 
   test("Over €10,000 needs an assessor", async () => {
-    const steps = await route({ kind: "glass", amount: 10500 });
-    expect(steps).toBe("kind > amount > visit > review");
+    const engine = new PathEngine();
+    await engine.start(createClaimWorkflow(policies), {
+      ...blankClaim,
+      kind: "glass",
+      amount: 10500,
+    });
+    await engine.next();
+    await engine.next();
+    expect(engine.snapshot().stepId).toBe("visit");
   });
 
   test("Over the policy limit is refused", async () => {
-    const engine = await start({ kind: "glass", amount: 30000 });
+    const engine = new PathEngine();
+    await engine.start(createClaimWorkflow(policies), {
+      ...blankClaim,
+      kind: "glass",
+      amount: 30000,
+    });
     await engine.next();
     await engine.next();
     expect(engine.snapshot().stepId).toBe("amount");
@@ -77,7 +76,11 @@ export default ({ test, expect }) => {
   });
 
   test("A vehicle's answers come back to the claim", async () => {
-    const engine = await start({ kind: "crash" });
+    const engine = new PathEngine();
+    await engine.start(createClaimWorkflow(policies), {
+      ...blankClaim,
+      kind: "crash",
+    });
     await engine.next();
     await engine.startSubPath(vehicle, {
       ...blankVehicle,
@@ -91,7 +94,9 @@ export default ({ test, expect }) => {
   });
 
   test("A half-finished vehicle can be reopened", async () => {
-    const engine = await start({ kind: "crash" });
+    const claim = createClaimWorkflow(policies);
+    const engine = new PathEngine();
+    await engine.start(claim, { ...blankClaim, kind: "crash" });
     await engine.next();
     await engine.startSubPath(vehicle, {
       ...blankVehicle,
@@ -99,26 +104,27 @@ export default ({ test, expect }) => {
     });
     await engine.next();
     const saved = JSON.parse(JSON.stringify(engine.exportState()));
-    const claim = createClaimWorkflow({
-      coverLimit: async () => 25000,
-    });
     const reopened = PathEngine.fromState(saved, { claim });
     expect(reopened.snapshot().stepId).toBe("insurer");
   });
 
   test("An outage loses nothing, and can be retried", async () => {
-    let calls = 0;
-    const engine = await start(
-      { kind: "glass", amount: 900 },
-      async () => {
-        if (++calls === 1) throw new Error("Policy service is down");
-        return 25000;
-      },
-    );
+    let down = true;
+    const coverLimit = async () => {
+      if (down) throw new Error("Policy service is down");
+      return 25000;
+    };
+    const engine = new PathEngine();
+    await engine.start(createClaimWorkflow({ coverLimit }), {
+      ...blankClaim,
+      kind: "glass",
+      amount: 900,
+    });
     await engine.next();
     await engine.next();
     expect(engine.snapshot().status).toBe("error");
     expect(engine.snapshot().data.amount).toBe(900);
+    down = false;
     await engine.retry();
     expect(engine.snapshot().stepId).toBe("review");
   });

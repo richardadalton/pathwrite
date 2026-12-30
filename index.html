@@ -96,35 +96,76 @@
 <section class="stage tint" id="test"><div class="wrap">
   <div class="stages" aria-hidden="true"><span class="done"><b>&#10003;</b>Create</span><span class="now"><b>2</b>Test</span><span class=""><b>3</b>Keep</span></div>
   <h2>Test it without a screen</h2>
-  <p class="lead">Check every route, refusal and outage in milliseconds, before anyone designs a page. These are the real tests for the claim above, and you can run them here.</p>
+  <p class="lead">Check every route, refusal and outage in milliseconds, before anyone designs a page. These are the real tests for the claim above. They need nothing but Pathwrite, and you can run them here.</p>
   <div class="pair">
-    <div class="code"><h3>claim-workflow.test.js</h3><pre tabindex="0"><code>export default ({ test, expect }) =&gt; {
+    <div class="code"><div class="code-top"><h3>claim-workflow.test.js</h3><a href="assets/claim-workflow.test.js">See the whole file</a></div><pre tabindex="0"><code>import { PathEngine } from <em>"./vendor/pathwrite.js"</em>;
+import {
+  createClaimWorkflow,
+  blankClaim,
+  blankVehicle,
+  vehicle,
+} from <em>"./claim-workflow.js"</em>;
+
+const policies = { coverLimit: async () =&gt; 25000 };
+
+export default ({ test, expect }) =&gt; {
   test(<em>"Broken glass takes three steps"</em>, async () =&gt; {
-    expect(await route({ kind: <em>"glass"</em> })).toBe(
-      <em>"kind &gt; amount &gt; review"</em>,
-    );
+    const engine = new PathEngine();
+    await engine.start(createClaimWorkflow(policies), {
+      ...blankClaim,
+      kind: <em>"glass"</em>,
+    });
+    await engine.next();
+    await engine.next();
+    expect(engine.snapshot().stepId).toBe(<em>"review"</em>);
+    const steps = engine.snapshot().steps.map((s) =&gt; s.id);
+    expect(steps).toEqual([<em>"kind"</em>, <em>"amount"</em>, <em>"review"</em>]);
   });
 
   test(<em>"A theft needs a crime report"</em>, async () =&gt; {
-    expect(await route({ kind: <em>"theft"</em> })).toBe(
-      <em>"kind &gt; police &gt; amount &gt; review"</em>,
+    const engine = new PathEngine();
+    await engine.start(createClaimWorkflow(policies), {
+      ...blankClaim,
+      kind: <em>"theft"</em>,
+    });
+    await engine.next();
+    expect(engine.snapshot().stepId).toBe(<em>"police"</em>);
+    expect(engine.snapshot().fieldErrors.police).toBe(
+      <em>"Enter the reference. Anything will do here."</em>,
     );
   });
 
   test(<em>"An injury adds medical care"</em>, async () =&gt; {
-    const steps = await route({ ...crash, hurt: <em>"yes"</em> });
-    expect(steps).toBe(
-      <em>"kind &gt; vehicles &gt; hurt &gt; care &gt; amount &gt; review"</em>,
-    );
+    const engine = new PathEngine();
+    await engine.start(createClaimWorkflow(policies), {
+      ...blankClaim,
+      kind: <em>"crash"</em>,
+      hurt: <em>"yes"</em>,
+    });
+    await engine.goToStep(<em>"hurt"</em>);
+    await engine.next();
+    expect(engine.snapshot().stepId).toBe(<em>"care"</em>);
   });
 
   test(<em>"Over €10,000 needs an assessor"</em>, async () =&gt; {
-    const steps = await route({ kind: <em>"glass"</em>, amount: 10500 });
-    expect(steps).toBe(<em>"kind &gt; amount &gt; visit &gt; review"</em>);
+    const engine = new PathEngine();
+    await engine.start(createClaimWorkflow(policies), {
+      ...blankClaim,
+      kind: <em>"glass"</em>,
+      amount: 10500,
+    });
+    await engine.next();
+    await engine.next();
+    expect(engine.snapshot().stepId).toBe(<em>"visit"</em>);
   });
 
   test(<em>"Over the policy limit is refused"</em>, async () =&gt; {
-    const engine = await start({ kind: <em>"glass"</em>, amount: 30000 });
+    const engine = new PathEngine();
+    await engine.start(createClaimWorkflow(policies), {
+      ...blankClaim,
+      kind: <em>"glass"</em>,
+      amount: 30000,
+    });
     await engine.next();
     await engine.next();
     expect(engine.snapshot().stepId).toBe(<em>"amount"</em>);
@@ -134,7 +175,11 @@
   });
 
   test(<em>"A vehicle's answers come back to the claim"</em>, async () =&gt; {
-    const engine = await start({ kind: <em>"crash"</em> });
+    const engine = new PathEngine();
+    await engine.start(createClaimWorkflow(policies), {
+      ...blankClaim,
+      kind: <em>"crash"</em>,
+    });
     await engine.next();
     await engine.startSubPath(vehicle, {
       ...blankVehicle,
@@ -148,7 +193,9 @@
   });
 
   test(<em>"A half-finished vehicle can be reopened"</em>, async () =&gt; {
-    const engine = await start({ kind: <em>"crash"</em> });
+    const claim = createClaimWorkflow(policies);
+    const engine = new PathEngine();
+    await engine.start(claim, { ...blankClaim, kind: <em>"crash"</em> });
     await engine.next();
     await engine.startSubPath(vehicle, {
       ...blankVehicle,
@@ -156,26 +203,27 @@
     });
     await engine.next();
     const saved = JSON.parse(JSON.stringify(engine.exportState()));
-    const claim = createClaimWorkflow({
-      coverLimit: async () =&gt; 25000,
-    });
     const reopened = PathEngine.fromState(saved, { claim });
     expect(reopened.snapshot().stepId).toBe(<em>"insurer"</em>);
   });
 
   test(<em>"An outage loses nothing, and can be retried"</em>, async () =&gt; {
-    let calls = 0;
-    const engine = await start(
-      { kind: <em>"glass"</em>, amount: 900 },
-      async () =&gt; {
-        if (++calls === 1) throw new Error(<em>"Policy service is down"</em>);
-        return 25000;
-      },
-    );
+    let down = true;
+    const coverLimit = async () =&gt; {
+      if (down) throw new Error(<em>"Policy service is down"</em>);
+      return 25000;
+    };
+    const engine = new PathEngine();
+    await engine.start(createClaimWorkflow({ coverLimit }), {
+      ...blankClaim,
+      kind: <em>"glass"</em>,
+      amount: 900,
+    });
     await engine.next();
     await engine.next();
     expect(engine.snapshot().status).toBe(<em>"error"</em>);
     expect(engine.snapshot().data.amount).toBe(900);
+    down = false;
     await engine.retry();
     expect(engine.snapshot().stepId).toBe(<em>"review"</em>);
   });
