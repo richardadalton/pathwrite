@@ -1213,3 +1213,48 @@ describe("PathShell (Vue) — restoreKey with a sub-path", () => {
     wrapper.unmount();
   });
 });
+
+// The docs say that a custom header replaces the entire progress area.
+describe("PathShell (Vue) — a custom header is the only progress shown", () => {
+  const parent: PathDefinition = { id: "parent", steps: [{ id: "p1" }, { id: "p2" }] };
+  const child: PathDefinition = { id: "child", steps: [{ id: "c1" }, { id: "c2" }] };
+  async function inSubPath() {
+    const engine = new PathEngine();
+    await engine.start(parent, {});
+    await engine.startSubPath(child, {});
+    return engine;
+  }
+  async function finished() {
+    const engine = new PathEngine();
+    await engine.start(parent, {});
+    await engine.next();
+    await engine.next();
+    return engine;
+  }
+
+  async function mountWith(engine: PathEngine) {
+    const step = () => h("div");
+    const slots = {
+      header: () => h("div", { class: "custom-header" }),
+      "parent:p1": step,
+      "parent:p2": step,
+      "child:c1": step,
+      "child:c2": step,
+    };
+    const wrapper = mount(PathShell, { props: { path: parent, engine }, slots });
+    await settled();
+    return wrapper.element.parentElement!;
+  }
+
+  it("while a sub-path is open", async () => {
+    const root = await mountWith(await inSubPath());
+    expect(root.querySelectorAll(".custom-header")).toHaveLength(1);
+    expect(root.querySelector(".pw-shell__root-progress, .pw-shell__header")).toBeNull();
+  });
+
+  it("when the path has finished", async () => {
+    const root = await mountWith(await finished());
+    expect(root.querySelectorAll(".custom-header")).toHaveLength(1);
+    expect(root.querySelector(".pw-shell__root-progress, .pw-shell__header")).toBeNull();
+  });
+});

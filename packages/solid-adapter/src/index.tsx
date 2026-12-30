@@ -471,8 +471,12 @@ export const PathShell: Component<PathShellProps> = (props) => {
 
   const effectiveHideProgress = () => props.hideProgress || props.layout === "tabs";
   const effectiveHideFooter = () => props.hideFooter || props.layout === "tabs";
+  // A custom header replaces the whole progress area, the root bar included.
   const showRoot = () =>
-    !effectiveHideProgress() && !!snap().rootProgress && props.progressLayout !== "activeOnly";
+    !effectiveHideProgress() &&
+    !props.renderHeader &&
+    !!snap().rootProgress &&
+    props.progressLayout !== "activeOnly";
   // A custom header is the consumer's decision: show it whenever progress is
   // not hidden, even for a single-step path. Only the *default* header hides
   // for one step (same rule as the React / Vue shells).

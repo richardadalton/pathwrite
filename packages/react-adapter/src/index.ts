@@ -810,14 +810,14 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   }
 
   if (snapshot.status === "completed") {
-    const showCompletionProgress = !effectiveHideProgress && snapshot.stepCount > 1;
     return createElement(
       PathContext.Provider,
       { value: contextValue },
       createElement(
         "div",
         { ref: rootRef, className: cls("pw-shell", className) },
-        showCompletionProgress && defaultHeader(snapshot),
+        !effectiveHideProgress &&
+          (renderHeader ? renderHeader(snapshot) : snapshot.stepCount > 1 && defaultHeader(snapshot)),
         createElement(
           "div",
           { className: "pw-shell__body" },
@@ -853,7 +853,9 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     suspend: () => suspend(),
   };
 
-  const showRoot = !effectiveHideProgress && !!snapshot.rootProgress && progressLayout !== "activeOnly";
+  // A custom header replaces the whole progress area, the root bar included.
+  const showRoot =
+    !effectiveHideProgress && !renderHeader && !!snapshot.rootProgress && progressLayout !== "activeOnly";
   const showActive =
     !effectiveHideProgress &&
     (renderHeader

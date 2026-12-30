@@ -332,7 +332,9 @@
     </div>
   {:else if snap.status === "completed"}
     <!-- Completion panel: shown after stayOnFinal completion -->
-    {#if !effectiveHideProgress && snap.stepCount > 1}
+    {#if !effectiveHideProgress && header}
+      {@render header(snap)}
+    {:else if !effectiveHideProgress && snap.stepCount > 1}
       <div class="pw-shell__header">
         <div class="pw-shell__steps" role="list">
           {#each snap.steps as step, i}
@@ -364,8 +366,9 @@
       {/if}
     </div>
   {:else}
-    <!-- Root progress: persistent top-level bar visible during sub-paths -->
-    {#if !effectiveHideProgress && snap.rootProgress && progressLayout !== "activeOnly"}
+    <!-- Root progress: persistent top-level bar visible during sub-paths. A
+         custom header replaces the whole progress area, this bar included. -->
+    {#if !effectiveHideProgress && !header && snap.rootProgress && progressLayout !== "activeOnly"}
       <div class="pw-shell__root-progress">
         <div class="pw-shell__steps" role="list">
           {#each snap.rootProgress.steps as step, i}

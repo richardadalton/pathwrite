@@ -701,7 +701,8 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
     return (
       <PathContext.Provider value={contextValue}>
         <View style={[styles.shell, style]}>
-          {!effectiveHideProgress && snapshot.stepCount > 1 && renderDots(snapshot)}
+          {!effectiveHideProgress &&
+            (renderHeader ? renderHeader(snapshot) : snapshot.stepCount > 1 && renderDots(snapshot))}
           {completionContent ?? (
             <View style={styles.completionPanel}>
               <Text style={styles.completionMessage}>{text.allDone}</Text>
@@ -731,7 +732,9 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   // A custom header is the consumer's decision: show it whenever progress is
   // not hidden, even for a single-step path. Only the default dots hide for
   // one step (same rule as the React shell).
-  const showRoot = !effectiveHideProgress && !!snapshot.rootProgress && progressLayout !== "activeOnly";
+  // It replaces the whole progress area, the root bar included.
+  const showRoot =
+    !effectiveHideProgress && !renderHeader && !!snapshot.rootProgress && progressLayout !== "activeOnly";
   const showProgress =
     !effectiveHideProgress &&
     (renderHeader
