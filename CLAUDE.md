@@ -31,7 +31,8 @@ Eight published packages in total. Demo apps and `apps/shared-workflows/*` are w
 - `npm run check -w packages/svelte-adapter` - `svelte-check` over `.svelte` files (also runs as the first step of that package's build)
 - `npm run clean` - Remove dist/ and .tsbuildinfo artifacts
 - `npm run prepublish:check` - Clean, build, test (pre-release gate)
-- `npm run verify:angular` - Test the packed Angular adapter on the newest Angular in its peer range (the repo itself builds and tests on the oldest, 17), and compile the Angular demos with `strictTemplates`
+- `npm run verify:frameworks` - Test each packed adapter except Angular's on the oldest and the newest framework version in its peer range; add names to run only those, such as `npm run verify:frameworks -- react vue`
+- `npm run verify:angular` - The same for the Angular adapter, and compile the Angular demos with `strictTemplates`
 - `npm run publish:all` - Publish all 8 packages to npm
 - `npm run docs:check` - Compile the examples in `README.md`, `docs/` and the package READMEs against the built packages (run `npm run build` first), including Angular, Vue and Svelte templates. Fragments are completed automatically; a name that is the reader's own goes in `scripts/docs-examples-context.ts`, a line that must not compile gets a `// TS error` comment, and `<!-- not checked: reason -->` above an example leaves it out
 - `npm run book` - Build the annotated code book (`docs/annotated_code/dist/`, HTML and PDF). Its code is read from the source, so it fails when a listing's code has changed: re-read that passage in `docs/annotated_code/chapters/`, then run `npm run book:accept`. `npm run book:check` checks without writing. It cannot check the prose, so when a change makes a sentence untrue, search `docs/annotated_code/chapters/` for it
@@ -39,7 +40,7 @@ Eight published packages in total. Demo apps and `apps/shared-workflows/*` are w
 
 Run a single test file: `npx vitest run packages/core/test/path-engine.test.ts`
 
-CI (`.github/workflows/ci.yml`) runs `npm ci`, `npm run build`, `npm run lint && npm run format:check`, `npm test`, `npm run docs:check`, `npm run book:check` and `npm run verify:packages` on Node 22 (`.nvmrc`) for pushes to `main` and pull requests, and `npm run verify:angular` as a separate job. `npm run prepublish:check` runs the same checks locally; run it before pushing.
+CI (`.github/workflows/ci.yml`) runs `npm ci`, `npm run build`, `npm run lint && npm run format:check`, `npm test`, `npm run docs:check`, `npm run book:check` and `npm run verify:packages` on Node 22 (`.nvmrc`) for pushes to `main` and pull requests, and `npm run verify:frameworks` and `npm run verify:angular` as a separate job for each framework. `npm run prepublish:check` runs the same checks locally; run it before pushing.
 
 ## Test structure
 

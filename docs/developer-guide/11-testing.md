@@ -83,6 +83,19 @@ it("advances through all steps to completion", async () => {
 
 Note the `?.` on every `snapshot()` access. `snapshot()` returns `null` before `start()` and after `cancel()`, and — only if the definition sets `completionBehaviour: "dismiss"` — after completion. With the default `"stayOnFinal"` the completed snapshot is non-null, so assert on `status === "completed"` rather than on `null`; with `"reset"` the engine has already restarted on step 1 by the time `next()` resolves.
 
+### Using Jest
+
+The examples here use Vitest, which needs no setup. Jest works too, but Pathwrite is published as ES modules, and Jest does not compile what is in `node_modules` unless you tell it to:
+
+```js
+// jest.config.js
+module.exports = {
+  transformIgnorePatterns: ["/node_modules/(?!@daltonr/)"],
+};
+```
+
+A React Native project needs [its own version of this](../getting-started/frameworks/react-native.md#testing).
+
 ---
 
 ## Testing `fieldErrors`

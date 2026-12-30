@@ -56,12 +56,18 @@ jobs:
       - name: Verify published artifacts
         run: npm run verify:packages
 
-  # Everything above runs on the oldest Angular the adapter supports. This runs
-  # its tests, as an installed package, on the newest one in its peer range.
-  angular-newest:
-    name: Newest supported Angular
+  # Everything above runs on the framework versions in the lockfile. This runs
+  # each adapter's tests, as an installed package, on the oldest and the newest
+  # version in its peer range. "Newest" is whatever npm has today, so a new
+  # framework release can fail this without a change here.
+  frameworks:
+    name: Oldest and newest ${{ matrix.framework }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [react, vue, svelte, solid, react-native, angular]
     steps:
       - uses: actions/checkout@v5
 
@@ -73,5 +79,5 @@ jobs:
       - name: Install (clean, from the lockfile)
         run: npm ci
 
-      - name: Verify the Angular package
-        run: npm run verify:angular
+      - name: Verify the package
+        run: ${{ matrix.framework == 'angular' && 'npm run verify:angular' || format('npm run verify:frameworks -- {0}', matrix.framework) }}

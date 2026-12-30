@@ -163,6 +163,20 @@ try {
            if (!s) { console.error("UNRESOLVED"); process.exit(1); }
            console.log("OK");`
     );
+    // Jest, and anything else that loads with require(), asks for the "require" or
+    // "default" condition, never "import". This throws where neither is there.
+    writeFileSync(
+      join(work, "probe", `${p.dir}.cjs`),
+      `const manifest = require(${JSON.stringify(join(work, "node_modules", p.name, "package.json"))});
+       for (const path of Object.keys(manifest.exports)) require.resolve(${JSON.stringify(p.name)} + path.slice(1));`
+    );
+    try {
+      run("node", [join(work, "probe", `${p.dir}.cjs`)], work);
+      pass(p.name, "resolves for require(), as Jest does");
+    } catch (e) {
+      const err = `${e.stderr ?? ""}`.split("\n").find((l) => l.includes("Error")) ?? "failed";
+      fail(p.name, `does not resolve for require(): ${err.trim().slice(0, 140)}`);
+    }
     try {
       run("node", [probe], work);
       pass(p.name, p.import ? "imports" : "resolves");
