@@ -32,9 +32,9 @@ Every test follows the same structure: start an engine, drive navigation with `n
 
 ```ts
 import { describe, it, expect } from "vitest";
-import { PathEngine } from "@daltonr/pathwrite-core";
+import { PathEngine, type PathDefinition } from "@daltonr/pathwrite-core";
 
-const checkoutPath = {
+const checkoutPath: PathDefinition = {
   id: "checkout",
   steps: [
     { id: "cart" },
@@ -78,7 +78,7 @@ Note the `?.` on every `snapshot()` access. `snapshot()` returns `null` before `
 `fieldErrors` is a synchronous function that returns a record mapping field IDs to error strings (or `undefined` for valid fields). The engine evaluates it on every snapshot and exposes the result as `snapshot.fieldErrors`. Test it by starting the engine with specific data and asserting on the snapshot.
 
 ```ts
-const profilePath = {
+const profilePath: PathDefinition = {
   id: "profile",
   steps: [
     {
@@ -114,7 +114,7 @@ When using the factory pattern from Chapter 10, you can also test `fieldErrors` 
 
 ```ts
 const path = createOnboardingPath(fast);
-const usernameStep = path.steps[0];
+const usernameStep = path.steps[0] as PathStep<OnboardingData>;
 
 // fieldErrors only destructures `data`; the other context fields can be omitted
 function errs(partial: Partial<OnboardingData>) {
@@ -145,7 +145,7 @@ Guards run during navigation, not during snapshot reads. Test them by calling `n
 ### Synchronous guard
 
 ```ts
-const cartPath = {
+const cartPath: PathDefinition = {
   id: "cart",
   steps: [
     {
@@ -223,7 +223,7 @@ expect(engine.snapshot()?.stepId).toBe("plan");
 `shouldSkip` is evaluated as the engine attempts to land on a step. If it returns `true`, the step is bypassed entirely. The cleanest test drives navigation past the potentially-skipped step and asserts which step the engine actually landed on.
 
 ```ts
-const subscriptionPath = {
+const subscriptionPath: PathDefinition = {
   id: "subscription",
   steps: [
     { id: "plan" },
@@ -278,7 +278,7 @@ it("skips the billing step for free-plan accounts (async skip)", async () => {
 Sub-paths are started with `engine.startSubPath()`. The engine suspends the parent and starts the sub-path as the active path. Test that `nestingLevel` increases, that you can navigate the sub-path, and that the parent resumes correctly when the sub-path completes.
 
 ```ts
-const itemPath = {
+const itemPath: PathDefinition = {
   id: "add-item",
   steps: [
     { id: "item-name" },
@@ -286,7 +286,7 @@ const itemPath = {
   ],
 };
 
-const orderPath = {
+const orderPath: PathDefinition = {
   id: "order",
   steps: [
     {
@@ -464,10 +464,10 @@ describe("FastMockServices — requiresBillingDetails", () => {
 
 ```ts
 describe("createOnboardingPath — username fieldErrors", () => {
-  const step = createOnboardingPath(fast).steps[0];
+  const step = createOnboardingPath(fast).steps[0] as PathStep<OnboardingData>;
 
-  it("error present iff username is empty or shorter than 3 chars", async () => {
-    await fc.assert(fc.asyncProperty(arbUsername, (username) => {
+  it("error present iff username is empty or shorter than 3 chars", () => {
+    fc.assert(fc.property(arbUsername, (username) => {
       const errors = step.fieldErrors!({ data: { ...INITIAL_DATA, username } } as any);
       const shouldError = !username.trim() || username.trim().length < 3;
       expect(!!errors.username).toBe(shouldError);

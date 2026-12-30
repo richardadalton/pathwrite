@@ -16,12 +16,12 @@ Peer dependencies: React 18+
 
 ```tsx
 import { PathShell, usePathContext } from "@daltonr/pathwrite-react";
-import type { PathDefinition, PathData } from "@daltonr/pathwrite-core";
+import type { PathDefinition } from "@daltonr/pathwrite-core";
 
-interface SignupData extends PathData {
+type SignupData = {
   name: string;
   email: string;
-}
+};
 
 const signupPath: PathDefinition<SignupData> = {
   id: "signup",

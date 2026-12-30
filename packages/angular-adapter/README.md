@@ -176,9 +176,10 @@ The component also exposes `restart()` for template references (`<pw-shell #shel
 When `completionBehaviour` is `"stayOnFinal"` (the default), `<pw-shell>` renders a completion panel once `snapshot.status === "completed"`. Use the `[pwShellCompletion]` directive to replace the default "All done." panel with a custom template. The template receives the completed snapshot as its implicit context:
 
 ```typescript
-import { PathShellCompletionDirective } from "@daltonr/pathwrite-angular/shell";
+import { PathShellComponent, PathShellCompletionDirective, PathStepDirective } from "@daltonr/pathwrite-angular/shell";
 
 @Component({
+  standalone: true,
   imports: [PathShellComponent, PathStepDirective, PathShellCompletionDirective],
   template: `
     <!-- myPath.id === "signup" -->
@@ -223,6 +224,8 @@ Use the `[services]` input on `<pw-shell>` to provide shared dependencies (API c
 ```typescript
 // In the wizard host component:
 @Component({
+  standalone: true,
+  imports: [PathShellComponent, PathStepDirective],
   template: `
     <!-- path.id === "hiring" -->
     <pw-shell [path]="path" [services]="svc">
@@ -231,6 +234,7 @@ Use the `[services]` input on `<pw-shell>` to provide shared dependencies (API c
   `
 })
 export class WizardComponent {
+  protected readonly path = hiringPath;
   protected readonly svc: HiringServices = { api: inject(HiringApi) };
 }
 

@@ -16,12 +16,12 @@ Peer dependencies: `react-native >= 0.72.0`, `react >= 18.0.0`
 
 ```tsx
 import { PathShell, usePathContext } from "@daltonr/pathwrite-react-native";
-import type { PathDefinition, PathData } from "@daltonr/pathwrite-core";
+import type { PathDefinition } from "@daltonr/pathwrite-core";
 import { Text, TextInput } from "react-native";
 
-interface SignupData extends PathData {
+type SignupData = {
   name: string;
-}
+};
 
 const signupPath: PathDefinition<SignupData> = {
   id: "signup",

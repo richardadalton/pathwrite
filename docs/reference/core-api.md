@@ -9,7 +9,7 @@ This reference covers `@daltonr/pathwrite-core` — the framework-agnostic engin
 `engine.snapshot()` returns `null` when no path is active, or a `PathSnapshot` object. The snapshot is a read-only, point-in-time description of the engine's full state.
 
 ```typescript
-interface PathSnapshot<TData = PathData> { ... }
+interface PathSnapshot<TData extends PathData = PathData> { ... }
 ```
 
 ### Properties
@@ -166,7 +166,7 @@ Every hook's patch is applied only when its navigation commits. A hook may run m
 ### `PathStepContext`
 
 ```typescript
-interface PathStepContext<TData = PathData> {
+interface PathStepContext<TData extends PathData = PathData> {
   readonly pathId: string;
   readonly stepId: string;
   readonly data: Readonly<TData>;   // a shallow copy — mutate nothing, return a patch instead
@@ -199,7 +199,7 @@ The return type of `fieldErrors` and `fieldWarnings`. A value of `undefined` (or
 A `StepChoice` is placed in `steps` in place of a single `PathStep`. On entry the engine calls `select` to decide which of the bundled `steps` to activate; the chosen step's hooks, guards, and validation then apply as normal.
 
 ```typescript
-interface StepChoice<TData = PathData> {
+interface StepChoice<TData extends PathData = PathData> {
   id: string;                                    // used for progress and goToStep()
   title?: string;
   meta?: Record<string, unknown>;
@@ -288,13 +288,13 @@ So a navigation the engine accepts always ends in one of four ways: it commits, 
 ### Constructor
 
 ```typescript
-const engine = new PathEngine<TData>(options?: PathEngineOptions<TData>);
+const engine = new PathEngine<MyData>({ observers: [myObserver] }); // options are optional
 ```
 
 `TData` (default `PathData`) is the shape of the path data. It types `start`'s definition and initial data, `setData`, `snapshot().data`, the events passed to `subscribe` and the observers. Prefer a `type` alias for it: an `interface` that extends `PathData` carries a string index signature, which makes every key legal for `setData` (values for known keys are still checked).
 
 ```typescript
-interface PathEngineOptions<TData = PathData> {
+interface PathEngineOptions<TData extends PathData = PathData> {
   observers?:      PathObserver<TData>[];
   hasPersistence?: boolean;
 }
@@ -530,7 +530,7 @@ For permanent listeners that run for the engine's lifetime, use `observers` in t
 #### `PathEngine.fromState(state, pathDefinitions, options?)`
 
 ```typescript
-PathEngine.fromState<TData>(
+PathEngine.fromState<TData extends PathData = PathData>(
   state:           SerializedPathState,
   pathDefinitions: Record<string, PathDefinition>,
   options?:        PathEngineOptions<TData>
@@ -540,9 +540,12 @@ PathEngine.fromState<TData>(
 Reconstruct a working engine from serialized state. The engine is already positioned on the correct step — no `start()` call is needed. Throws if `state.version` is unsupported or if a path ID in the state (active path or any stack entry) is neither in `pathDefinitions` nor in the `subPaths` of a path that is, at any depth. `exportState()` reads committed state only, so a state exported mid-navigation describes the step the user was on, not the one being entered. `"completed"` is kept and `"error"` is dropped (the failed navigation cannot be serialized for retry). States saved by older versions may carry a transient `_status` such as `"entering"`; it comes back as `"idle"`. Pass the same `observers` you would use on a fresh engine:
 
 ```typescript
+import { PathEngine } from "@daltonr/pathwrite-core";
 import { persistence } from "@daltonr/pathwrite-store";
 
 const saved = await store.load(key);
+if (!saved) throw new Error("Nothing saved yet");
+
 const engine = PathEngine.fromState(saved, { [path.id]: path }, {
   observers: [persistence({ store, key })],
   hasPersistence: true,
@@ -771,7 +774,7 @@ Converts an `error.phase` value (`PendingPhase`) from `snapshot.error` into a hu
 Call it directly when building a custom shell or error display:
 
 ```typescript
-const message = errorPhaseMessage(snapshot.error.phase);
+const message = errorPhaseMessage(snapshot.error!.phase);
 ```
 
 ---
@@ -797,8 +800,8 @@ function defineServices<T extends Record<string, (...args: any[]) => Promise<any
   config:   { [K in keyof T]: { fn: T[K]; cache: "auto" | "none"; maxAgeMs?: number; retry?: number } },
   options?: { storage?: SyncServiceStorage | AsyncServiceStorage; keyPrefix?: string }
 ): T & {
-  prefetch(manifest?): Promise<void>;
-  clear(method, ...args): Promise<void>;
+  prefetch(manifest?: { [K in keyof T]?: Parameters<T[K]>[] }): Promise<void>;
+  clear<K extends keyof T>(method: K, ...args: Parameters<T[K]>): Promise<void>;
 }
 ```
 

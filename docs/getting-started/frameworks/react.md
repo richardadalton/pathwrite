@@ -63,10 +63,10 @@ All returned callbacks are **referentially stable** — safe to pass as props or
 Pass your data type as a generic to get typed access to `snapshot.data` and `setData`:
 
 ```tsx
-interface RegistrationData extends PathData {
+type RegistrationData = {
   name: string;
   email: string;
-}
+};
 
 const { snapshot, setData } = usePath<RegistrationData>();
 snapshot?.data.name;          // typed as string
@@ -263,11 +263,11 @@ import {
 
 // --- Data shape ---
 
-interface ApplicationData extends PathData {
+type ApplicationData = {
   firstName: string;
   email: string;
   coverNote: string;
-}
+};
 
 // --- Path definition ---
 

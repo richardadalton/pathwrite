@@ -214,13 +214,13 @@ A two-step job-application form. The first step collects personal details with `
 
 ```ts
 // application-path.ts
-import type { PathDefinition, PathData } from "@daltonr/pathwrite-svelte";
+import type { PathDefinition } from "@daltonr/pathwrite-svelte";
 
-export interface ApplicationData extends PathData {
+export type ApplicationData = {
   firstName: string;
   email: string;
   coverNote: string;
-}
+};
 
 export const applicationPath: PathDefinition<ApplicationData> = {
   id: "job-application",
@@ -313,13 +313,13 @@ export const applicationPath: PathDefinition<ApplicationData> = {
 ```svelte
 <!-- JobApplicationFlow.svelte — host component -->
 <script lang="ts">
-  import { PathShell } from "@daltonr/pathwrite-svelte";
+  import { PathShell, type PathData } from "@daltonr/pathwrite-svelte";
   import "@daltonr/pathwrite-svelte/styles.css";
   import { applicationPath } from "./application-path";
   import DetailsStep from "./DetailsStep.svelte";
   import CoverNoteStep from "./CoverNoteStep.svelte";
 
-  function handleComplete(data) {
+  function handleComplete(data: PathData) {
     console.log("Application submitted:", data);
   }
 </script>
@@ -346,7 +346,7 @@ export const applicationPath: PathDefinition<ApplicationData> = {
 **Option 1 — Toggle mount** (simplest):
 
 ```svelte
-<script>
+<script lang="ts">
   let isActive = $state(true);
 </script>
 
@@ -364,8 +364,8 @@ export const applicationPath: PathDefinition<ApplicationData> = {
 **Option 2 — `bind:this` + `restart()`** (in-place, no unmount):
 
 ```svelte
-<script>
-  let shellRef;
+<script lang="ts">
+  let shellRef: PathShell;
 </script>
 
 <PathShell

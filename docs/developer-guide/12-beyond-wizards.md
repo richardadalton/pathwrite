@@ -61,6 +61,7 @@ A shopping cart checkout — cart review, shipping, payment, confirmation — lo
 ```typescript
 type CheckoutData = {
   items: CartItem[];
+  savedAddresses?: Address[];
   shippingAddress: Address | null;
   billingAddress: Address | null;
   sameAddressForBilling: boolean;

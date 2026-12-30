@@ -112,21 +112,31 @@ interface PathStore {
 The `SerializedPathState` that flows through these methods looks like this:
 
 ```typescript
-{
-  version: 1,
-  pathId: string,
-  currentStepIndex: number,
-  data: PathData,            // all accumulated field values
-  visitedStepIds: string[],
-  attemptedStepIds: string[],  // steps where Next was pressed — restores hasAttemptedNext
-  skippedStepIds: string[],    // steps shouldSkip resolved true — restores stepCount / progress
-  stepEntryData: PathData,   // data as it was on entering the current step — restores resetStep()
-  stepEnteredAt: number,
-  pathStack: [...],          // sub-path stack, populated when sub-paths are in use
-  _status: "idle",
-  initialData: PathData,     // what the root path was started with — restores restart()
-  hasValidated: boolean,
-  blockingError: string | null,
+interface SerializedPathState {
+  version: 1;
+  pathId: string;
+  currentStepIndex: number;
+  data: PathData;               // all accumulated field values
+  visitedStepIds: string[];
+  attemptedStepIds?: string[];  // steps where Next was pressed — restores hasAttemptedNext
+  skippedStepIds?: string[];    // steps shouldSkip resolved true — restores stepCount / progress
+  stepEntryData?: PathData;     // data as it was on entering the current step — restores resetStep()
+  stepEnteredAt?: number;
+  pathStack: Array<{            // sub-path stack, populated when sub-paths are in use
+    pathId: string;
+    currentStepIndex: number;
+    data: PathData;
+    visitedStepIds: string[];
+    attemptedStepIds?: string[];
+    skippedStepIds?: string[];
+    subPathMeta?: Record<string, unknown>;
+    stepEntryData?: PathData;
+    stepEnteredAt?: number;
+  }>;
+  _status: PathStatus;
+  initialData?: PathData;       // what the root path was started with — restores restart()
+  hasValidated?: boolean;
+  blockingError?: string | null;
 }
 ```
 
@@ -162,15 +172,21 @@ DELETE {baseUrl}/state/{key}   — delete
 The server does not need any Pathwrite-specific logic. Any backend that stores a JSON document and returns it on request is sufficient. A minimal Express handler:
 
 ```typescript
-app.put("/api/paths/state/:key",    (req, res) => { db.save(req.params.key, req.body); res.json({ ok: true }); });
-app.get("/api/paths/state/:key",    (req, res) => { const s = db.load(req.params.key); s ? res.json(s) : res.status(404).end(); });
-app.delete("/api/paths/state/:key", (req, res) => { db.delete(req.params.key); res.json({ ok: true }); });
+import express, { type Request, type Response } from "express";
+
+const app = express();
+app.use(express.json());
+
+app.put("/api/paths/state/:key",    (req: Request, res: Response) => { db.save(req.params.key, req.body); res.json({ ok: true }); });
+app.get("/api/paths/state/:key",    (req: Request, res: Response) => { const s = db.load(req.params.key); s ? res.json(s) : res.status(404).end(); });
+app.delete("/api/paths/state/:key", (req: Request, res: Response) => { db.delete(req.params.key); res.json({ ok: true }); });
 ```
 
 When your API uses a different URL shape, pass custom builder functions:
 
 ```typescript
 new HttpStore({
+  baseUrl: "/v2",
   saveUrl:   (key) => `/v2/sessions/${userId}/paths/${encodeURIComponent(key)}`,
   loadUrl:   (key) => `/v2/sessions/${userId}/paths/${encodeURIComponent(key)}`,
   deleteUrl: (key) => `/v2/sessions/${userId}/paths/${encodeURIComponent(key)}`,
@@ -370,6 +386,7 @@ Captured data is what the user enters as they progress through the path. The eng
 Wire `LocalStorageStore` as the primary store and use `HttpStore` as a secondary sync target. The local store never requires connectivity; the HTTP store gets a chance to save whenever the network is available:
 
 ```typescript
+import { PathEngine } from "@daltonr/pathwrite-core";
 import { LocalStorageStore, HttpStore, persistence } from "@daltonr/pathwrite-store";
 
 const localStore  = new LocalStorageStore({ prefix: "myapp:" });

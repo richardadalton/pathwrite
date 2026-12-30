@@ -60,10 +60,10 @@ Creates an isolated path engine instance. The composable automatically unsubscri
 Pass your data type as a generic to get typed access to `snapshot.value?.data` and `setData`:
 
 ```ts
-interface ApplicationData extends PathData {
+type ApplicationData = {
   firstName: string;
   email: string;
-}
+};
 
 const { snapshot, setData } = usePath<ApplicationData>();
 snapshot.value?.data.firstName;   // typed as string
@@ -83,7 +83,7 @@ setData("firstName", 42);         // TS error
 When you use `<PathShell>`, child components injected via named slots can call `usePathContext()` to access the same engine instance. `<PathShell>` calls `provide()` internally; `usePathContext()` calls `inject()`.
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { usePathContext } from "@daltonr/pathwrite-vue";
 
 const { snapshot, setData } = usePathContext<ApplicationData>();
@@ -102,7 +102,7 @@ const { snapshot, setData } = usePathContext<ApplicationData>();
 
 It also returns `showErrors`, a computed ref: whether to show field errors now. It is true once the user has attempted Next on the step, after `validate()`, or while the shell's `validateWhen` prop is true. Gate inline errors on `showErrors.value` rather than on `snapshot.hasAttemptedNext`, so a step inside a nested shell shows its errors when the outer step is attempted.
 
-> **`.value` in scripts, not in templates.** `snapshot` is a ref, so read `snapshot.value` in `<script setup>` code. Inside `<template>` a top-level ref is auto-unwrapped, so write `snapshot.data.firstName`, not `snapshot.value.data.firstName`.
+> **`.value` in scripts, not in templates.** `snapshot` is a ref, so read `snapshot.value` in `<script setup lang="ts">` code. Inside `<template>` a top-level ref is auto-unwrapped, so write `snapshot.data.firstName`, not `snapshot.value.data.firstName`.
 
 ---
 
@@ -196,13 +196,13 @@ A two-step job-application form. The first step collects personal details with `
 
 ```ts
 // application-path.ts
-import type { PathDefinition, PathData } from "@daltonr/pathwrite-vue";
+import type { PathDefinition } from "@daltonr/pathwrite-vue";
 
-export interface ApplicationData extends PathData {
+export type ApplicationData = {
   firstName: string;
   email: string;
   coverNote: string;
-}
+};
 
 export const applicationPath: PathDefinition<ApplicationData> = {
   id: "job-application",
@@ -364,7 +364,7 @@ function handleComplete(data: ApplicationData) {
   <button v-else @click="isActive = true">Try Again</button>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref } from "vue";
 const isActive = ref(true);
 </script>
@@ -373,7 +373,7 @@ const isActive = ref(true);
 **Option 2 — Call `restart()` on the shell ref** (in-place, no unmount):
 
 ```vue
-<script setup>
+<script setup lang="ts">
 import { ref } from "vue";
 const shellRef = ref();
 </script>

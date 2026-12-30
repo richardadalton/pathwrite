@@ -169,13 +169,13 @@ A two-step job-application form. The first step collects personal details with `
 
 ```ts
 // application-path.ts
-import type { PathDefinition, PathData } from "@daltonr/pathwrite-solid";
+import type { PathDefinition } from "@daltonr/pathwrite-solid";
 
-export interface ApplicationData extends PathData {
+export type ApplicationData = {
   firstName: string;
   email: string;
   coverNote: string;
-}
+};
 
 export const applicationPath: PathDefinition<ApplicationData> = {
   id: "job-application",

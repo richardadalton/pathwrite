@@ -249,7 +249,7 @@ const confirm = (message: string) =>
     )
   );
 
-<PathShell path={applicationPath} steps={steps} confirm={confirm} />
+<PathShell path={applicationPath} steps={mySteps} confirm={confirm} />
 ```
 
 Always resolve the promise. While a question is unanswered, pressing Cancel again does nothing.
@@ -291,12 +291,12 @@ A two-step onboarding flow. Step one collects the user's name with `fieldErrors`
 
 ```tsx
 // onboarding-path.ts
-import type { PathDefinition, PathData } from "@daltonr/pathwrite-react-native";
+import type { PathDefinition } from "@daltonr/pathwrite-react-native";
 
-export interface OnboardingData extends PathData {
+export type OnboardingData = {
   firstName: string;
   agreedToTerms: boolean;
-}
+};
 
 export const onboardingPath: PathDefinition<OnboardingData> = {
   id: "onboarding",
@@ -399,13 +399,13 @@ const styles = StyleSheet.create({
 ```tsx
 // OnboardingScreen.tsx — host screen
 import React from "react";
-import { PathShell } from "@daltonr/pathwrite-react-native";
-import { onboardingPath, type OnboardingData } from "./onboarding-path";
+import { PathShell, type PathData } from "@daltonr/pathwrite-react-native";
+import { onboardingPath } from "./onboarding-path";
 import { NameStep } from "./NameStep";
 import { TermsStep } from "./TermsStep";
 
 export function OnboardingScreen() {
-  function handleComplete(data: OnboardingData) {
+  function handleComplete(data: PathData) {
     console.log("Onboarding complete:", data);
     // Navigate to main app
   }

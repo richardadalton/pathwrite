@@ -36,9 +36,11 @@ Because guards are not checked, `goToStep` will happily take the user to a step 
 
 Pass `{ validateOnLeave: true }` to mark the departing step as attempted before navigating. This causes `hasAttemptedNext` to be `true` if the user later returns to that step, so inline field errors become visible without ever clicking Next. This is the idiomatic pattern for tab mode:
 
-```typescript
-// Tab bar click handler — switch tabs and reveal errors on the tab you just left
-onClick={() => goToStep(step.id, { validateOnLeave: true })}
+```tsx
+// Tab bar — switch tabs and reveal errors on the tab you just left
+{snapshot.steps.map((step) => (
+  <button key={step.id} onClick={() => goToStep(step.id, { validateOnLeave: true })}>{step.title}</button>
+))}
 ```
 
 **`hasAttemptedNext` is now per-step and persistent**
@@ -134,7 +136,7 @@ The default `PathShell` renders `blockingError` automatically between the step c
 ```tsx
 <PathShell
   path={myPath} // id: "signup"
-  initialData={data}
+  initialData={initialData}
   validationDisplay="inline"
   steps={{ "signup:details": <DetailsStep /> }}
 />
@@ -210,6 +212,7 @@ Pressing Next on an invalid step does not navigate: it marks the step attempted,
 // validateWhen shows every field error from the start.
 <PathShell
   path={signup}
+  steps={mySteps}
   validateWhen
   renderFooter={(snapshot, actions) => (
     <button
