@@ -9,7 +9,7 @@ The engine has no idea what's listening. It could be a React component, a logger
 
 Nearly everything is a `stateChanged`, with a `cause` saying which method was behind it. The others mark the moments an app usually cares about.
 
-One is easy to miss. When a sub-path finishes, the parent comes back with a `resumed` event and **no** `stateChanged`. Anything that keeps itself up to date from events has to handle both.
+While there is a path, every change to it arrives as a `stateChanged`. So a listener that only wants to stay up to date needs no other event until the path is gone. When a sub-path finishes, for example, a `stateChanged` shows the parent again, and `resumed` follows to say what finished.
 
 ## Delivering them
 
@@ -30,7 +30,7 @@ A subscriber is the app's code, so two things have to be planned for.
 
 Both subscribers see 2 and then 3. The price is visible too: "first subscriber carries on" is printed before anyone sees 3. An event you cause from inside a subscriber arrives after your call returns, not during it.
 
-When two events belong together, such as the final `stateChanged` and `completed`, they're queued in one call, so nothing can come between them.
+When two events belong together, such as the final `stateChanged` and `completed`, or the one that brings a parent back and its `resumed`, they're queued in one call, so nothing can come between them.
 
 ## Working out a snapshot
 
@@ -67,7 +67,7 @@ Such code usually doesn't want every event, so the common answers to "when?" hav
 
 The first two wait for `pending` to be empty. A navigation announces every phase, and saving four times for each press of Next would be wasteful.
 
-`onNext` isn't quite what its name says. It also fires when a sub-path ends. Otherwise the last save would be from *inside* the sub-path, and restoring it would put the user back in something they'd finished.
+`onNext` isn't quite what its name says. It also fires when a sub-path is cancelled. Otherwise the last save would be from *inside* the sub-path, and restoring it would put the user back in something they'd left.
 
 ## Waiting for quiet
 

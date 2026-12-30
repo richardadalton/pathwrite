@@ -364,7 +364,7 @@ export async function runCase(run: Run, target: Target, reached: Reached): Promi
       if (store.inFlight > 0) reached.savesOverDiscard++;
     }
     if (event.type === "resumed") reached.subPaths++;
-    if (event.type === "stateChanged" || event.type === "resumed") lastChangeAt = events;
+    if (event.type === "stateChanged") lastChangeAt = events;
     if (!disposed && matchesStrategy(run.strategy, event)) lastMatchAt = events;
   };
 

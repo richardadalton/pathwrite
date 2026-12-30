@@ -230,11 +230,32 @@ describe("persistence", () => {
     expect(mockFetch.mock.calls.filter((c) => c[1]?.method === "PUT")).toHaveLength(0);
   });
 
-  it("saves on resumed event (onEveryChange)", async () => {
-    const obs = persistence({ store, key: "w", strategy: "onEveryChange" });
-    obs(resumed, fakeEngine());
-    await vi.runAllTimersAsync();
-    expect(mockFetch.mock.calls.filter((c) => c[1]?.method === "PUT")).toHaveLength(1);
+  it("saves a finished sub-path once, and leaves flush() nothing to write", async () => {
+    for (const strategy of ["onNext", "onEveryChange", "onSubPathComplete"] as const) {
+      const saved: SerializedPathState[] = [];
+      const obs = persistence({
+        store: {
+          save: async (_key, state) => void saved.push(state),
+          load: async () => null,
+          delete: async () => {},
+        },
+        key: "w",
+        strategy,
+      });
+      const engine = new PathEngine({ observers: [obs] });
+      await engine.start({ id: "parent", steps: [{ id: "a" }] }, {});
+      await engine.startSubPath({ id: "child", steps: [{ id: "c" }] }, {});
+      await vi.runAllTimersAsync();
+      saved.length = 0;
+
+      await engine.next(); // finishes the sub-path
+      await vi.runAllTimersAsync();
+      await obs.flush();
+      expect(
+        saved.map((state) => [state.pathId, state.pathStack.length]),
+        strategy
+      ).toEqual([["parent", 0]]);
+    }
   });
 
   it("never auto-saves with manual strategy", async () => {

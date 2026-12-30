@@ -120,7 +120,12 @@ async function runScenario(s: Scenario) {
       lastPushed = null;
       return;
     }
-    if (event.type !== "stateChanged" && event.type !== "resumed") return;
+    // `resumed` adds what finished, and must change nothing: a subscriber that
+    // listens for stateChanged alone is up to date while there is a path.
+    if (event.type === "resumed" && !isDeepStrictEqual(event.snapshot, lastPushed)) {
+      violations.push("I1 resumed carries a snapshot that no stateChanged announced");
+    }
+    if (event.type !== "stateChanged") return;
     lastPushed = event.snapshot;
     observations.push({ source: "push", where: event.type, snapshot: event.snapshot });
   });

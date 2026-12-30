@@ -465,8 +465,8 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
   const observer = ((event: PathEvent, engine: PathEngine): void => {
     if (disposed) return;
     lastEngine = engine;
-    if (event.type === "stateChanged" || event.type === "resumed") changedSinceSave = true;
     if (event.type === "stateChanged") {
+      changedSinceSave = true;
       if (event.snapshot.runId !== lastRunId) finished = false;
       lastRunId = event.snapshot.runId;
     }

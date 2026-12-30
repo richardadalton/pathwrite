@@ -30,7 +30,7 @@ The parent resumes on the same step it was on. Its `onEnter` doesn't run again, 
 ```example sub-path
 ```
 
-The two endings are easy to compare. Finishing calls `onSubPathComplete` and announces `resumed`. Backing out calls `onSubPathCancel` and announces an ordinary change, with the cause `cancel`.
+The two endings are easy to compare. Finishing calls `onSubPathComplete`, and backing out calls `onSubPathCancel`. Both announce an ordinary change, with the cause `next` or `cancel`. Finishing adds a `resumed` event, which says which sub-path it was.
 
 ```source packages/core/src/index.ts PathEngine.cancelSubPathOp
 ```
