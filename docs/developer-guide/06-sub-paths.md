@@ -229,6 +229,8 @@ onSubPathComplete: (subPathId, subData, ctx, meta) => {
 
 The sub-path itself knows nothing about its position in the collection. The parent step uses `meta.index` to place the result correctly.
 
+This is not the same as a step's own `meta`, but it has the same type, `Record<string, unknown>`. See [`meta` — your own notes on a step](03-defining-paths.md#meta--your-own-notes-on-a-step) for how to have TypeScript check it.
+
 ---
 
 ## Advancing after sub-path completion

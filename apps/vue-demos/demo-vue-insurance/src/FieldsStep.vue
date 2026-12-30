@@ -6,7 +6,7 @@ import type { StepDescription, SubPathInfo } from "@daltonr/pathwrite-demo-workf
 
 // Renders any step from what the path says about its data.
 const { snapshot, setData, showErrors, startSubPath } = usePathContext();
-const step = computed(() => (snapshot.value.stepMeta ?? {}) as StepDescription);
+const step = computed((): StepDescription => snapshot.value.stepMeta ?? {});
 const data = computed(() => snapshot.value.data);
 const error = (name: string) => (showErrors.value ? snapshot.value.fieldErrors[name] : undefined);
 

@@ -63,7 +63,33 @@ const detailsStep: PathStep<OnboardingData> = {
 
 `id` is the stable identifier used to link steps to their UI components, to navigate with `goToStep()`, and to track visited steps in persistence. It must be unique within the path.
 
-`title` is an optional human-readable label exposed on the snapshot as `snapshot.stepTitle` and in the `snapshot.steps` summary array. The default shell uses it in the progress indicator. It is also available in `meta` if you need richer display data.
+`title` is an optional human-readable label exposed on the snapshot as `snapshot.stepTitle` and in the `snapshot.steps` summary array. The default shell uses it in the progress indicator.
+
+### `meta` — your own notes on a step
+
+`meta` holds anything your UI wants to know about a step, such as an icon or a section name. The engine never reads it. You get it back as `snapshot.stepMeta`, and for every step in `snapshot.steps`.
+
+Pathwrite cannot know what you will put there, so its type is `Record<string, unknown>`: any keys, holding anything. To have TypeScript check it, describe it with a type of your own and add `satisfies`:
+
+```typescript
+type StepNotes = { icon?: string; section?: string };
+
+const detailsStep: PathStep<OnboardingData> = {
+  id: "details",
+  meta: { icon: "user", section: "About you" } satisfies StepNotes, // a typo such as `icno` is an error
+};
+```
+
+To read it, say which type you expect:
+
+```typescript
+const notes: StepNotes = snapshot.stepMeta ?? {};
+```
+
+Two things to know:
+
+- **Use a `type`, not an `interface`.** TypeScript refuses a variable declared with an `interface` where `meta` expects a `Record`, with the error "Index signature for type 'string' is missing". A `type` with the same fields is accepted.
+- **Reading is a promise from you, not a check.** TypeScript does not compare `StepNotes` with what a step really holds. Keep its fields optional, because a step may have no `meta`, and a sub-path's steps may use theirs for something else.
 
 ### `fieldErrors` — per-field validation
 
