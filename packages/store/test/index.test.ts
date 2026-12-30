@@ -11,9 +11,10 @@ import { PathEngine } from "@daltonr/pathwrite-core";
 // ---------------------------------------------------------------------------
 
 const mockState: SerializedPathState = {
-  version: 1,
+  version: 2,
   pathId: "test-path",
-  currentStepIndex: 1,
+  currentStepId: "step2",
+  earlierStepIds: ["step1"],
   data: { name: "Alice", email: "alice@example.com" },
   visitedStepIds: ["step1", "step2"],
   pathStack: [],
@@ -357,9 +358,10 @@ describe("restoreOrStart", () => {
 
   it("marks the engine as persisted on a restore", async () => {
     const savedState: SerializedPathState = {
-      version: 1,
+      version: 2,
       pathId: "simple",
-      currentStepIndex: 0,
+      currentStepId: "step1",
+      earlierStepIds: [],
       data: {},
       visitedStepIds: ["step1"],
       pathStack: [],
@@ -377,9 +379,10 @@ describe("restoreOrStart", () => {
 
   it("restores from saved state when it exists", async () => {
     const savedState: SerializedPathState = {
-      version: 1,
+      version: 2,
       pathId: "simple",
-      currentStepIndex: 1,
+      currentStepId: "step2",
+      earlierStepIds: ["step1"],
       data: { name: "Restored" },
       visitedStepIds: ["step1", "step2"],
       pathStack: [],
@@ -424,9 +427,10 @@ describe("restoreOrStart", () => {
 
   it("defaults pathDefinitions to { [path.id]: path }", async () => {
     const savedState: SerializedPathState = {
-      version: 1,
+      version: 2,
       pathId: "simple",
-      currentStepIndex: 1,
+      currentStepId: "step2",
+      earlierStepIds: ["step1"],
       data: {},
       visitedStepIds: ["step1", "step2"],
       pathStack: [],
@@ -507,8 +511,8 @@ describe("persistence — no change is lost behind a slow save", () => {
     store.release();
     await flush();
 
-    expect(store.saved.map((s) => s.currentStepIndex)).toEqual([1, 2]);
-    expect(store.saved.at(-1)?.currentStepIndex).toBe(engine.exportState()?.currentStepIndex);
+    expect(store.saved.map((s) => s.currentStepId)).toEqual(["s2", "s3"]);
+    expect(store.saved.at(-1)?.currentStepId).toBe(engine.exportState()?.currentStepId);
   });
 
   it("several changes during one in-flight save collapse into a single follow-up save of the latest state", async () => {
@@ -553,7 +557,7 @@ describe("persistence — no change is lost behind a slow save", () => {
     store.release();
     await flush();
 
-    expect(store.saved.map((s) => s.currentStepIndex)).toEqual([2]);
+    expect(store.saved.map((s) => s.currentStepId)).toEqual(["s3"]);
   });
 });
 
@@ -597,8 +601,7 @@ describe("persistence onComplete — the audit record never resumes a finished p
     expect(rec).toBeDefined();
     expect(rec.data).toEqual({ name: "Ada" });
     expect(rec._status).toBe("completed");
-    expect(rec.currentStepIndex).toBeGreaterThanOrEqual(0);
-    expect(rec.currentStepIndex).toBeLessThan(twoSteps.steps.length);
+    expect(rec.currentStepId).toBe("b");
     expect(store.deletes).toBe(0); // audit record is left in place
   });
 
@@ -614,7 +617,6 @@ describe("persistence onComplete — the audit record never resumes a finished p
     const rec = store.records.get("k")!;
     expect(rec.data).toEqual({ name: "Ada" });
     expect(rec._status).toBe("completed");
-    expect(rec.currentStepIndex).toBeGreaterThanOrEqual(0);
   });
 
   it("restoreOrStart starts fresh (not on step 1 with the final data) when it finds the record", async () => {
@@ -722,28 +724,6 @@ describe("persistence onComplete — the audit record never resumes a finished p
     expect(second.snapshot()?.status).toBe("completed");
     expect(completions, "each session submitted once").toBe(2);
   });
-
-  it("restoreOrStart also starts fresh for a record written by an older version (currentStepIndex: -1)", async () => {
-    const store = new MemoryStore();
-    store.records.set("k", {
-      version: 1,
-      pathId: "audit",
-      currentStepIndex: -1,
-      data: { name: "Ada" },
-      visitedStepIds: [],
-      pathStack: [],
-      _status: "idle",
-    });
-    const { engine, restored } = await restoreOrStart({
-      store,
-      key: "k",
-      path: twoSteps,
-      initialData: { name: "" },
-    });
-    expect(restored).toBe(false);
-    expect(engine.snapshot()?.stepId).toBe("a");
-    expect(engine.snapshot()?.data).toEqual({ name: "" });
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -755,9 +735,10 @@ describe("persistence onComplete — the audit record never resumes a finished p
 describe("restoreOrStart — an unusable record never stops the app starting", () => {
   const path: PathDefinition = { id: "p", steps: [{ id: "a" }, { id: "b" }] };
   const good: SerializedPathState = {
-    version: 1,
+    version: 2,
     pathId: "p",
-    currentStepIndex: 1,
+    currentStepId: "b",
+    earlierStepIds: ["a"],
     data: { name: "Ada" },
     visitedStepIds: ["a", "b"],
     pathStack: [],
@@ -776,6 +757,40 @@ describe("restoreOrStart — an unusable record never stops the app starting", (
     } as any);
     return { ...result, errors };
   }
+
+  it("a draft saved by an earlier version of Pathwrite is reported and dropped", async () => {
+    const store = new MemoryStore();
+    const { currentStepId: _id, earlierStepIds: _earlier, ...rest } = good;
+    store.records.set("k", { ...rest, version: 1, currentStepIndex: 1 } as unknown as SerializedPathState);
+    const r = await attempt(store);
+    expectFresh(r);
+    expect(r.errors.map((e) => e.message)).toEqual([expect.stringContaining("version: 1")]);
+    expect(store.records.has("k")).toBe(false);
+  });
+
+  it("a draft opens on its own step when one is added before it, and goes back when its step is removed", async () => {
+    const store = new MemoryStore();
+    store.records.set("k", good);
+    const added = await attempt(store, {
+      path: { id: "p", steps: [{ id: "a" }, { id: "new" }, { id: "b" }] },
+    });
+    expect(added.restored).toBe(true);
+    expect(added.engine.snapshot()).toMatchObject({ stepId: "b", data: { name: "Ada" } });
+    const removed = await attempt(store, { path: { id: "p", steps: [{ id: "a" }, { id: "c" }] } });
+    expect(removed.engine.snapshot()).toMatchObject({ stepId: "a", data: { name: "Ada" } });
+    expect(store.deletes).toBe(0);
+  });
+
+  it("a draft finishes on the old path if the changed one has a new id and the old one is passed too", async () => {
+    const store = new MemoryStore();
+    store.records.set("k", good);
+    const changed: PathDefinition = { id: "p2", steps: [{ id: "a" }, { id: "new" }, { id: "b" }] };
+    const draft = await attempt(store, { path: changed, pathDefinitions: { p: path } });
+    expect(draft.engine.snapshot()).toMatchObject({ pathId: "p", stepId: "b" });
+    store.records.clear();
+    const fresh = await attempt(store, { path: changed, pathDefinitions: { p: path } });
+    expect(fresh.engine.snapshot()).toMatchObject({ pathId: "p2", stepId: "a" });
+  });
 
   it("a mistake in the path itself is reported before the store is touched, so the draft is kept", async () => {
     const store = { load: vi.fn(), save: vi.fn(), delete: vi.fn() };
@@ -959,7 +974,7 @@ describe("restoreOrStart — an unusable record never stops the app starting", (
 
   describe("when a newer version of Pathwrite saved the record", () => {
     // Nothing but the version can be relied on.
-    const newer = { version: 2, somethingNew: true } as unknown as SerializedPathState;
+    const newer = { version: 3, somethingNew: true } as unknown as SerializedPathState;
     const holding = () => {
       const store = new MemoryStore();
       store.records.set("k", newer);
@@ -1239,7 +1254,7 @@ describe("persistence — a save queued before completion does not run after it"
       await flush();
     }
     await obs.flush();
-    expect(store.saved.map((s) => s.currentStepIndex)).toEqual([1]);
+    expect(store.saved.map((s) => s.currentStepId)).toEqual(["s2"]);
   });
 });
 
@@ -1293,7 +1308,7 @@ describe("persistence — a completion delete never outlives the next session", 
     await engine.start(resetting);
     await engine.next(); // → b
     await flush();
-    expect(store.records.get("k")?.currentStepIndex).toBe(1);
+    expect(store.records.get("k")?.currentStepId).toBe("b");
 
     await engine.next(); // completes → delete (slow) → restart → fresh save
     await flush();
@@ -1304,7 +1319,7 @@ describe("persistence — a completion delete never outlives the next session", 
 
     expect(store.completed.slice(-2)).toEqual(["delete", "save"]);
     expect(store.records.has("k")).toBe(true);
-    expect(store.records.get("k")?.currentStepIndex).toBe(0);
+    expect(store.records.get("k")?.currentStepId).toBe("a");
     expect(store.records.get("k")?._status).toBe("idle");
   });
 
@@ -1324,7 +1339,7 @@ describe("persistence — a completion delete never outlives the next session", 
     await store.releaseAll();
 
     expect(store.completed.at(-1)).toBe("save");
-    expect(store.records.get("k")?.currentStepIndex).toBe(0);
+    expect(store.records.get("k")?.currentStepId).toBe("a");
     expect(store.records.get("k")?._status).toBe("idle");
   });
 
@@ -1342,7 +1357,7 @@ describe("persistence — a completion delete never outlives the next session", 
     await flush();
 
     expect(store.completed.slice(-2)).toEqual(["delete", "save"]);
-    expect(store.records.get("k")?.currentStepIndex).toBe(1);
+    expect(store.records.get("k")?.currentStepId).toBe("b");
   });
 });
 
@@ -1502,7 +1517,7 @@ describe("persistence — a top-level cancel discards the saved record", () => {
 
     await engine.start(threeSteps, { name: "" });
     await obs.flush();
-    expect(store.records.get("k")?.currentStepIndex).toBe(0);
+    expect(store.records.get("k")?.currentStepId).toBe("s1");
   });
 
   it("cancelling a sub-path deletes nothing: the parent is still in progress", async () => {
@@ -1515,7 +1530,7 @@ describe("persistence — a top-level cancel discards the saved record", () => {
     await engine.cancel(); // back to the parent
     await flush();
     expect(store.deletes).toBe(0);
-    expect(store.records.get("k")?.currentStepIndex).toBe(1);
+    expect(store.records.get("k")?.currentStepId).toBe("s2");
   });
 
   it("under onComplete, a cancel leaves an earlier audit record in place", async () => {
@@ -1613,7 +1628,7 @@ describe("persistence — flush() and dispose()", () => {
     await vi.advanceTimersByTimeAsync(0);
     store.release();
     await flushed;
-    expect(store.saved.map((s) => s.currentStepIndex)).toEqual([1]);
+    expect(store.saved.map((s) => s.currentStepId)).toEqual(["b"]);
   });
 
   it("flush() before any event resolves without saving", async () => {
@@ -1631,7 +1646,7 @@ describe("persistence — flush() and dispose()", () => {
     await engine.next();
     expect(store.records.has("k")).toBe(false);
     await obs.flush();
-    expect(store.records.get("k")?.currentStepIndex).toBe(1);
+    expect(store.records.get("k")?.currentStepId).toBe("b");
   });
 });
 
@@ -1687,9 +1702,10 @@ describe("HttpStore.load — response handling", () => {
       fetch: fetchWith(
         200,
         JSON.stringify({
-          version: 2,
+          version: 3,
           pathId: "p",
-          currentStepIndex: 0,
+          currentStepId: "a",
+          earlierStepIds: [],
           data: {},
           visitedStepIds: [],
           pathStack: [],
@@ -1842,7 +1858,7 @@ describe("persistence — flush() while a finished path restarts", () => {
       release!();
       await restarting;
       await observer.flush();
-      expect(store.records.get("k")).toMatchObject({ currentStepIndex: 0, data: { name: "" } });
+      expect(store.records.get("k")).toMatchObject({ currentStepId: "a", data: { name: "" } });
     }
   );
 });

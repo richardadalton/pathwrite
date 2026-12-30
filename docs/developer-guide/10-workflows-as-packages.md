@@ -364,6 +364,8 @@ When a consuming app updates to a new major version, TypeScript catches data and
 
 > **Step template keys.** Consumers key step templates `"pathId:stepId"` using the package's own path id — `"onboarding:username"` — in every adapter, whether the workflow runs as the root path or as a sub-path of theirs. Both ids are therefore public API: renaming the path id or any step id is a breaking change.
 
+Users may have drafts open when the app updates. See [When the workflow has changed](./09-persistence.md#when-the-workflow-has-changed) for where those drafts open.
+
 ---
 
 ## Testing in isolation

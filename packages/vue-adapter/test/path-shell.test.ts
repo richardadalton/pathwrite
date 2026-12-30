@@ -917,7 +917,7 @@ describe("PathShell (Vue) — restoreKey remount fidelity", () => {
     expect(wrapper.text()).toContain("Inner Content B");
     expect(Object.keys(stored()).sort()).toEqual(["data", "serializedState"]);
     expect(stored().data).toEqual({ city: "Fresh" });
-    expect(stored().serializedState.currentStepIndex).toBe(1);
+    expect(stored().serializedState.currentStepId).toBe("inner-b");
     expect(outerSnapshot()?.isDirty).toBe(false);
     wrapper.unmount();
   });

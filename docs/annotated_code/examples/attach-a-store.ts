@@ -9,7 +9,7 @@ const quote: PathDefinition = {
 /** In memory, and it says what it's asked to do. */
 class LoggingStore extends LocalStorageStore {
   override async save(key: string, state: SerializedPathState) {
-    console.log("  save", state.currentStepIndex, state.data);
+    console.log("  save", state.currentStepId, state.data);
     return super.save(key, state);
   }
   override async delete(key: string) {

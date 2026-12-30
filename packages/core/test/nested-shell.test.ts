@@ -178,7 +178,7 @@ describe("a nested shell that is left and shown again", () => {
     { serializedState: null },
     { serializedState: "text" },
     { serializedState: {} },
-    { serializedState: { version: 1, pathId: "renamed", currentStepIndex: 0, data: {}, pathStack: [] } },
+    { serializedState: { version: 2, pathId: "renamed", currentStepId: "a", data: {}, pathStack: [] } },
   ])("has nothing to come back to in %j", (stored) => {
     expect(restoreNestedShell(details, stored)).toBeNull();
   });

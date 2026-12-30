@@ -426,9 +426,10 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
       // a completed record's data. Only what makes it a valid record is kept.
       try {
         const tombstone: SerializedPathState = {
-          version: 1,
+          version: 2,
           pathId: event.pathId,
-          currentStepIndex: 0,
+          currentStepId: "",
+          earlierStepIds: [],
           visitedStepIds: [],
           pathStack: [],
           data: {},
@@ -487,9 +488,10 @@ export function persistence(options: PersistenceOptions): PersistenceObserver {
         const exported = engine.exportState();
         const finalState: SerializedPathState = {
           ...(exported ?? {
-            version: 1 as const,
+            version: 2 as const,
             pathId: event.pathId,
-            currentStepIndex: 0,
+            currentStepId: "",
+            earlierStepIds: [],
             visitedStepIds: [],
             pathStack: [],
           }),
@@ -585,7 +587,7 @@ function assertOk(response: Response): void {
 /** Throws if `state` was written by a later version of Pathwrite, which this one cannot read. */
 function assertNotNewer(state: unknown, key: string): void {
   const version = (state as { version?: unknown } | null)?.version;
-  if (typeof version === "number" && version > 1)
+  if (typeof version === "number" && version > 2)
     throw new NewerStateError(
       `The state saved for "${key}" has version ${version}, which this version of Pathwrite cannot read.`
     );
@@ -599,9 +601,9 @@ function assertNotNewer(state: unknown, key: string): void {
 function describeInvalidState(value: unknown): string | null {
   if (!value || typeof value !== "object") return "not an object";
   const v = value as Record<string, unknown>;
-  if (v.version !== 1) return `unsupported version ${String(v.version)}`;
+  if (v.version !== 2) return `unsupported version ${String(v.version)}`;
   if (typeof v.pathId !== "string") return "missing pathId";
-  if (typeof v.currentStepIndex !== "number") return "missing currentStepIndex";
+  if (typeof v.currentStepId !== "string") return "missing currentStepId";
   if (!v.data || typeof v.data !== "object") return "missing data";
   if (!Array.isArray(v.visitedStepIds)) return "missing visitedStepIds";
   if (!Array.isArray(v.pathStack)) return "missing pathStack";
@@ -751,11 +753,10 @@ export async function restoreOrStart<TData extends PathData = PathData>(
 
   if (saved !== null) {
     // A finished path is never resumed. The "onComplete" strategy leaves its
-    // audit record in place (status "completed"; older versions wrote
-    // currentStepIndex -1), and a state saved with status "completed" by any
+    // audit record in place, and a state saved with status "completed" by any
     // other strategy is one whose completion-time delete never landed. Either
     // way the user starts fresh; the record is left for the app to deal with.
-    const isFinished = saved._status === "completed" || saved.currentStepIndex < 0;
+    const isFinished = saved._status === "completed";
 
     if (!isFinished) {
       try {

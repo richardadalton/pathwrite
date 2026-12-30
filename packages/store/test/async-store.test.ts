@@ -8,9 +8,10 @@ import type { SerializedPathState } from "@daltonr/pathwrite-core";
 // ---------------------------------------------------------------------------
 
 const mockState: SerializedPathState = {
-  version: 1,
+  version: 2,
   pathId: "test-path",
-  currentStepIndex: 1,
+  currentStepId: "step2",
+  earlierStepIds: ["step1"],
   data: { name: "Alice", email: "alice@example.com" },
   visitedStepIds: ["step1", "step2"],
   pathStack: [],
@@ -70,10 +71,10 @@ describe("AsyncStorageStore — core operations", () => {
   it("overwrites an existing entry on a second save", async () => {
     const store = new AsyncStorageStore({ storage: makeAsyncStorageSpy() });
     await store.save("user:3", mockState);
-    const updated: SerializedPathState = { ...mockState, currentStepIndex: 2, data: { name: "Bob" } };
+    const updated: SerializedPathState = { ...mockState, currentStepId: "step3", data: { name: "Bob" } };
     await store.save("user:3", updated);
     const loaded = await store.load("user:3");
-    expect(loaded?.currentStepIndex).toBe(2);
+    expect(loaded?.currentStepId).toBe("step3");
     expect(loaded?.data.name).toBe("Bob");
   });
 

@@ -23,22 +23,31 @@ The data is copied only one level deep, and nothing checks that it will survive 
 Restoring starts with doubt. The saved state may be a year old, from a version of the path with different steps, or edited by hand.
 
 ```source packages/core/src/index.ts PathEngine.fromState
-from: if (state.version !== 1)
-to: const clampIndex
+from: if (state.version !== 2)
+to: const index
 ```
 
-`fromState` takes the state and a map of definitions, since the state has only their ids. A path can list the sub-paths it opens, in `subPaths`, and `withSubPaths` adds those to the map, however deep they go. An unknown version is refused, and so is a path id that isn't found. An index that's out of range is moved inside it, so that a path that has lost a step still opens somewhere sensible.
+`fromState` takes the state and a map of definitions, since the state has only their ids. A path can list the sub-paths it opens, in `subPaths`, and `withSubPaths` adds those to the map, however deep they go. An unknown version is refused, and so is a path id that isn't found.
 
-The position is saved as a *number*. If you insert a step before it in a later version, people with saved progress will find themselves one step earlier than they were. Nothing can detect that, so when you change a path's shape, consider giving it a new id.
+In memory the position is a number. In a saved state it's the *id* of the step, because the number would point at another step as soon as someone added one in front of it. Finding the place again is a small function:
 
-Then the paths are rebuilt. The active one looks like this, and each one on the stack is done in the same way:
+```source packages/core/src/index.ts findSavedPosition
+```
+
+If the step has been removed, the user goes back, to the nearest step they had visited. Going back costs them a click on something they've already filled in. Going forward could take them past a step whose rules never ran. A step they never visited isn't a candidate, since it was probably skipped for a reason.
+
+What this can't do is notice a *new* step in front of the user. They stay where they were and never see it. The engine has no way to know whether that matters, so the guide tells workflow authors what to do about it.
+
+Then the paths are rebuilt, from the root upwards:
 
 ```source packages/core/src/index.ts PathEngine.fromState
-from: engine.activePath = {
+from: paths.push({
 to: engine._blockingError =
 ```
 
-The `??` fallbacks are for states saved by older versions, which didn't have those fields.
+The loop stops early if a step that had opened a sub-path is gone. Its `onSubPathComplete` went with it, so there would be nobody to take the result.
+
+The `??` fallbacks are for states written by hand or by a test, which may leave those fields out.
 
 Notice the status. A saved error comes back as `idle`. The user is on the same step with the same data, and if it was Next that failed, pressing it again does what "Try again" would have done.
 
@@ -52,7 +61,7 @@ No hooks run during a restore. `onEnter` already ran when the user arrived at th
 The last thing `fromState` does is choose the form again for any `StepChoice`:
 
 ```source packages/core/src/index.ts PathEngine.fromState
-from: for (const path of [...engine.pathStack
+from: for (const path of paths) engine
 to: return engine;
 ```
 

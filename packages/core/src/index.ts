@@ -37,9 +37,16 @@ export type FieldErrors = Record<string, string | undefined>;
 export type GuardResult = boolean | { allowed: boolean; reason?: string | null };
 
 export interface SerializedPathState {
-  version: 1;
+  version: 2;
   pathId: string;
-  currentStepIndex: number;
+  /** The step the user was on, by its `id`, so that it is found again if the path's steps have changed. */
+  currentStepId: string;
+  /**
+   * The steps before it that the user had visited, in the order of the path. If
+   * the step has since been removed, the user goes back to the last of these
+   * that is still there.
+   */
+  earlierStepIds: string[];
   data: PathData;
   visitedStepIds: string[];
   /**
@@ -59,7 +66,8 @@ export interface SerializedPathState {
   stepEnteredAt?: number;
   pathStack: Array<{
     pathId: string;
-    currentStepIndex: number;
+    currentStepId: string;
+    earlierStepIds: string[];
     data: PathData;
     visitedStepIds: string[];
     attemptedStepIds?: string[];
@@ -677,6 +685,9 @@ export interface PathEngineOptions<TData extends PathData = PathData> {
   hasPersistence?: boolean;
 }
 
+/** What a saved state holds for one path: the active one, or one waiting under it. */
+type SavedPath = SerializedPathState["pathStack"][number];
+
 interface ActivePath {
   /** See `PathSnapshot.runId`. A draft keeps its original's. */
   runId: number;
@@ -835,6 +846,11 @@ export class PathEngine<TData extends PathData = PathData> {
    * to match against the provided definitions, and the sub-paths they list in
    * `subPaths`, at any depth.
    *
+   * The steps of a path may have changed since. The user returns to the step
+   * they were on, wherever it is now. If it was removed, they return to the
+   * nearest step before it that they had visited, and a sub-path it had opened
+   * is closed, with a warning in the console.
+   *
    * @param state           The serialized state from `exportState()`.
    * @param pathDefinitions A map of path ID → definition. Must include the
    *                        root path, and any open sub-path that is not listed
@@ -848,84 +864,76 @@ export class PathEngine<TData extends PathData = PathData> {
     pathDefinitions: Record<string, PathDefinition>,
     options?: PathEngineOptions<TData>
   ): PathEngine<TData> {
-    if (state.version !== 1) {
+    if (state.version !== 2) {
       throw new Error(`Unsupported SerializedPathState version: ${state.version}`);
     }
 
     const engine = new PathEngine<TData>(options);
     const definitions = withSubPaths(pathDefinitions);
 
-    // Serialized state may be hand-edited, truncated, or written by a different
-    // version of the path definition. Keep every restored index inside the
-    // definition it points at so snapshot() never dereferences a missing step.
-    const clampIndex = (definition: PathDefinition, index: unknown): number => {
-      const last = definition.steps.length - 1;
-      const n = typeof index === "number" && Number.isInteger(index) ? index : 0;
-      return Math.min(Math.max(n, 0), Math.max(last, 0));
-    };
-
-    // Restore the path stack (sub-paths)
+    // From the root path up to the one the user was in.
     const stack = Array.isArray(state.pathStack) ? state.pathStack : [];
-    for (const stackItem of stack) {
-      const definition = definitions.get(stackItem.pathId);
+    const levels: SavedPath[] = [...stack, state];
+    const paths: ActivePath[] = [];
+    let atSavedStep = true;
+    for (const saved of levels) {
+      const definition = definitions.get(saved.pathId);
       if (!definition) {
         throw new Error(
-          `Cannot restore state: path definition "${stackItem.pathId}" not found. ` +
+          `Cannot restore state: path definition "${saved.pathId}" not found. ` +
             `Provide all path definitions that were active when state was exported.`
         );
       }
-      engine.pathStack.push({
+      const index = findSavedPosition(saved, definition);
+      atSavedStep = definition.steps[index]?.id === saved.currentStepId;
+      paths.push({
         runId: newRunId(),
         definition,
-        currentStepIndex: clampIndex(definition, stackItem.currentStepIndex),
-        data: { ...stackItem.data },
-        visitedStepIds: new Set(stackItem.visitedStepIds),
-        attemptedNextSteps: new Set(stackItem.attemptedStepIds ?? []),
-        resolvedSkips: new Set(stackItem.skippedStepIds ?? []),
-        subPathMeta: stackItem.subPathMeta ? { ...stackItem.subPathMeta } : undefined,
-        stepEntryData: stackItem.stepEntryData ? { ...stackItem.stepEntryData } : { ...stackItem.data },
-        stepEnteredAt: stackItem.stepEnteredAt ?? Date.now(),
+        currentStepIndex: index,
+        data: { ...saved.data },
+        visitedStepIds: new Set(saved.visitedStepIds),
+        attemptedNextSteps: new Set(saved.attemptedStepIds ?? []),
+        resolvedSkips: new Set(saved.skippedStepIds ?? []),
+        subPathMeta: saved.subPathMeta ? { ...saved.subPathMeta } : undefined,
+        // Both describe the step the user was on, so they are no use on another.
+        stepEntryData: { ...((atSavedStep && saved.stepEntryData) || saved.data) },
+        stepEnteredAt: (atSavedStep && saved.stepEnteredAt) || Date.now(),
       });
+      // The step that opened the next path is gone, and with it the hook that
+      // was to take its result, so the paths above this one are not reopened.
+      if (!atSavedStep) break;
     }
-
-    // Restore the active path
-    const activeDefinition = definitions.get(state.pathId);
-    if (!activeDefinition) {
-      throw new Error(`Cannot restore state: active path definition "${state.pathId}" not found.`);
+    const closed = levels[paths.length];
+    if (closed) {
+      console.warn(
+        `[pathwrite] The sub-path "${closed.pathId}" could not be reopened, and what was entered in it is lost: ` +
+          `"${levels[paths.length - 1].pathId}" no longer has the step "${levels[paths.length - 1].currentStepId}" that opened it.`
+      );
     }
-
-    engine.activePath = {
-      runId: newRunId(),
-      definition: activeDefinition,
-      currentStepIndex: clampIndex(activeDefinition, state.currentStepIndex),
-      data: { ...state.data },
-      visitedStepIds: new Set(state.visitedStepIds),
-      attemptedNextSteps: new Set(state.attemptedStepIds ?? []),
-      resolvedSkips: new Set(state.skippedStepIds ?? []),
-      stepEntryData: state.stepEntryData ? { ...state.stepEntryData } : { ...state.data },
-      stepEnteredAt: state.stepEnteredAt ?? Date.now(),
-    };
+    engine.activePath = paths[paths.length - 1];
+    engine.pathStack.push(...paths.slice(0, -1));
 
     // exportState() writes committed state only, so a navigation in flight is
     // never exported. "error" restores as idle: the failed navigation that
     // retry() would re-issue is not serialized, so there is nothing to retry.
     engine._status = state._status === "completed" ? "completed" : "idle";
     engine._hasValidated = state.hasValidated === true;
-    engine._blockingError = typeof state.blockingError === "string" ? state.blockingError : null;
+    engine._blockingError =
+      atSavedStep && typeof state.blockingError === "string" ? state.blockingError : null;
 
     // restart() needs the root definition and its initial data, exactly as
     // start() records them. The root is the bottom of the stack when sub-paths
     // are active, otherwise the active path itself.
     // The stored definitions are untyped; the caller's type argument says
     // what the root path's data really is.
-    engine._rootPath = (engine.pathStack[0]?.definition ?? activeDefinition) as PathDefinition<TData>;
+    engine._rootPath = paths[0].definition as PathDefinition<TData>;
     engine._rootInitialData = (state.initialData ? { ...state.initialData } : {}) as Partial<TData>;
 
     // The chosen form of a StepChoice is not serialized, so choose it again
     // from the saved data. Tolerant: `select` may depend on something that has
     // not loaded yet, and that must not make good saved state unusable. A
     // choice that fails here is made when it is next needed.
-    for (const path of [...engine.pathStack, engine.activePath]) engine.getEffectiveStep(path);
+    for (const path of paths) engine.getEffectiveStep(path);
 
     return engine;
   }
@@ -1391,9 +1399,9 @@ export class PathEngine<TData extends PathData = PathData> {
     const active = this.activePath;
 
     return {
-      version: 1,
+      version: 2,
       pathId: active.definition.id,
-      currentStepIndex: active.currentStepIndex,
+      ...savedPosition(active),
       data: { ...active.data },
       visitedStepIds: Array.from(active.visitedStepIds),
       attemptedStepIds: Array.from(active.attemptedNextSteps),
@@ -1402,7 +1410,7 @@ export class PathEngine<TData extends PathData = PathData> {
       stepEnteredAt: active.stepEnteredAt,
       pathStack: this.pathStack.map((p) => ({
         pathId: p.definition.id,
-        currentStepIndex: p.currentStepIndex,
+        ...savedPosition(p),
         data: { ...p.data },
         visitedStepIds: Array.from(p.visitedStepIds),
         attemptedStepIds: Array.from(p.attemptedNextSteps),
@@ -2260,6 +2268,37 @@ function sameNestedData(a: unknown, b: unknown): boolean {
   if (!isNestedState(a) || !isNestedState(b)) return false;
   if (a.serializedState.pathStack.length > 0 || b.serializedState.pathStack.length > 0) return false;
   return sameValues(a.data, b.data);
+}
+
+/** Where the user is in `path`, by step ids. See `SerializedPathState`. */
+function savedPosition({ definition, currentStepIndex, visitedStepIds }: ActivePath) {
+  const ids = definition.steps.map((step) => step.id);
+  return {
+    currentStepId: ids[currentStepIndex],
+    earlierStepIds: ids.slice(0, currentStepIndex).filter((id) => visitedStepIds.has(id)),
+  };
+}
+
+/**
+ * The index in `definition` of the step the user was on when `saved` was
+ * written. The steps may have changed since. If that step is gone, it is the
+ * nearest one before it that the user had visited: going back repeats a step,
+ * and going forward could miss one. If none of those is left either, it is the
+ * first step that was not skipped.
+ */
+function findSavedPosition(saved: SavedPath, definition: PathDefinition): number {
+  const earlier = Array.isArray(saved.earlierStepIds) ? saved.earlierStepIds : [];
+  const indexOf = (id: string) => definition.steps.findIndex((step) => step.id === id);
+  const last = [...earlier, saved.currentStepId]
+    .map(indexOf)
+    .filter((index) => index >= 0)
+    .pop();
+  if (last !== undefined) return last;
+  const skipped = new Set(saved.skippedStepIds ?? []);
+  return Math.max(
+    definition.steps.findIndex((step) => !skipped.has(step.id)),
+    0
+  );
 }
 
 // ---------------------------------------------------------------------------

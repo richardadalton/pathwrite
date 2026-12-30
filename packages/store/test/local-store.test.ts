@@ -10,9 +10,10 @@ import { persistence, restoreOrStart } from "../src/index";
 // ---------------------------------------------------------------------------
 
 const mockState: SerializedPathState = {
-  version: 1,
+  version: 2,
   pathId: "test-path",
-  currentStepIndex: 1,
+  currentStepId: "step2",
+  earlierStepIds: ["step1"],
   data: { name: "Alice", email: "alice@example.com" },
   visitedStepIds: ["step1", "step2"],
   pathStack: [],
@@ -96,10 +97,10 @@ describe("LocalStorageStore — core operations", () => {
   it("overwrites an existing entry on a second save", async () => {
     const store = new LocalStorageStore();
     await store.save("user:3", mockState);
-    const updated: SerializedPathState = { ...mockState, currentStepIndex: 2, data: { name: "Bob" } };
+    const updated: SerializedPathState = { ...mockState, currentStepId: "step3", data: { name: "Bob" } };
     await store.save("user:3", updated);
     const loaded = await store.load("user:3");
-    expect(loaded?.currentStepIndex).toBe(2);
+    expect(loaded?.currentStepId).toBe("step3");
     expect(loaded?.data.name).toBe("Bob");
   });
 
@@ -288,7 +289,7 @@ describe("LocalStorageStore — integration with persistence and restoreOrStart"
     await vi.runAllTimersAsync();
     const loaded = await store.load("w");
     expect(loaded).not.toBeNull();
-    expect(loaded?.currentStepIndex).toBe(1);
+    expect(loaded?.currentStepId).toBe("step2");
   });
 
   it("persistence deletes from LocalStorageStore on completion", async () => {
@@ -316,9 +317,10 @@ describe("LocalStorageStore — integration with persistence and restoreOrStart"
   it("restoreOrStart — restores from LocalStorageStore when state exists", async () => {
     const store = new LocalStorageStore();
     const savedState: SerializedPathState = {
-      version: 1,
+      version: 2,
       pathId: "simple",
-      currentStepIndex: 1,
+      currentStepId: "step2",
+      earlierStepIds: ["step1"],
       data: { name: "Restored" },
       visitedStepIds: ["step1", "step2"],
       pathStack: [],

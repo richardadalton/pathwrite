@@ -448,7 +448,7 @@ describe("PathShell (Angular) — restoreKey remount fidelity", () => {
     expect(el.querySelector(".inner-b")).not.toBeNull();
     expect(Object.keys(stored()).sort()).toEqual(["data", "serializedState"]);
     expect(stored().data).toEqual({ city: "Fresh" });
-    expect(stored().serializedState.currentStepIndex).toBe(1);
+    expect(stored().serializedState.currentStepId).toBe("inner-b");
     expect(outerSnapshot()?.isDirty).toBe(false);
   });
 

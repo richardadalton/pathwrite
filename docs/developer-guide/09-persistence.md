@@ -113,9 +113,10 @@ The `SerializedPathState` that flows through these methods looks like this:
 
 ```typescript
 interface SerializedPathState {
-  version: 1;
+  version: 2;
   pathId: string;
-  currentStepIndex: number;
+  currentStepId: string;
+  earlierStepIds: string[];     // visited steps before it — where to go if it is removed
   data: PathData;               // all accumulated field values
   visitedStepIds: string[];
   attemptedStepIds?: string[];  // steps where Next was pressed — restores hasAttemptedNext
@@ -124,7 +125,8 @@ interface SerializedPathState {
   stepEnteredAt?: number;
   pathStack: Array<{            // sub-path stack, populated when sub-paths are in use
     pathId: string;
-    currentStepIndex: number;
+    currentStepId: string;
+    earlierStepIds: string[];
     data: PathData;
     visitedStepIds: string[];
     attemptedStepIds?: string[];
@@ -140,7 +142,7 @@ interface SerializedPathState {
 }
 ```
 
-Every field after `visitedStepIds` is optional on load, so state saved by an older version still restores; the engine falls back to sensible defaults for anything missing.
+A field marked `?` may be missing on load; the engine falls back to a sensible default for it.
 
 It is plain JSON with no functions, no class instances, and no Pathwrite-specific encoding. A backend that stores and returns this object verbatim requires no Pathwrite knowledge at all.
 
@@ -281,6 +283,35 @@ Internally, `restoreOrStart` calls `store.load(key)`. When a saved state is foun
 If the path uses sub-paths, list them in its [`subPaths`](06-sub-paths.md#listing-a-paths-sub-paths), so that a draft saved with one open can be restored. A sub-path that is not listed can be passed in the `pathDefinitions` option instead, as `{ [subPath.id]: subPath }`.
 
 If an open sub-path cannot be found, because it was never listed or a later release renamed or removed it, the user goes back to the step that opened it. They lose what they had entered in the sub-path, and nothing else. `restored` is still `true`, `onRestoreError` is not called, and a console warning names the sub-path.
+
+### When the workflow has changed
+
+A draft can stay open for months, and the workflow may change in the meantime. The draft remembers its step by `id`, so the user returns to the step they were on, wherever it is now:
+
+| What changed | Where the draft opens |
+|---|---|
+| Steps were added, removed or moved | The step the user was on |
+| The step they were on was removed | The nearest step before it that they had visited |
+| None of those is left either | The first step that was not skipped for them |
+
+All their answers are kept, including those from a removed step. If the removed step had a sub-path open, the sub-path is closed and what was entered in it is lost, with a warning in the console. A step with a new `id` is a new step, so renaming one counts as removing it.
+
+**A step added before the user's place is not shown to them.** Pathwrite cannot tell whether it matters, so if it does, choose one of these:
+
+- **Ask for it at the end.** Give the last step a `canMoveNext` that checks for the new answer, with a `reason` that says which step to go back to.
+- **Let open drafts finish on the old workflow.** Give the changed path a new `id`, and pass the old one in `pathDefinitions` for as long as drafts of it are open:
+
+```typescript
+const { engine } = await restoreOrStart({
+  store,
+  key,
+  path: onboardingPathV2, // new drafts
+  pathDefinitions: { [onboardingPath.id]: onboardingPath }, // drafts already open
+  observers: [persistence({ store, key })],
+});
+```
+
+Do not change the `id` without passing the old definition: a draft whose path cannot be found is deleted, as the next section explains.
 
 ### When the saved state cannot be loaded
 
