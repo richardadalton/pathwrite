@@ -22,6 +22,17 @@ it("starts on the first step", async () => {
 
 No browser. No mounting. No `renderHook`, no `TestBed`, no `mount()`. The engine is the thing you care about — test it directly. The React adapter, the Vue composable, the Angular facade — those are wrappers around the same engine, and you do not need to involve them unless you specifically want to test the adapter layer.
 
+You also need no test helpers. Everything a test asks is already on the engine:
+
+| To test | Use |
+|---|---|
+| Which steps are visited | `next()`, then `snapshot().stepId` and `snapshot().steps` |
+| One step's validation | `goToStep()`, then `snapshot().fieldErrors` or `fieldWarnings` |
+| A refusal | `next()`, then `snapshot().blockingError` |
+| Which form a `StepChoice` picked | `snapshot().formId` |
+| A sub-path | `startSubPath()`, then `snapshot().data` |
+| A failure and its retry | `snapshot().status`, then `retry()` |
+
 The contrast is most visible when a test suite has no imports from `@testing-library`, `@angular/core/testing`, or any Svelte test utility. A workflow test file imports `PathEngine`, your path factory, and `vitest`. That is all.
 
 ---
@@ -110,31 +121,24 @@ it("clears errors once fields are populated", async () => {
 });
 ```
 
-When using the factory pattern from Chapter 10, you can also test `fieldErrors` in complete isolation — without starting an engine at all. Since `fieldErrors` is just a function on the step definition, you can call it directly:
+For a step further along, go straight to it with `goToStep()`, which checks no guards and no validation on the way. This uses the workflow from Chapter 10:
 
 ```ts
-const path = createOnboardingPath(fast);
-const usernameStep = path.steps[0] as PathStep<OnboardingData>;
+it("requires card details on the billing step", async () => {
+  const engine = new PathEngine<OnboardingData>();
+  await engine.start(createOnboardingPath(fast), { ...INITIAL_DATA, planId: "pro" });
+  await engine.goToStep("billing");
 
-// fieldErrors only destructures `data`; the other context fields can be omitted
-function errs(partial: Partial<OnboardingData>) {
-  return usernameStep.fieldErrors!({ data: { ...INITIAL_DATA, ...partial } } as any);
-}
+  expect(engine.snapshot()!.fieldErrors.cardNumber).toBe("Card number is required.");
 
-it("requires a username", () => {
-  expect(errs({ username: "" }).username).toBeTruthy();
-});
-
-it("rejects usernames shorter than 3 characters", () => {
-  expect(errs({ username: "ab" }).username).toBeTruthy();
-});
-
-it("accepts a valid username", () => {
-  expect(errs({ username: "alice" }).username).toBeUndefined();
+  await engine.setData("cardNumber", "4242424242424242");
+  expect(engine.snapshot()!.fieldErrors.cardNumber).toBeUndefined();
 });
 ```
 
-The `as any` cast is intentional and contained. `fieldErrors` only uses `data`; the rest of the context object (`stepId`, `pathId`, `isFirstEntry`) is irrelevant to the test. This pattern is considerably faster than spinning up an engine for pure validation logic.
+Don't call `path.steps[2].fieldErrors(...)` yourself. You would have to invent the context the engine passes, cast it to get past the compiler, and find the step by its position, which changes when a step is added.
+
+`goToStep()` doesn't evaluate `shouldSkip` either, so use it to reach a step's rules, not to test whether the step is visited.
 
 ---
 
@@ -178,7 +182,7 @@ it("allows forward navigation when the cart has items", async () => {
 Async guards work identically. The engine awaits the promise before deciding whether to advance. The test just awaits `next()` and asserts on the result.
 
 ```ts
-it("eligibility guard blocks when years < 2", async () => {
+it("username guard allows an available username", async () => {
   const engine = new PathEngine();
   await engine.start(createOnboardingPath(fast), {
     ...INITIAL_DATA,
@@ -191,7 +195,7 @@ it("eligibility guard blocks when years < 2", async () => {
   expect(engine.snapshot()?.stepId).toBe("plan");
 });
 
-it("eligibility guard blocks a taken username", async () => {
+it("username guard blocks a taken username", async () => {
   const engine = new PathEngine();
   await engine.start(createOnboardingPath(fast), {
     ...INITIAL_DATA,
@@ -253,6 +257,21 @@ it("includes billing for paid plan users", async () => {
 ```
 
 The skipped step's ID never appears in `snapshot.stepId`. That is the invariant to assert: not that the step was skipped in some internal sense, but that navigation jumped over it.
+
+To check a whole route at once, go to the last step and read `snapshot().steps`. Skipped steps are not in it:
+
+```ts
+it("a free plan goes straight to confirmation", async () => {
+  const engine = new PathEngine();
+  await engine.start(subscriptionPath, { planId: "free" });
+  await engine.next();
+
+  expect(engine.snapshot()!.stepId).toBe("confirmation");
+  expect(engine.snapshot()!.steps.map((s) => s.id)).toEqual(["plan", "confirmation"]);
+});
+```
+
+Assert on `stepId` as well. The engine decides whether to skip a step when it gets there, so until the last step `steps` still lists later steps that may turn out to be skipped, and it lists any you jumped over with `goToStep()`.
 
 For async `shouldSkip`, the pattern is identical — just await `next()`:
 
@@ -460,17 +479,17 @@ describe("FastMockServices — requiresBillingDetails", () => {
 
 ### Validation rule properties
 
-`fieldErrors` is a pure function. Property-test it with a synchronous predicate:
+Start an engine with each generated value and read the errors from the snapshot:
 
 ```ts
 describe("createOnboardingPath — username fieldErrors", () => {
-  const step = createOnboardingPath(fast).steps[0] as PathStep<OnboardingData>;
+  it("error present iff username is empty or shorter than 3 chars", async () => {
+    await fc.assert(fc.asyncProperty(arbUsername, async (username) => {
+      const engine = new PathEngine<OnboardingData>();
+      await engine.start(createOnboardingPath(fast), { ...INITIAL_DATA, username });
 
-  it("error present iff username is empty or shorter than 3 chars", () => {
-    fc.assert(fc.property(arbUsername, (username) => {
-      const errors = step.fieldErrors!({ data: { ...INITIAL_DATA, username } } as any);
-      const shouldError = !username.trim() || username.trim().length < 3;
-      expect(!!errors.username).toBe(shouldError);
+      const shouldError = !username.trim() || username.length < 3;
+      expect(!!engine.snapshot()!.fieldErrors.username).toBe(shouldError);
     }));
   });
 });
@@ -508,39 +527,32 @@ describe("createOnboardingPath — billing routing", () => {
 });
 ```
 
-### Determinism properties
+### Whole-route properties
 
-A well-written workflow is deterministic: the same inputs always produce the same step sequence. Property-test this by running the engine twice with identical data and comparing the visited step IDs:
+A well-written workflow is deterministic: the answers alone decide the route. State the route you expect for each kind of answer, and check it for every other value the user might enter:
 
 ```ts
-it("the same inputs always visit the same steps", async () => {
+it("only the plan decides the route", async () => {
   const arbValidData = fc.record({
     username: fc.string({ minLength: 3, maxLength: 20 })
-      .filter(s => s !== "admin" && s.trim().length >= 3),
+      .filter(s => s.toLowerCase() !== "admin" && s.trim().length > 0),
     planId: fc.constantFrom(...KNOWN_PLANS),
     cardNumber: fc.constant("4242424242424242"),
     cardExpiry:  fc.constant("12/28"),
   });
 
   await fc.assert(fc.asyncProperty(arbValidData, async (data) => {
-    async function run() {
-      const engine = new PathEngine();
-      await engine.start(createOnboardingPath(fast), data);
-      const visited: string[] = [];
-      while (engine.snapshot()) {
-        const before = engine.snapshot()!;
-        visited.push(before.stepId);
-        if (before.status === "completed") break;
-        await engine.next();
-        const after = engine.snapshot();
-        // next() on a blocked step leaves it where it was
-        if (after && after.status !== "completed" && after.stepId === before.stepId) break;
-      }
-      return visited;
-    }
+    const route = data.planId === "free"
+      ? ["username", "plan", "confirm"]
+      : ["username", "plan", "billing", "confirm"];
 
-    const [first, second] = await Promise.all([run(), run()]);
-    expect(first).toEqual(second);
+    const engine = new PathEngine();
+    await engine.start(createOnboardingPath(fast), data);
+    for (const stepId of route) {
+      expect(engine.snapshot()!.stepId).toBe(stepId);
+      await engine.next();
+    }
+    expect(engine.snapshot()!.status).toBe("completed");
   }));
 });
 ```

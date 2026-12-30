@@ -1,77 +1,74 @@
 import { describe, it, expect } from "vitest";
 import fc from "fast-check";
 import { PathEngine } from "@daltonr/pathwrite-core";
-import type { PathStep, StepChoice } from "@daltonr/pathwrite-core";
 
 // Demo path definitions live in apps/. All adapter imports there are type-only
 // (import type ...) so they are stripped at runtime and cause no resolution issue.
-import { subscriptionPath } from "../../react-demos/demo-react-skip/src/subscription";
-import { onboardingPath } from "../../react-demos/demo-react-wizard/src/onboarding";
+import {
+  subscriptionPath,
+  INITIAL_DATA as SUBSCRIPTION_INITIAL,
+  type SubscriptionData,
+} from "../../react-demos/demo-react-skip/src/subscription";
+import { onboardingPath, type OnboardingData } from "../../react-demos/demo-react-wizard/src/onboarding";
 import {
   addressPath,
   INITIAL_DATA as ADDRESS_INITIAL,
+  type AddressData,
 } from "../../react-demos/demo-react-stepchoice/src/address-path";
-import { mainPath as skipPath } from "../../react-native-demos/demo-rn-showcase/src/features/demo-path";
+import {
+  mainPath as skipPath,
+  INITIAL_DATA as SKIP_INITIAL,
+  type DemoData,
+} from "../../react-native-demos/demo-rn-showcase/src/features/demo-path";
 import { getQuizScore, INITIAL_DATA as COURSE_INITIAL } from "../../vue-demos/demo-vue-course/src/course";
 import { TOPIC_IDS, TOPICS } from "../../vue-demos/demo-vue-course/src/topics";
-import { contactFormPath } from "../../react-demos/demo-react-form/src/path";
+import { contactFormPath, type ContactData } from "../../react-demos/demo-react-form/src/path";
 import { approvalWorkflowPath } from "../../react-demos/demo-react-subwizard/src/approval";
-
-// ---------------------------------------------------------------------------
-// Helper
-// ---------------------------------------------------------------------------
-
-/**
- * Drive a path forward with the provided data until either the path completes
- * or a step blocks (next() leaves it where it was). Returns every stepId
- * visited in order.
- */
-async function traversePath(
-  path: Parameters<PathEngine["start"]>[0],
-  data: Record<string, unknown>
-): Promise<string[]> {
-  const engine = new PathEngine();
-  await engine.start(path as any, data);
-  const visited: string[] = [];
-  let guard = 0;
-  while (engine.snapshot() && guard++ < 50) {
-    const before = engine.snapshot()!;
-    visited.push(before.stepId);
-    if (before.status === "completed") break;
-    await engine.next();
-    const after = engine.snapshot();
-    if (after && after.status !== "completed" && after.stepId === before.stepId) break; // blocked
-  }
-  return visited;
-}
+import type { DocumentData } from "../../react-demos/demo-react-subwizard/src/types";
 
 // ---------------------------------------------------------------------------
 // subscriptionPath — skip conditions
 // ---------------------------------------------------------------------------
 
 describe("workflow demo — subscriptionPath skip conditions", () => {
-  const paymentStep = subscriptionPath.steps.find((s) => s.id === "payment")! as PathStep<any>;
-  const billingStep = subscriptionPath.steps.find((s) => s.id === "billing-address")! as PathStep<any>;
+  // Complete data, so that only the skip conditions decide where Next goes.
+  const complete = {
+    ...SUBSCRIPTION_INITIAL,
+    shippingName: "x",
+    shippingAddress: "x",
+    shippingCity: "x",
+    shippingPostcode: "x",
+    cardNumber: "x",
+    cardExpiry: "x",
+    cardCvc: "x",
+  };
+  // Any string at all reaches the skip conditions, not only the two real plans.
+  const arbPlan = fc.oneof(fc.constant("free"), fc.constant("paid"), fc.string()) as fc.Arbitrary<
+    SubscriptionData["plan"]
+  >;
 
-  it("payment.shouldSkip is true ↔ plan === 'free', for any plan value", async () => {
+  it("payment is skipped ↔ plan === 'free', for any plan value", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.oneof(fc.constant("free"), fc.constant("paid"), fc.string()), async (plan) => {
-        const result = paymentStep.shouldSkip!({ data: { plan } } as any);
-        expect(result).toBe(plan === "free");
+      fc.asyncProperty(arbPlan, async (plan) => {
+        const engine = new PathEngine<SubscriptionData>();
+        await engine.start(subscriptionPath, { ...complete, plan });
+        await engine.goToStep("shipping-address");
+        await engine.next();
+        expect(engine.snapshot()!.stepId).toBe(plan === "free" ? "review" : "payment");
       })
     );
   });
 
-  it("billing-address.shouldSkip ↔ plan === 'free' || billingSameAsShipping, for any inputs", async () => {
+  it("billing-address is skipped ↔ plan === 'free' || billingSameAsShipping, for any inputs", async () => {
     await fc.assert(
-      fc.asyncProperty(
-        fc.oneof(fc.constant("free"), fc.constant("paid"), fc.string()),
-        fc.boolean(),
-        async (plan, billingSameAsShipping) => {
-          const result = billingStep.shouldSkip!({ data: { plan, billingSameAsShipping } } as any);
-          expect(result).toBe(plan === "free" || billingSameAsShipping === true);
-        }
-      )
+      fc.asyncProperty(arbPlan, fc.boolean(), async (plan, billingSameAsShipping) => {
+        const engine = new PathEngine<SubscriptionData>();
+        await engine.start(subscriptionPath, { ...complete, plan, billingSameAsShipping });
+        await engine.goToStep("payment");
+        await engine.next();
+        const skipped = plan === "free" || billingSameAsShipping;
+        expect(engine.snapshot()!.stepId).toBe(skipped ? "review" : "billing-address");
+      })
     );
   });
 
@@ -105,10 +102,17 @@ describe("workflow demo — subscriptionPath skip conditions", () => {
 
     await fc.assert(
       fc.asyncProperty(arbFreeData, async (data) => {
-        const visited = await traversePath(subscriptionPath, data);
-        expect(visited).not.toContain("payment");
-        expect(visited).not.toContain("billing-address");
-        expect(visited).toContain("review");
+        const engine = new PathEngine<SubscriptionData>();
+        await engine.start(subscriptionPath, data);
+        await engine.next();
+        await engine.next();
+        expect(engine.snapshot()!.stepId).toBe("review");
+        // On the last step, `steps` is the route taken: skipped steps are not in it.
+        expect(engine.snapshot()!.steps.map((s) => s.id)).toEqual([
+          "select-plan",
+          "shipping-address",
+          "review",
+        ]);
       })
     );
   });
@@ -132,9 +136,15 @@ describe("workflow demo — subscriptionPath skip conditions", () => {
 
     await fc.assert(
       fc.asyncProperty(arbPaidNonSameData, async (data) => {
-        const visited = await traversePath(subscriptionPath, data);
-        expect(visited).toContain("payment");
-        expect(visited).toContain("billing-address");
+        const engine = new PathEngine<SubscriptionData>();
+        await engine.start(subscriptionPath, data);
+        await engine.next();
+        await engine.next();
+        expect(engine.snapshot()!.stepId).toBe("payment");
+        await engine.next();
+        expect(engine.snapshot()!.stepId).toBe("billing-address");
+        await engine.next();
+        expect(engine.snapshot()!.stepId).toBe("review");
       })
     );
   });
@@ -145,38 +155,23 @@ describe("workflow demo — subscriptionPath skip conditions", () => {
 // ---------------------------------------------------------------------------
 
 describe("workflow demo — onboardingPath guard consistency", () => {
-  it("about-you: canMoveNext and fieldErrors never disagree (no silent block, no unguarded proceed)", async () => {
-    const step = onboardingPath.steps.find((s) => s.id === "about-you")! as PathStep<any>;
-
+  it("about-you: Next and fieldErrors never disagree (no silent block, no unguarded proceed)", async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.record({
           jobTitle: fc.string({ maxLength: 50 }),
           experience: fc.oneof(fc.constant(""), fc.string({ minLength: 1, maxLength: 20 })),
         }),
-        async ({ jobTitle, experience }) => {
-          const ctx = {
-            data: {
-              firstName: "x",
-              lastName: "x",
-              email: "x@x.x",
-              jobTitle,
-              experience,
-              company: "",
-              theme: "system",
-              notifications: true,
-            },
-          } as any;
+        async (answers) => {
+          const engine = new PathEngine<OnboardingData>();
+          await engine.start(onboardingPath, answers);
+          await engine.goToStep("about-you");
+          const hasError = Object.keys(engine.snapshot()!.fieldErrors).length > 0;
 
-          const errors = step.fieldErrors!(ctx);
-          const hasError = !!(errors.jobTitle || errors.experience);
-          // When canMoveNext is absent, the engine treats the step as blocked
-          // whenever fieldErrors has any truthy entry. Verify they agree.
-          const canMove = step.canMoveNext ? step.canMoveNext(ctx) : Object.values(errors).every((v) => !v);
-
-          // If canMoveNext and fieldErrors disagree, the wizard either shows no
-          // error message when blocked, or allows proceeding despite errors.
-          expect(canMove).toBe(!hasError);
+          // If they disagree, the wizard either shows no error message when
+          // blocked, or allows proceeding despite errors.
+          await engine.next();
+          expect(engine.snapshot()!.stepId).toBe(hasError ? "about-you" : "preferences");
         }
       )
     );
@@ -188,27 +183,13 @@ describe("workflow demo — onboardingPath guard consistency", () => {
 // ---------------------------------------------------------------------------
 
 describe("workflow demo — addressPath StepChoice routing", () => {
-  const addressStep = addressPath.steps.find((s) => s.id === "address")! as StepChoice<any>;
-  const validStepIds = addressStep.steps!.map((s) => s.id);
-
-  it("select always returns a valid child step ID for any country string", async () => {
+  it("chooses 'address-us' only for country === 'US'; every other string gets 'address-ie'", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.string(), async (country) => {
-        const selected = addressStep.select!({ data: { ...ADDRESS_INITIAL, country } } as any);
-        expect(validStepIds).toContain(selected);
-      })
-    );
-  });
-
-  it("select returns 'address-us' only for country === 'US'; everything else routes to 'address-ie'", async () => {
-    await fc.assert(
-      fc.asyncProperty(fc.string(), async (country) => {
-        const selected = addressStep.select!({ data: { ...ADDRESS_INITIAL, country } } as any);
-        if (country === "US") {
-          expect(selected).toBe("address-us");
-        } else {
-          expect(selected).toBe("address-ie");
-        }
+      fc.asyncProperty(fc.oneof(fc.constant("US"), fc.string()), async (country) => {
+        const engine = new PathEngine<AddressData>();
+        await engine.start(addressPath, { ...ADDRESS_INITIAL, country });
+        await engine.goToStep("address");
+        expect(engine.snapshot()!.formId).toBe(country === "US" ? "address-us" : "address-ie");
       })
     );
   });
@@ -219,15 +200,12 @@ describe("workflow demo — addressPath StepChoice routing", () => {
 // ---------------------------------------------------------------------------
 
 describe("workflow demo — skipPath shouldSkip", () => {
-  const optionalStep = skipPath.steps.find((s) => s.id === "optional")! as PathStep<any>;
-
-  it("optional.shouldSkip ↔ skipOptional for any boolean value", async () => {
-    await fc.assert(
-      fc.asyncProperty(fc.boolean(), async (skipOptional) => {
-        const result = optionalStep.shouldSkip!({ data: { name: "test", skipNext: skipOptional } } as any);
-        expect(result).toBe(skipOptional);
-      })
-    );
+  it.each([true, false])("optional is skipped ↔ skipNext (%s)", async (skipNext) => {
+    const engine = new PathEngine<DemoData>();
+    await engine.start(skipPath, { ...SKIP_INITIAL, skipNext });
+    await engine.goToStep("skip-toggle");
+    await engine.next();
+    expect(engine.snapshot()!.stepId).toBe(skipNext ? "subwizard-intro" : "optional");
   });
 });
 
@@ -306,7 +284,6 @@ describe("workflow demo — coursePath quiz scoring", () => {
 // ---------------------------------------------------------------------------
 
 describe("workflow demo — contactFormPath field warnings", () => {
-  const step = contactFormPath.steps[0] as PathStep<any>;
   const validBase = { name: "Test", subject: "support", message: "x".repeat(10) };
 
   it("gmail typo detector fires for all four known misspellings", async () => {
@@ -317,8 +294,9 @@ describe("workflow demo — contactFormPath field warnings", () => {
         fc.string({ minLength: 2, maxLength: 10 }).filter((s) => /^[a-z0-9]+$/i.test(s)),
         async (misspelling, localPart, tld) => {
           const email = `${localPart}@${misspelling}.${tld}`;
-          const warnings = step.fieldWarnings!({ data: { ...validBase, email } } as any);
-          expect(warnings.email).toBeTruthy();
+          const engine = new PathEngine<ContactData>();
+          await engine.start(contactFormPath, { ...validBase, email });
+          expect(engine.snapshot()!.fieldWarnings.email).toBeTruthy();
         }
       )
     );
@@ -330,8 +308,9 @@ describe("workflow demo — contactFormPath field warnings", () => {
         fc.string({ minLength: 1, maxLength: 30 }).filter((s) => /^[a-z0-9.+_-]+$/i.test(s)),
         async (localPart) => {
           const email = `${localPart}@gmail.com`;
-          const warnings = step.fieldWarnings!({ data: { ...validBase, email } } as any);
-          expect(warnings.email).toBeUndefined();
+          const engine = new PathEngine<ContactData>();
+          await engine.start(contactFormPath, { ...validBase, email });
+          expect(engine.snapshot()!.fieldWarnings.email).toBeUndefined();
         }
       )
     );
@@ -343,8 +322,6 @@ describe("workflow demo — contactFormPath field warnings", () => {
 // ---------------------------------------------------------------------------
 
 describe("workflow demo — approvalWorkflowPath approval gate", () => {
-  const reviewStep = approvalWorkflowPath.steps.find((s) => s.id === "approval-review")! as PathStep<any>;
-
   it("approval-review is blocked while any selected approver has no decision", async () => {
     const arbApprovers = fc.uniqueArray(fc.constantFrom("alice", "bob", "carol", "dave", "eve"), {
       minLength: 1,
@@ -364,7 +341,10 @@ describe("workflow demo — approvalWorkflowPath approval gate", () => {
           approvers: selectedApprovers,
           approvalResults: results,
         };
-        const errors = reviewStep.fieldErrors!({ data } as any);
+        const engine = new PathEngine<DocumentData>();
+        await engine.start(approvalWorkflowPath, data);
+        await engine.goToStep("approval-review");
+        const errors = engine.snapshot()!.fieldErrors;
         const pending = selectedApprovers.filter((id) => !results[id]);
 
         if (pending.length > 0) {

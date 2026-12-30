@@ -18,8 +18,6 @@ export const contactFormPath: PathDefinition<ContactData> = {
     {
       id: "contact",
       title: "Contact Us",
-      onEnter: ({ isFirstEntry }) =>
-        isFirstEntry ? { name: "", email: "", subject: "", message: "" } : undefined,
       fieldErrors: ({ data }) => {
         const m: FieldErrors = {};
         if (!data.name?.trim()) m.name = "Required.";
