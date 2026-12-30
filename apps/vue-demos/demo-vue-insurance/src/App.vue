@@ -15,7 +15,7 @@ function describedSteps(path: PathDefinition): string[] {
   return path.steps
     .flatMap((step) => ("select" in step ? step.steps : [step]))
     .flatMap((step) => {
-      const { fields, subPaths = {} } = (step.meta ?? {}) as StepDescription;
+      const { fields, subPaths = {} }: StepDescription = step.meta ?? {};
       const inner = Object.values(subPaths).flatMap((subPath) => describedSteps(subPath.path));
       return fields ? [`${path.id}:${step.id}`, ...inner] : inner;
     });

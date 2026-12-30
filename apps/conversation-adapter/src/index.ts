@@ -90,7 +90,7 @@ function current(engine: PathEngine): PathSnapshot {
 }
 
 function guideTo(snapshot: PathSnapshot, { steps = {} }: ConversationOptions): StepGuide {
-  const described = (snapshot.stepMeta ?? {}) as StepGuide;
+  const described: StepGuide = snapshot.stepMeta ?? {};
   return { ...described, ...steps[`${snapshot.pathId}:${snapshot.formId ?? snapshot.stepId}`] };
 }
 
