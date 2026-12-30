@@ -110,7 +110,7 @@ It also returns `showErrors`, an accessor: whether to show field errors now. It 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `path` | `PathDefinition` | required | The path to run. |
-| `steps` | `Record<string, (snapshot: PathSnapshot) => JSX.Element>` | — | Step render functions keyed `"pathId:stepId"` (for a `StepChoice`, the selected inner step's id). Each function is called once when its step becomes current and the component it returns is kept across engine events until the step changes, so inputs keep focus and local state. The `snapshot` argument is live — its properties read the current snapshot reactively. |
+| `steps` | `Record<string, () => JSX.Element>` | — | Step render functions keyed `"pathId:stepId"` (for a `StepChoice`, the selected inner step's id). Each function is called once when its step becomes current and the component it returns is kept across engine events until the step changes, so inputs keep focus and local state. The function takes no arguments: the step reads the current snapshot with `usePathContext().snapshot()`. |
 | `engine` | `PathEngine` | — | An externally-managed engine (e.g. from `restoreOrStart()` for persistence). Mutually exclusive with managing the engine internally. May be provided after mount (e.g. once an async `restoreOrStart()` resolves): the shell adopts it, re-subscribing and re-seeding from the new engine. Set `autoStart` to `false` if the shell should not start its own path in the meantime. |
 | `initialData` | `PathData` | `{}` | Initial data passed to `engine.start()` when the shell starts its path; not used when it restores one under `restoreKey`. |
 | `restoreKey` | `string` | — | Keep this shell's state in the nearest outer `PathShell`'s data under this key, as `{ data, serializedState }` (`RestoreKeyValue`), updated on every change. On remount the shell restores from `serializedState`: same step, data and attempted state, and no `onEnter` / `onLeave` re-runs. An open sub-path is reopened too, if the path lists it in `subPaths`. The outer path reads inner values from `data[restoreKey].data`. Without usable stored state (none yet, a value written before 0.13, or a definition the state no longer fits), the shell starts afresh from `initialData`. No-op on a shell with no outer `PathShell`. |
@@ -146,7 +146,7 @@ The package README ([packages/solid-adapter/README.md](../../../packages/solid-a
 // myPath.id === "signup"
 <PathShell
   path={myPath}
-  steps={{ "signup:details": (snap) => <DetailsStep />, "signup:review": (snap) => <ReviewStep /> }}
+  steps={{ "signup:details": () => <DetailsStep />, "signup:review": () => <ReviewStep /> }}
   renderHeader={(snap) => (
     <p>Step {snap.stepIndex + 1} of {snap.stepCount} — {snap.stepTitle}</p>
   )}

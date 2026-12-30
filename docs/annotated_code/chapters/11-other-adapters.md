@@ -81,14 +81,7 @@ to: return <>{content()}</>;
 
 `untrack` means "read this, but don't run again when it changes".
 
-That leaves a problem. A step in Solid is a function that's *given* the snapshot, and it's now called once. The snapshot it was given would never change. So the shell gives it an object that looks like a snapshot, but looks up the current one each time a property is read:
-
-```source packages/solid-adapter/src/index.tsx PathShell
-from: const liveSnapshot = new Proxy
-to: get: (_target
-```
-
-This is the hardest part of any adapter to follow. It's only needed because steps are given the snapshot. If they always asked for it with `usePathContext()`, the proxy could go.
+The step still has to show new answers as they're typed. It asks for the snapshot with `usePathContext()`, as steps do everywhere else, and what it gets back is a function. Solid notes each place where that function is called, and updates just those.
 
 ## Angular
 

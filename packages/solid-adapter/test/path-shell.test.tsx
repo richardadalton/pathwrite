@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "solid-js/web";
 import { PathShell, usePathContext } from "../src/index.js";
-import { createRoot, createSignal } from "solid-js";
+import { createEffect, createMemo, createRoot, createSignal } from "solid-js";
 import { PathEngine } from "@daltonr/pathwrite-core";
 import type { PathData, PathDefinition, PathSnapshot, RestoreKeyValue } from "@daltonr/pathwrite-core";
 
@@ -550,19 +550,20 @@ describe("PathShell (Solid) — step component identity across engine events", (
   });
 });
 
-describe("PathShell (Solid) — the snapshot passed to a step render function is live", () => {
-  it("a step that keeps the snapshot prop sees new data without being re-created", async () => {
+describe("PathShell (Solid) — a step reads live state with usePathContext()", () => {
+  it("calls the render function with nothing, and shows new data without re-creating the step", async () => {
     const mounted = vi.fn();
+    const planStep = vi.fn(() => <PlanStep />);
     let ctx!: ReturnType<typeof usePathContext>;
 
-    function PlanStep(props: { snapshot: PathSnapshot }) {
+    function PlanStep() {
       mounted();
       ctx = usePathContext();
-      const plan = () => (props.snapshot.data.plan as string) ?? "none";
-      const errors = () => Object.keys(props.snapshot.fieldErrors).length;
+      const plan = () => (ctx.snapshot().data.plan as string) ?? "none";
+      const errors = () => Object.keys(ctx.snapshot().fieldErrors).length;
       return (
         <p id="plan">
-          {plan()} / {errors()} / {String(props.snapshot.hasAttemptedNext)}
+          {plan()} / {errors()} / {String(ctx.snapshot().hasAttemptedNext)}
         </p>
       );
     }
@@ -577,7 +578,7 @@ describe("PathShell (Solid) — the snapshot passed to a step render function is
               { id: "pay" },
             ],
           }}
-          steps={{ "sub:plan": (snap) => <PlanStep snapshot={snap} />, "sub:pay": () => <div /> }}
+          steps={{ "sub:plan": planStep, "sub:pay": () => <div /> }}
         />
       ),
       container
@@ -595,6 +596,38 @@ describe("PathShell (Solid) — the snapshot passed to a step render function is
     expect(container.querySelector("p#plan")).toBe(p);
     expect(p.textContent).toBe("pro / 0 / true");
     expect(mounted).toHaveBeenCalledTimes(1);
+    expect(planStep.mock.calls).toEqual([[]]);
+  });
+
+  it("removes the step before it can read a snapshot that is gone", async () => {
+    let ctx!: ReturnType<typeof usePathContext>;
+    const read = vi.fn();
+
+    function PlanStep() {
+      ctx = usePathContext();
+      const data = createMemo(() => ctx.snapshot().data);
+      createEffect(() => read(data().plan, ctx.snapshot().stepId));
+      return <p id="plan">{data().plan as string}</p>;
+    }
+
+    dispose = render(
+      () => (
+        <PathShell
+          path={{ id: "sub", steps: [{ id: "plan" }] }}
+          initialData={{ plan: "pro" }}
+          steps={{ "sub:plan": () => <PlanStep /> }}
+        />
+      ),
+      container
+    );
+    await tick();
+    expect(read).toHaveBeenLastCalledWith("pro", "plan");
+
+    await ctx.cancel();
+    await tick();
+    expect(ctx.snapshot()).toBeNull();
+    expect(container.querySelector("#plan")).toBeNull();
+    expect(container.textContent).toContain("No active path");
   });
 
   it("a sub-path step with the same id as the parent's step renders its own template", async () => {

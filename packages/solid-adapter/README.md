@@ -55,8 +55,8 @@ export function SignupFlow() {
       initialData={{ name: "", email: "" }}
       onComplete={(data) => console.log("Done!", data)}
       steps={{
-        "signup:details": (snap) => <DetailsStep />,
-        "signup:review":  (snap) => <ReviewStep />,
+        "signup:details": () => <DetailsStep />,
+        "signup:review":  () => <ReviewStep />,
       }}
     />
   );
@@ -90,7 +90,7 @@ export function DetailsStep() {
 
 Step components call `usePathContext()` to access engine state. `<PathShell>` provides the context automatically via `createContext` / `useContext`.
 
-Each step render function runs once, when its step becomes current, and the component it returns lives until the path moves to a different step. Engine events that leave the step unchanged (`setData` on every keystroke, `validate()`, guard and hook status changes) do not re-create it, so inputs keep their DOM node, focus and local state. Live state reaches the step reactively either through `usePathContext().snapshot()` or through the `snapshot` argument of the render function, whose properties read the current snapshot: `(snap) => <DetailsStep snapshot={snap} />` with `createMemo(() => props.snapshot.data)` inside stays up to date.
+Each step render function runs once, when its step becomes current, and the component it returns lives until the path moves to a different step. Engine events that leave the step unchanged (`setData` on every keystroke, `validate()`, guard and hook status changes) do not re-create it, so inputs keep their DOM node, focus and local state. The render functions take no arguments: a step reads live state with `usePathContext().snapshot()`.
 
 ---
 
@@ -126,8 +126,8 @@ Each step render function runs once, when its step becomes current, and the comp
 <PathShell
   path={myPath}
   steps={{
-    "signup:details": (snap) => <DetailsStep />,
-    "signup:review":  (snap) => <ReviewStep />,
+    "signup:details": () => <DetailsStep />,
+    "signup:review":  () => <ReviewStep />,
   }}
 />
 ```
@@ -135,7 +135,7 @@ Each step render function runs once, when its step becomes current, and the comp
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `path` | `PathDefinition` | required | The path to run. |
-| `steps` | `Record<string, (snapshot: PathSnapshot) => JSX.Element>` | — | Step render functions keyed `"pathId:stepId"` (for a `StepChoice`, the selected inner step's id). |
+| `steps` | `Record<string, () => JSX.Element>` | — | Step render functions keyed `"pathId:stepId"` (for a `StepChoice`, the selected inner step's id). |
 | `initialData` | `PathData` | `{}` | Initial data passed to `engine.start()` when the shell starts its path; not used when it restores one under `restoreKey`. |
 | `engine` | `PathEngine` | — | An externally-managed engine. When provided, `PathShell` skips its own `start()`. May be provided after mount (e.g. once an async `restoreOrStart()` resolves): the shell adopts it, re-subscribing and re-seeding from the new engine. Set `autoStart` to `false` if the shell should not start its own path in the meantime. |
 | `autoStart` | `boolean` | `true` | Start the path automatically on mount. Ignored when `engine` is provided. |
@@ -330,8 +330,8 @@ export function JobApplicationFlow() {
       initialData={{ firstName: "", email: "", coverNote: "" }}
       onComplete={(data) => console.log("Application submitted:", data)}
       steps={{
-        "job-application:details":    (snap) => <DetailsStep />,
-        "job-application:cover-note": (snap) => <CoverNoteStep />,
+        "job-application:details":    () => <DetailsStep />,
+        "job-application:cover-note": () => <CoverNoteStep />,
       }}
     />
   );

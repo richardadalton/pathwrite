@@ -1,14 +1,11 @@
 import { createMemo, Show } from "solid-js";
-import type { PathSnapshot } from "@daltonr/pathwrite-core";
+import { usePathContext } from "@daltonr/pathwrite-solid";
 import type { SubscriptionData } from "./subscription";
 import { PLAN_LABELS } from "./subscription";
 
-interface Props {
-  snapshot: PathSnapshot;
-}
-
-export default function ReviewStep(props: Props) {
-  const data = createMemo(() => props.snapshot.data as SubscriptionData);
+export default function ReviewStep() {
+  const { snapshot } = usePathContext<SubscriptionData>();
+  const data = () => snapshot().data;
   const isPaid = createMemo(() => data().plan === "paid");
   const hasSeparateBilling = createMemo(() => isPaid() && !data().billingSameAsShipping);
 

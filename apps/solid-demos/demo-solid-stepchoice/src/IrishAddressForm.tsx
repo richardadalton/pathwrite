@@ -1,17 +1,11 @@
-import { createMemo } from "solid-js";
 import { usePathContext } from "@daltonr/pathwrite-solid";
-import type { PathSnapshot } from "@daltonr/pathwrite-core";
 import type { AddressData } from "./address-path";
 import { IE_COUNTIES } from "./address-path";
 
-interface Props {
-  snapshot: PathSnapshot;
-}
-
-export default function IrishAddressForm(props: Props) {
-  const { setData } = usePathContext<AddressData>();
-  const data = createMemo(() => props.snapshot.data as AddressData);
-  const errors = createMemo(() => props.snapshot.fieldErrors ?? {});
+export default function IrishAddressForm() {
+  const { snapshot, setData } = usePathContext<AddressData>();
+  const data = () => snapshot().data;
+  const errors = () => snapshot().fieldErrors;
 
   return (
     <div class="form-body">

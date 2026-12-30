@@ -1,15 +1,12 @@
 import { createMemo, Show } from "solid-js";
-import type { PathSnapshot } from "@daltonr/pathwrite-core";
+import { usePathContext } from "@daltonr/pathwrite-solid";
 import type { AddressData } from "./address-path";
-
-interface Props {
-  snapshot: PathSnapshot;
-}
 
 const COUNTRY_NAMES: Record<string, string> = { US: "United States", IE: "Ireland" };
 
-export default function ConfirmStep(props: Props) {
-  const data = createMemo(() => props.snapshot.data as AddressData);
+export default function ConfirmStep() {
+  const { snapshot } = usePathContext<AddressData>();
+  const data = () => snapshot().data;
   const isUS = createMemo(() => data().country === "US");
 
   return (

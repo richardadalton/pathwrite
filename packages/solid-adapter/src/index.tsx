@@ -288,20 +288,18 @@ export interface PathShellProps {
    * ```tsx
    * // myPath.id === "signup"
    * <PathShell path={myPath} steps={{
-   *   "signup:details": (snap) => <DetailsStep snapshot={snap} />,
-   *   "signup:review": (snap) => <ReviewStep snapshot={snap} />,
+   *   "signup:details": () => <DetailsStep />,
+   *   "signup:review": () => <ReviewStep />,
    * }} />
    * ```
    * Each function is called once when its step becomes current, and the
    * component it returns lives until the path moves to a different step —
    * engine events that leave the step unchanged (`setData`, `validate`,
    * guard / hook status changes) do not re-create it, so inputs keep their
-   * DOM node, focus and local state. The `snapshot` argument is live: its
-   * properties read the current snapshot reactively, so
-   * `createMemo(() => props.snapshot.data)` stays up to date. Reading
-   * `usePathContext().snapshot()` inside the step works the same way.
+   * DOM node, focus and local state. A step reads the current snapshot with
+   * `usePathContext().snapshot()`.
    */
-  steps?: Record<string, (snapshot: PathSnapshot) => ReturnType<Component>>;
+  steps?: Record<string, () => ReturnType<Component>>;
   onComplete?: (data: PathData) => void;
   onCancel?: (data: PathData) => void;
   onEvent?: (event: PathEvent) => void;
@@ -489,8 +487,8 @@ export const PathShell: Component<PathShellProps> = (props) => {
   // event), so reading it in a tracked render position would tear the step
   // component down and re-create it on every setData — losing the input's
   // DOM node and focus on each keystroke. Key the rendered content on the
-  // step's identity and create it untracked; live state reaches the step
-  // through the reactive snapshot proxy below or `usePathContext()`.
+  // step's identity and create it untracked; the step reads live
+  // state with `usePathContext()`.
   // The key of `props.steps` that renders the current step: `pathId:stepId`,
   // where a StepChoice contributes its selected inner step's id (`formId`).
   const stepKey = createMemo<string | null>(() => {
@@ -504,33 +502,13 @@ export const PathShell: Component<PathShellProps> = (props) => {
     return key === null ? null : `${snapshot()!.nestingLevel}:${key}`;
   });
 
-  // A snapshot whose property reads go through the signal, so a step that
-  // received it as a prop (`(snap) => <Step snapshot={snap} />`) sees the
-  // current values reactively even though the step itself is created once.
-  const liveSnapshot = new Proxy({} as PathSnapshot, {
-    get: (_target, key) => (snapshot() as unknown as Record<PropertyKey, unknown> | null)?.[key],
-    has: (_target, key) => {
-      const s = snapshot();
-      return s ? key in s : false;
-    },
-    ownKeys: () => {
-      const s = snapshot();
-      return s ? Reflect.ownKeys(s) : [];
-    },
-    getOwnPropertyDescriptor: (_target, key) => {
-      const s = snapshot();
-      const d = s ? Object.getOwnPropertyDescriptor(s, key) : undefined;
-      return d ? { ...d, configurable: true } : undefined;
-    },
-  });
-
   // Rendered inside <PathContext.Provider>, so the memo (and the step it
   // creates) is owned by the provider and `usePathContext()` resolves.
   const StepContent: Component = () => {
     const content = createMemo(() => {
       if (stepIdentity() === null) return null;
       const render = props.steps?.[untrack(stepKey)!];
-      return render ? untrack(() => render(liveSnapshot)) : null;
+      return render ? untrack(render) : null;
     });
     return <>{content()}</>;
   };

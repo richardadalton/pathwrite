@@ -138,10 +138,10 @@ export default function App() {
           onComplete={handleComplete}
           onCancel={handleCancel}
           steps={{
-            "address-form:country": (snap) => <CountryStep snapshot={snap} />,
-            "address-form:address-us": (snap) => <USAddressForm snapshot={snap} />,
-            "address-form:address-ie": (snap) => <IrishAddressForm snapshot={snap} />,
-            "address-form:confirm": (snap) => <ConfirmStep snapshot={snap} />,
+            "address-form:country": () => <CountryStep />,
+            "address-form:address-us": () => <USAddressForm />,
+            "address-form:address-ie": () => <IrishAddressForm />,
+            "address-form:confirm": () => <ConfirmStep />,
           }}
         />
       </Show>
