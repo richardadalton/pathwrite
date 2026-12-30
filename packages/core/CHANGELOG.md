@@ -1,5 +1,23 @@
 # @daltonr/pathwrite-core
 
+## 0.22.0
+
+### Minor Changes
+
+- dc56992: **A shell's `labels` can follow the open path.** Pass a function of the snapshot to use other texts in a sub-path or on one step, such as "Save" on a sub-path's last button:
+
+  ```tsx
+  labels={(snapshot) => (snapshot && snapshot.nestingLevel > 0 ? { next: "Save", cancel: "Close" } : {})}
+  ```
+
+  The adapters also export the types `StepChoice`, `StepSummary` and the new `ShellLabelsProp`.
+
+- dc56992: **`snapshot.parents` lists every path that is waiting for the open one.** With sub-paths two or more deep, the snapshot described the innermost path and the root, and nothing in between. Use it to show where the user is, such as "Risk controls › Price limit › Add a document".
+
+### Patch Changes
+
+- a1b2dbf: **Jest can find the packages.** An app that tests with Jest got "Cannot find module '@daltonr/pathwrite-core'", because the packages named an entry point only for `import`. They now have a default one too. The packages are ES modules, so Jest also has to compile them: add `@daltonr` to the exceptions in `transformIgnorePatterns`.
+
 ## 0.21.0
 
 ### Minor Changes

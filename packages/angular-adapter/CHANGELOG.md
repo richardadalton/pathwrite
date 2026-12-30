@@ -1,5 +1,29 @@
 # @daltonr/pathwrite-angular
 
+## 0.22.0
+
+### Minor Changes
+
+- dc56992: **A shell's `labels` can follow the open path.** Pass a function of the snapshot to use other texts in a sub-path or on one step, such as "Save" on a sub-path's last button:
+
+  ```tsx
+  labels={(snapshot) => (snapshot && snapshot.nestingLevel > 0 ? { next: "Save", cancel: "Close" } : {})}
+  ```
+
+  The adapters also export the types `StepChoice`, `StepSummary` and the new `ShellLabelsProp`.
+
+### Patch Changes
+
+- a4e1c05: **A custom header replaces the whole progress area, as documented.** The shell still added its own root progress bar while a sub-path was open, and React, Vue, Svelte and React Native showed the default header above the completion panel.
+
+  **Behaviour change:** with a custom header, `progressLayout` no longer adds a root bar; use `snapshot.rootProgress` to draw one. In those four, the custom header is now also called with the finished snapshot. Return nothing when `snapshot.status` is `"completed"` to leave it out.
+
+- a1b2dbf: **Jest can find the packages.** An app that tests with Jest got "Cannot find module '@daltonr/pathwrite-core'", because the packages named an entry point only for `import`. They now have a default one too. The packages are ES modules, so Jest also has to compile them: add `@daltonr` to the exceptions in `transformIgnorePatterns`.
+- Updated dependencies [a1b2dbf]
+- Updated dependencies [dc56992]
+- Updated dependencies [dc56992]
+  - @daltonr/pathwrite-core@0.22.0
+
 ## 0.21.0
 
 ### Patch Changes

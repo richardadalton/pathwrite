@@ -1,5 +1,15 @@
 # @daltonr/pathwrite-store
 
+## 0.22.0
+
+### Patch Changes
+
+- 9509115: **A draft reopened while its last save is under way no longer loses that save.** When one page closed and another opened the same draft in the same moment, as React does when a component is remounted, `restoreOrStart()` could read the record from before the closing page's `flush()`, and the new page then saved over it. `restoreOrStart()` now waits for saves to the same store and key that have not landed, and `flush()` writes to a synchronous store such as `localStorage` before it returns.
+- Updated dependencies [a1b2dbf]
+- Updated dependencies [dc56992]
+- Updated dependencies [dc56992]
+  - @daltonr/pathwrite-core@0.22.0
+
 ## 0.21.0
 
 ### Minor Changes

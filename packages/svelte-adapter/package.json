@@ -1,6 +1,6 @@
 {
   "name": "@daltonr/pathwrite-svelte",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "type": "module",
   "license": "MIT",
   "description": "Svelte 5 adapter for @daltonr/pathwrite-core — runes-based reactive bindings and optional PathShell component.",
@@ -56,7 +56,7 @@
     "svelte": ">=5.26.0 <6"
   },
   "dependencies": {
-    "@daltonr/pathwrite-core": "^0.21.0"
+    "@daltonr/pathwrite-core": "^0.22.0"
   },
   "devDependencies": {
     "@sveltejs/package": "^2.5.7",
