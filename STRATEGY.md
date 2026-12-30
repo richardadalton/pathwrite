@@ -10,14 +10,12 @@ covered, because that is the part that costs money.
 
 ## Where we are
 
-As of 0.19.0 (2026-12-29), all eight packages install from npm and load in a
-consumer project. Workstreams 1 to 11 below are done. All are released except
-6 (Angular) and 7 (the documentation check), which go out with the next
-release.
+As of 0.20.0 (2026-12-30), all eight packages install from npm and load in a
+consumer project. Workstreams 1 to 11 below are done and released.
 
 **What is left of the 1.0 gate** is one release cycle without a regression
-introduced by its own fixes. 0.19.0 started that cycle, and none is recorded
-so far.
+introduced by its own fixes. 0.19.0 started that cycle, and none was recorded
+before 0.20.0 went out.
 
 There are 1567 Vitest tests, 26 Jest tests on real React Native, and the
 Angular adapter's tests run a second time on the newest Angular it supports.
