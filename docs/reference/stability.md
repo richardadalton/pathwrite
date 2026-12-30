@@ -30,12 +30,11 @@ A security problem that cannot be fixed any other way is the one exception to th
 
 ## Saved drafts
 
-A draft can stay open for months, and Pathwrite may be updated several times in between. Any 1.x version opens a draft saved by any earlier 1.x version, or by 0.4 or later.
+A draft can stay open for months, and Pathwrite may be updated several times in between. Any 1.x version opens a draft saved by any earlier 1.x version.
 
-Two things are outside the promise:
+Your own workflow can change too. A draft opens on the step the user was on, or, if you removed that step, on the nearest earlier one they had visited. They are not shown a step that you added before that point: see [When the workflow has changed](../developer-guide/09-persistence.md#when-the-workflow-has-changed).
 
-- **Going back to an older version.** An older version may not be able to read a draft that a newer one saved. If it cannot, `restoreOrStart()` [keeps the draft](../developer-guide/09-persistence.md) and tells your app.
-- **Changes to your own workflow.** A draft records its position as a step number. If you add, remove or move a step that comes before it, the draft opens on a different step. To avoid that, give the changed workflow a new path `id`, and pass the old definition to `restoreOrStart()` in `pathDefinitions` for as long as drafts of it are open. They then finish on the workflow they started on. Do not change the `id` alone: a draft whose path cannot be found is deleted.
+**Going back to an older version is not covered.** An older version may not be able to read a draft that a newer one saved. If it cannot, `restoreOrStart()` keeps the draft and tells your app.
 
 ## Supported frameworks
 
