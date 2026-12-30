@@ -334,7 +334,9 @@ function EmailStep() {
 
 ### Screen readers
 
-`PathShell` announces its own messages. On the web, the validation summary, the blocking error and the error panel are `role="alert"`, warnings are in a polite `role="status"` region, and the progress steps are a list whose current step has `aria-current="step"`. React Native uses its own equivalents.
+`PathShell` announces its own messages. On the web, the validation summary, the blocking error and the error panel are `role="alert"`, warnings are in a polite `role="status"` region, and the progress steps are a list whose current step has `aria-current="step"`.
+
+On React Native, Android reads the same messages from live regions. iOS has none, so the shell asks VoiceOver to read a message when it appears, and reads every error again each time Next is refused.
 
 What you render yourself is yours to announce. With `validationDisplay="inline"`, give the message `role="alert"` and connect it to its input with `aria-describedby`. A custom header should mark its current step with `aria-current="step"`.
 

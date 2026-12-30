@@ -456,6 +456,19 @@ export interface PathShellProps {
 }
 
 /**
+ * Has iOS read this out after what it is already saying, which is usually the
+ * button just pressed. It may drop an announcement that cannot wait. React
+ * Native's Jest setup leaves the queueing call out, so it may be missing.
+ */
+function announceInTurn(message: string): void {
+  if (AccessibilityInfo.announceForAccessibilityWithOptions) {
+    AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
+  } else {
+    AccessibilityInfo.announceForAccessibility(message);
+  }
+}
+
+/**
  * Default UI shell for React Native. Renders a progress dot indicator,
  * step content, and navigation buttons.
  *
@@ -522,10 +535,15 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   const [ownEngine] = useState(() => restoredEngine ?? new PathEngine());
   const engine = externalEngine ?? ownEngine;
 
+  // Set when Next finishes, whether it moved or was refused, until announced.
+  const nextFinished = useRef(false);
   const pathReturn = usePath({
     engine,
     onEvent(event) {
       onEvent?.(event);
+      if (event.type === "stateChanged" && event.snapshot.pending === null) {
+        if (event.cause === "next" || event.cause === "goToStepChecked") nextFinished.current = true;
+      }
       if (event.type === "completed") onComplete?.(event.data);
       if (event.type === "cancelled") onCancel?.(event.data);
       if (restoreKey && outerCtx) {
@@ -573,6 +591,31 @@ export const PathShell = forwardRef<PathShellHandle, PathShellProps>(function Pa
   useEffect(() => {
     if (announcement && Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(announcement);
   }, [announcement]);
+
+  // The messages above the footer, for iOS too. A message is announced when it
+  // appears, so typing does not repeat the ones already there. After a refused
+  // Next every error is announced again, or a second press would get silence.
+  const announced = useRef<{ step: string; messages: string[] }>({ step: "", messages: [] });
+  useEffect(() => {
+    if (Platform.OS !== "ios" || snapshot === null || snapshot.pending !== null) return;
+    const step = `${snapshot.runId}:${snapshot.nestingLevel}:${snapshot.pathId}:${snapshot.stepId}`;
+    const before = announced.current.step === step ? announced.current.messages : [];
+    const refused = nextFinished.current;
+    nextFinished.current = false;
+
+    const lines = (messages: Record<string, string>) =>
+      Object.entries(messages).map(([key, msg]) => (key === "_" ? msg : `${text.fieldName(key)}: ${msg}`));
+    const inShell = validationDisplay !== "inline";
+    const showErrors = inShell && errorsShown(snapshot, validateWhen);
+    const errors = showErrors ? lines(snapshot.fieldErrors) : [];
+    if (showErrors && snapshot.blockingError) errors.push(snapshot.blockingError);
+    const warnings = inShell ? lines(snapshot.fieldWarnings) : [];
+    announced.current = { step, messages: [...errors, ...warnings] };
+
+    const isNew = (message: string) => !before.includes(message);
+    const toSay = [...(refused ? errors : errors.filter(isNew)), ...warnings.filter(isNew)];
+    if (toSay.length > 0) announceInTurn(toSay.join("\n"));
+  }, [snapshot, validateWhen, validationDisplay]);
 
   const startedRef = useRef(false);
   useEffect(() => {
