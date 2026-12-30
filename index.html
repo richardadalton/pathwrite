@@ -236,13 +236,13 @@ export default ({ test, expect }) =&gt; {
   <div class="stages" aria-hidden="true"><span class="done"><b>&#10003;</b>Create</span><span class="done"><b>&#10003;</b>Test</span><span class="now"><b>3</b>Keep</span></div>
   <h2>Keep it when everything around it changes</h2>
   <p class="lead">The workflow is a package of its own, with its own tests. Move to a new frontend framework, or add a phone app, a chat or an AI assistant. They are all built on the workflow you have already tested.</p>
-  <figure class="years" role="img" aria-label="Example over five years. The customer website moves from Angular to React after year two. A phone app is added in year two, a chat in year three and an AI assistant in year four. The claim workflow and its tests carry on underneath from the first year to the last.">
+  <figure class="years" role="img" aria-label="Example over five years. The customer website moves from Angular to React after year two. A phone app is added in year two, a chat in year three and an AI assistant in year four. The workflow and its tests carry on underneath from the first year to the last.">
     <div class="year"><span>Year 1</span><span>Year 2</span><span>Year 3</span><span>Year 4</span><span>Year 5</span></div>
     <div class="lane"><span class="app ended" style="grid-column:1/3"><b>Website</b> Angular</span><span class="app" style="grid-column:3/6"><b>Website</b> React</span></div>
     <div class="lane"><span class="app" style="grid-column:2/6"><b>Phone app</b> React Native</span></div>
     <div class="lane"><span class="app" style="grid-column:3/6"><b>Chat</b></span></div>
     <div class="lane"><span class="app" style="grid-column:4/6"><b>AI assistant</b> MCP</span></div>
-    <div class="core"><strong>Claim workflow</strong><span>What is asked, what is checked, who approves</span><span class="tested"><b>&#10003;</b>Tested</span></div>
+    <div class="core"><strong>Your workflow</strong><span>Rules, decisions, authorisation and state changes</span><span class="tested"><b>&#10003;</b>Tested</span></div>
   </figure>
   <div class="install"><div><h3>New screens, same workflow</h3><p>Each app installs the package and adds its own screens, so none of them keeps a copy of the rules. When a rule does change, release a new version, and each app takes it when its team is ready.</p><p><a href="https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/12-beyond-wizards.md#conversational-and-chatbot-flows">Run a workflow as a chat</a></p><p><a href="https://github.com/richardadalton/pathwrite/tree/main/apps/claude-connector">See how one runs in Claude, over MCP</a></p><p><a href="https://github.com/richardadalton/pathwrite/blob/main/docs/developer-guide/10-workflows-as-packages.md">Read about workflow packages</a></p></div>
     <div class="code"><div role="tablist" aria-label="Using it in each framework"><button role="tab" id="tab-0" aria-controls="panel-0" aria-selected="true">React</button><button role="tab" id="tab-1" aria-controls="panel-1" aria-selected="false" tabindex=-1>Vue</button><button role="tab" id="tab-2" aria-controls="panel-2" aria-selected="false" tabindex=-1>Angular</button><button role="tab" id="tab-3" aria-controls="panel-3" aria-selected="false" tabindex=-1>Svelte</button><button role="tab" id="tab-4" aria-controls="panel-4" aria-selected="false" tabindex=-1>Solid</button><button role="tab" id="tab-5" aria-controls="panel-5" aria-selected="false" tabindex=-1>React Native</button></div>
@@ -354,9 +354,9 @@ const claim = createClaimWorkflow(policies);
 
 <section class="regulated" id="regulated"><div class="wrap">
   <div><h2>In a regulated business, the workflow is the part that matters most</h2>
-  <p class="lead">It decides what people are asked, what is checked and who has to approve. You put the most care into it, so it shouldn't be rebuilt every time the screens are. Kept apart from them, the work you put into building and testing it is protected.</p></div>
+  <p class="lead">It holds the rules, the decisions, who can authorise them, and how a case moves from one state to the next. You put the most care into it, so it shouldn't be rebuilt every time the screens are. Kept apart from them, the work you put into building and testing it is protected.</p></div>
   <dl>
-    <div><dt>One place to review</dt><dd>The questions, checks and approvals are in one definition, not spread across several apps.</dd></div>
+    <div><dt>One place to review</dt><dd>The rules, decisions and authorisation are in one definition, not spread across several apps.</dd></div>
     <div><dt>Tests you can run again</dt><dd>Show what any version does, without a screen, whenever you're asked.</dd></div>
     <div><dt>A history of the rules</dt><dd>Each change to the process is a change to the workflow, kept apart from changes to colours and layout.</dd></div>
   </dl>
